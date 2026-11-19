@@ -3,7 +3,7 @@
 ## Estado atual (implementado)
 - `main/main.c`: `app_main` loga a versão do firmware e do ESP-IDF e a tabela dos sete acordes.
 - `components/sevenchord_core`: tabela dos 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), sem dependência de hardware, testada no PC.
-- `espressif/ble_midi` está no grafo de compilação e `app_main` chama `esp_ble_midi_profile_init/deinit` como teste de ligação. A pilha BLE não é iniciada, o serviço GATT não é registrado e nada é anunciado (o componente 0.1.0~2 não registra o serviço sozinho; ver `setup.md`).
+- `espressif/ble_midi` está integrado: `app_main` chama `sevenchord_ble_start()` (`main/sevenchord_ble.c`), que inicia o `ble_conn_mgr`, registra o serviço GATT BLE-MIDI com `esp_ble_conn_add_svc()` (o componente 0.1.0~2 não o registra sozinho), inicializa o perfil e anuncia como "SevenChord". Compilado e ligado, **não testado em placa**. Nenhuma mensagem MIDI é enviada ainda.
 - Mapa de GPIO do DevKit V1 em `main/sevenchord_pins.h` (apenas constantes; nenhum driver).
 - **Nenhuma tarefa FreeRTOS existe ainda.**
 
@@ -60,4 +60,4 @@ flowchart TB
 - `sevenchord_core` valida o enum com `(unsigned)chord < (unsigned)SC_CHORD_COUNT`, porque o tipo subjacente de um enum em C11 é definido pela implementação; assim valores negativos e acima do limite são rejeitados sem aviso de comparação.
 - Em erro, as funções do core não escrevem nas saídas.
 - `CONFIG_FREERTOS_HZ=1000` já está nos defaults, pois a amostragem de 1 ms do joystick depende disso.
-- Alternativa registrada no README §3.3.9: se o `ble_midi` se mostrar inadequado, implementar o serviço GATT diretamente sobre NimBLE; não foi feito.
+- O serviço GATT BLE-MIDI é registrado pela aplicação via `esp_ble_conn_add_svc()` porque o `ble_midi` 0.1.0~2 não tem `svc_init`. Alternativa do README §3.3.9 (GATT direto sobre NimBLE) não foi adotada.

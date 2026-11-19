@@ -50,7 +50,7 @@ A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada
 esptool.py -p COMx chip_id
 esptool.py -p COMx flash_id
 ```
-Confirme revisão e tamanho da Flash (o projeto assume 4 MB de forma provisória em `sdkconfig.defaults`) e o VID/PID da ponte USB-UART. Então:
+Confirme revisão e tamanho da Flash (o projeto assume 4 MB de forma provisória em `sdkconfig.defaults`) e o VID/PID da ponte USB-UART. Então (o firmware inicia o BLE e anuncia como "SevenChord" logo no boot; isso ainda não foi testado em placa):
 ```powershell
 idf.py -p COMx flash monitor
 ```

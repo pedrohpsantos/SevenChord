@@ -26,7 +26,7 @@ sem pedido explícito). A pinagem e a arquitetura de tarefas do README são
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
 - Não ativar Secure Boot nem Flash Encryption; não gravar eFuses; não usar `idf.py erase-flash` sem pedido explícito.
 - Antes da primeira gravação, rodar `esptool.py chip_id` e `flash_id` (somente leitura) para confirmar revisão e Flash; só então `flash monitor`.
-- O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`; não presumir que ele registra o serviço GATT (ver `docs/engineering/setup.md`).
+- O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`: o serviço GATT é registrado em `main/sevenchord_ble.c` via `esp_ble_conn_add_svc()` (ver `docs/engineering/setup.md`). O firmware anuncia como "SevenChord" no boot; isso ainda não foi testado em placa.
 - Funcionalidades do IC-31 comercial não são funcionalidades já existentes do SevenChord.
 
 ## Convenções de código

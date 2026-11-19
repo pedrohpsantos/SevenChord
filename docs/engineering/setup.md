@@ -36,31 +36,41 @@ Antes do setup, ESP-IDF, CMake, Ninja e a toolchain Xtensa não estavam instalad
 | `sdkconfig` contém `CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_BLE_CONN_MGR_ROLE_PERIPHERAL`, `CONFIG_BLE_MIDI_PROFILE` | PASS |
 | `espressif__ble_midi`, `espressif__ble_conn_mgr` e `bt` em `build_components`; `main` os lista em `REQUIRES` | PASS |
 | `libespressif__ble_midi.a` gerada, com símbolos `esp_ble_midi_profile_init` etc. | PASS |
-| `idf.py build` com pinagem, Flash 4 MB e `app_main` chamando `esp_ble_midi_profile_init/deinit` | PASS, 0 avisos; `sevenchord.bin` 0x2e190 bytes |
+| `idf.py build` com pinagem, Flash 4 MB, `sevenchord_ble_start()` e serviço GATT via `esp_ble_conn_add_svc` | PASS, 0 avisos; `sevenchord.bin` 0x7c830 bytes (51% da partição livre) |
 | `CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y` / `CONFIG_ESPTOOLPY_FLASHSIZE="4MB"` no `sdkconfig` gerado | PASS (provisório) |
-| `esp_ble_midi_profile_init` e `esp_ble_midi_profile_deinit` presentes no `build/sevenchord.elf` (`nm`) | PASS |
+| `esp_ble_conn_add_svc`, `esp_ble_conn_start`, `esp_ble_midi_on_bep_received`, `ble_hs_init`, `nimble_port_init` presentes no `build/sevenchord.elf` (`nm`) | PASS |
 | Detecção de porta serial (`SerialPort.GetPortNames`, `Win32_PnPEntity`) | nenhuma porta: placa não conectada |
 
 ### Alcance da validação BLE
-Provado: o componente foi resolvido, entrou no grafo de compilação, foi
-compilado, o cabeçalho público é encontrado pelo `main` (via `REQUIRES`) e,
-como `app_main` chama `esp_ble_midi_profile_init/deinit`, esses símbolos estão
-**ligados no executável** (`nm` no `.elf`).
-**Não provado (exige a placa e um celular ou PC):** início da pilha NimBLE,
-anúncio, pareamento, envio de notas e latência. O smoke test não inicia a
-pilha BLE.
+Provado (compilação e ligação): o componente foi resolvido, compilado e o
+`main` o usa via `REQUIRES`. `app_main` chama `sevenchord_ble_start()`, que
+inicia o `ble_conn_mgr`, registra o serviço GATT, inicializa o perfil e inicia
+o anúncio; os símbolos `esp_ble_conn_add_svc`, `esp_ble_conn_start`,
+`esp_ble_midi_on_bep_received`, `esp_ble_midi_set_notify_enabled`,
+`ble_hs_init` e `nimble_port_init` estão **ligados no executável** (`nm` no
+`.elf`), ou seja, a pilha NimBLE entrou no firmware.
+**Não provado (exige a placa e um celular ou PC):** que o anúncio realmente
+ocorre, que o host enxerga o dispositivo, pareamento, que a leitura vazia da
+característica é aceita, envio de notas e latência. Nada disso foi executado.
 
-### Achado: o `ble_midi` 0.1.0~2 não registra o serviço GATT sozinho
+### Achado e decisão: o `ble_midi` 0.1.0~2 não registra o serviço GATT sozinho
 O README do componente cita `esp_ble_midi_svc_init()`/`esp_ble_midi_svc_deinit()`,
 mas essas funções **não existem** no cabeçalho nem no código da versão 0.1.0~2
 baixada (verificado por `grep`). `esp_ble_midi_profile_init()` apenas cria o
-mutex e o estado interno. Como o exemplo oficial (branch `master`) usa
-`svc_init`, a versão publicada diverge do README e do exemplo.
-Consequência: para anunciar o serviço BLE-MIDI, o serviço GATT precisa ser
-registrado pela aplicação via `esp_ble_conn_add_svc()` do `ble_conn_mgr`, com
-os UUIDs de `esp_ble_midi.h`. Isso equivale a definir o serviço GATT no
-projeto, o que o escopo do setup pedia para **não** fazer automaticamente.
-Nada foi anunciado nem registrado; a decisão está pendente (ver `next-steps.md`).
+mutex e o estado interno. O exemplo oficial (branch `master`) usa `svc_init`,
+então a versão publicada diverge do README e do exemplo.
+**Decisão do grupo:** registrar o serviço pela aplicação com
+`esp_ble_conn_add_svc()`, em `main/sevenchord_ble.c`, usando os UUIDs de
+`esp_ble_midi.h` (serviço `03B80E5A-EDE8-4B33-A751-6CE34EC4C700`,
+característica `7772E5DB-3868-4112-A1A9-F2669D106BF3`). A característica tem
+propriedades Read, Write Without Response e Notify (a especificação BLE-MIDI
+pede Read; o README do componente lista só as duas últimas). Escritas do host
+vão para `esp_ble_midi_on_bep_received()`; a leitura devolve valor vazio
+(`ble_conn_mgr` trata buffer nulo de tamanho zero, verificado no código-fonte,
+não em execução). Notificações são ligadas e desligadas conforme o CCCD do
+host (`esp_ble_midi_set_notify_enabled`) e desligadas na desconexão. É o
+serviço registrado pela API pública do `ble_conn_mgr`, não uma implementação
+própria sobre NimBLE.
 
 ## Dependências
 | Dependência | Versão | Observação |
