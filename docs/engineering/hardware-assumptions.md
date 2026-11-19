@@ -1,31 +1,50 @@
-# Suposições de hardware (pendentes de confirmação física)
+# Hardware: confirmado e pendente
 
-Nada abaixo foi confirmado na placa. Nenhuma placa estava conectada durante o setup.
+Fonte do que está "confirmado": inspeção visual da placa feita pelo grupo
+(2026-11-19). Nenhuma placa estava conectada ao computador durante o setup
+(nenhuma porta serial detectada), então nada foi lido do chip.
 
-| Tema | Suposição atual | Como confirmar |
+## Confirmado (inspeção visual)
+| Tema | Valor |
+|---|---|
+| Placa | ESP32 DevKit V1 (layout DOIT, 30 pinos), versão com conector USB-C, botões físicos EN (reset) e BOOT (GPIO0) |
+| Módulo | ESP-WROOM-32 genérico ("ESP-32 / WiFi+BT SoC Inside / ISM 2.4G 802.11/b/g/n") |
+| Target | `esp32` (ESP32 clássico; não é S2, S3 nem C3) |
+| Ponte USB-UART (U2) | QFN-28; provavelmente CP2102 ou CH9102X |
+
+### Pinagem física dos 30 pinos (do topo/antena para a base/USB-C)
+- Lado esquerdo (15): EN, VP (GPIO36), VN (GPIO39), D34, D35, D32, D33, D25, D26, D27, D14, D12, D13, GND, VIN.
+- Lado direito (15): D23, D22, TX0 (GPIO1), RX0 (GPIO3), D21, D19, D18, D5, TX2 (GPIO17), RX2 (GPIO16), D4, D2, D15, GND, 3V3.
+
+## Pendente (cobertos pela blindagem ou dependem da placa conectada)
+| Tema | Situação | Como confirmar |
 |---|---|---|
-| Modelo da placa | ESP32 clássica (ESP32-WROOM-32), target `esp32` | Ler a serigrafia do módulo e usar identificação do chip por esptool (somente leitura) |
-| Revisão do hardware | desconhecida | Saída de identificação do esptool |
-| Tamanho da Flash | os defaults do projeto assumem 2 MB; o real não é conhecido | Identificação do esptool; ajustar os defaults se necessário |
-| Conversor USB-UART | CP210x ou CH340 (inferência) | Gerenciador de dispositivos e a própria placa |
-| Alimentação | USB da placa; módulos a **3,3 V** para que saídas analógicas não excedam a faixa do ADC | Medir com multímetro |
-| Disponibilidade dos componentes | 7 botões, 2 botões de volume, joystick de 2 eixos com botão, buzzer passivo | Conferir o kit |
+| Revisão do silício | desconhecida | `esptool chip_id` com a placa conectada |
+| Tamanho real da Flash | **4 MB é só um default provisório de configuração** (`CONFIG_ESPTOOLPY_FLASHSIZE_4MB`) | `esptool flash_id`; depois ajustar `sdkconfig.defaults` |
+| Ponte USB-UART exata | CP2102 ou CH9102X (inferência da inspeção) | VID/PID da porta serial quando conectada |
+| Alimentação dos módulos | módulos a **3,3 V** para que saídas analógicas não excedam a faixa do ADC | Medir com multímetro |
+| Componentes do kit | 7 botões, 2 botões de volume, joystick de 2 eixos com botão, buzzer passivo | Conferir o kit |
 | Sensor de impacto e IMU | opcionais; **não validados**, não presumir que existam | Testar quando houver o componente |
 | Características elétricas | pull-up interno nos botões; joystick analógico; buzzer passivo via LEDC | Medir e testar |
 
-## Pinagem (proposta do README §3.3.6; não validada na placa)
-Evita pinos de Flash (6 a 11), UART de log/gravação (1 e 3) e de *strapping* (0, 2, 5, 12, 15), e usa ADC1.
+## Mapa de GPIO adotado (`main/sevenchord_pins.h`)
+É a proposta do README §3.3.6, agora conferida contra os 30 pinos acima:
+todos os GPIO usados existem no conector. Não foi validada eletricamente.
+Evita Flash (6 a 11), UART0 (1 e 3) e os pinos de *strapping* (0, 2, 5, 12, 15).
+GPIO34 a 39 são só de entrada e não têm pull-up interno.
 
-| GPIO | Função |
-|---|---|
-| 13, 14, 4, 16, 17, 18, 19 | Teclas Dó, Ré, Mi, Fá, Sol, Lá, Si |
-| 23 | Botão "−" |
-| 27 | Botão "+" |
-| 25 | Botão do joystick (modo) |
-| 34 | Joystick eixo X (ADC1, reserva) |
-| 35 | Joystick eixo Y (ADC1) |
-| 39 | Sensor de impacto (opcional, só entrada, sem pull-up interno) |
-| 21 / 22 | I2C SDA / SCL (IMU opcional) |
-| 26 | Buzzer passivo (LEDC) |
+| GPIO | Função | Observação |
+|---|---|---|
+| 13, 14, 4, 16, 17, 18, 19 | Teclas Dó, Ré, Mi, Fá, Sol, Lá, Si | pull-up interno, ativo em nível baixo |
+| 23 | Botão "−" | pull-up interno |
+| 27 | Botão "+" | pull-up interno |
+| 25 | Botão do joystick (modo) | pull-up interno |
+| 34 | Joystick eixo X (ADC1) | só entrada |
+| 35 | Joystick eixo Y (ADC1) | só entrada |
+| 39 (VN) | Sensor de impacto (opcional) | só entrada, sem pull-up interno |
+| 21 / 22 | I2C SDA / SCL (IMU opcional) | |
+| 26 | Buzzer passivo (LEDC) | |
 
-**Pendente:** conferir cada pino no datasheet e na placa do kit antes de escrever drivers.
+Observações: o botão BOOT usa o GPIO0 e o botão EN reinicia o chip; ambos
+ficam livres para uso da placa. GPIO4 (tecla Mi) e GPIO16/17 não têm função
+especial no ESP32 clássico sem PSRAM, que não é usada.

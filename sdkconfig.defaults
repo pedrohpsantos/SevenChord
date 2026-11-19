@@ -1,6 +1,10 @@
-# Target documented in the project proposal (ESP32-WROOM-32). The physical
-# board is not confirmed yet; see docs/engineering/hardware-assumptions.md.
+# Target confirmed by visual inspection: ESP32 DevKit V1 (DOIT, 30 pins),
+# ESP-WROOM-32 module, classic ESP32. Silicon revision still unconfirmed.
 CONFIG_IDF_TARGET="esp32"
+
+# Provisional flash size (DOIT DevKit V1 usually ships 4 MB). The real size is
+# NOT confirmed: replace after `esptool flash_id` on the connected board.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 
 # 1 kHz tick: required by the 1 ms sampling proposed for the joystick task.
 CONFIG_FREERTOS_HZ=1000
