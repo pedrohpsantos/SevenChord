@@ -115,7 +115,7 @@ ponte CP2102 na COM3, target `esp32`); detalhes e pinagem em
 Observação: o log mostra CPU a 160 MHz, o padrão do ESP-IDF; o chip suporta até
 240 MHz e isso não foi alterado.
 
-### Teste com um host BLE (2026-11-19, celular do usuário)
+### Teste com um host BLE (2026-11-19, celular do usuário, nRF Connect)
 Captura serial de 150 s sem reiniciar a placa, enquanto o usuário procurava e
 conectava ao "SevenChord" em um app de BLE. O log registrou
 `sevenchord_ble: midi notifications enabled`. Isso mostra que um host
@@ -123,14 +123,27 @@ encontrou o dispositivo, descobriu a característica MIDI pelo UUID e escreveu
 o CCCD para habilitar notificações, ou seja, o serviço GATT registrado com
 `esp_ble_conn_add_svc` é visível e funciona nesse ponto.
 
-**Limites desta evidência:** o log capturado não trouxe as linhas
-`host connected` e `host disconnected` (a conexão pode ter começado antes da
-captura, e a captura terminou antes de desconectar; não investigado). Não foi
-registrado qual app ou host foi usado, nem se a leitura (Read) da
-característica foi tentada e aceita. Nenhuma nota MIDI foi enviada (o firmware
-ainda não envia) e a latência não foi medida.
+**Captura de tela do host:** o usuário usou o app **nRF Connect** (Android) e
+conectou pelo Bluetooth do celular. A tela mostrou o dispositivo "SEVENCHORD"
+com estado **CONNECTED** e **BONDED** (pareado), os serviços Generic Access
+(0x1800), Generic Attribute (0x1801) e o serviço desconhecido
+`03b80e5a-ede8-4b33-a751-6ce34ec4c700` (BLE-MIDI), com a característica
+`7772e5db-3868-4112-a1a9-f2669d106b...` (UUID truncado na tela), propriedades
+**NOTIFY, READ, WRITE NO RESPONSE** e o descritor CCCD (0x2902) com
+"Notifications enabled". Isso confirma, do lado do host, o serviço, as
+propriedades e a habilitação das notificações.
+
+**Limites desta evidência:** o log serial capturado não trouxe `host connected`
+nem `host disconnected`. Hipótese (não verificada): como a conexão foi feita
+pelo Bluetooth do celular antes de abrir o app, ela começou antes da captura
+(que só viu a habilitação das notificações) e a captura terminou antes de
+desconectar. O campo "Value" da característica aparece vazio na tela, o que é
+compatível com a leitura vazia projetada, mas não prova que um Read foi
+executado. O pareamento ("BONDED") não aparece no log do firmware. Nenhuma nota
+MIDI foi enviada (o firmware ainda não envia), nenhum app de MIDI foi testado
+e a latência não foi medida.
 
 ## Não executado
 - `erase-flash`, eFuses, Secure Boot e Flash Encryption.
-- Pareamento, envio de notas BLE MIDI e medição de latência.
+- Envio de notas BLE MIDI, teste com app de MIDI e medição de latência.
 - Merge request e publicação do `main` no remoto.
