@@ -115,9 +115,20 @@ ponte CP2102 na COM3, target `esp32`); detalhes e pinagem em
 Observação: o log mostra CPU a 160 MHz, o padrão do ESP-IDF; o chip suporta até
 240 MHz e isso não foi alterado.
 
-**Não verificado:** que um celular ou PC enxerga o "SevenChord", pareamento,
-habilitação de notificações e a leitura vazia da característica. O log só prova
-que o firmware iniciou o anúncio; ninguém escaneou o sinal do lado do host.
+### Teste com um host BLE (2026-11-19, celular do usuário)
+Captura serial de 150 s sem reiniciar a placa, enquanto o usuário procurava e
+conectava ao "SevenChord" em um app de BLE. O log registrou
+`sevenchord_ble: midi notifications enabled`. Isso mostra que um host
+encontrou o dispositivo, descobriu a característica MIDI pelo UUID e escreveu
+o CCCD para habilitar notificações, ou seja, o serviço GATT registrado com
+`esp_ble_conn_add_svc` é visível e funciona nesse ponto.
+
+**Limites desta evidência:** o log capturado não trouxe as linhas
+`host connected` e `host disconnected` (a conexão pode ter começado antes da
+captura, e a captura terminou antes de desconectar; não investigado). Não foi
+registrado qual app ou host foi usado, nem se a leitura (Read) da
+característica foi tentada e aceita. Nenhuma nota MIDI foi enviada (o firmware
+ainda não envia) e a latência não foi medida.
 
 ## Não executado
 - `erase-flash`, eFuses, Secure Boot e Flash Encryption.
