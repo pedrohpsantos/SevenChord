@@ -3,7 +3,7 @@
 ## Estado atual (implementado)
 - `main/main.c`: `app_main` loga a versão do firmware e do ESP-IDF e a tabela dos sete acordes.
 - `components/sevenchord_core`: tabela dos 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), sem dependência de hardware, testada no PC.
-- `espressif/ble_midi` está integrado: `app_main` chama `sevenchord_ble_start()` (`main/sevenchord_ble.c`), que inicia o `ble_conn_mgr`, registra o serviço GATT BLE-MIDI com `esp_ble_conn_add_svc()` (o componente 0.1.0~2 não o registra sozinho), inicializa o perfil e anuncia como "SevenChord". Compilado e ligado, **não testado em placa**. Nenhuma mensagem MIDI é enviada ainda.
+- `espressif/ble_midi` está integrado: `app_main` chama `sevenchord_ble_start()` (`main/sevenchord_ble.c`), que inicia o `ble_conn_mgr`, registra o serviço GATT BLE-MIDI com `esp_ble_conn_add_svc()` (o componente 0.1.0~2 não o registra sozinho), inicializa o perfil e anuncia como "SevenChord". Validado em placa com o nRF Connect (ver `setup.md`). Com o autoteste (`CONFIG_SEVENCHORD_BLE_SELFTEST`), envia um acorde de Dó ao habilitar notificações e registra o que o host escreve; sem o autoteste nenhuma mensagem MIDI é enviada.
 - Mapa de GPIO do DevKit V1 em `main/sevenchord_pins.h` (apenas constantes; nenhum driver).
 - **Nenhuma tarefa FreeRTOS existe ainda.**
 

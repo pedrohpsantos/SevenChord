@@ -10,7 +10,7 @@ atendem ao critério de conclusão. Nada abaixo foi implementado.
 | 3 | `chord_engine` puro no core: modos, estado de acorde, volume (CC 7) e eventos musicais | — | Testes de host cobrindo transições de modo, limites de volume e saída de `note_event_t` |
 | 4 | `scan_buttons`: GPIO, ISR curta, debounce | 1, 2 | Teclas geram `button_event_t` sem repique na bancada; ISR sem chamadas bloqueantes |
 | 5 | Integração `chord_engine` + `q_button` (modo *Button*) com as filas do README §3.3.2 | 3, 4 | Cada tecla gera os eventos do acorde esperado, verificado por log |
-| 6 | `midi_tx` com BLE MIDI: enviar Note On/Off e CC 7 pelas filas (início da pilha, serviço GATT e anúncio já implementados em `main/sevenchord_ble.c`, não testados em placa) | 2, 5 | Celular ou PC reconhece o "SevenChord", habilita notificações e toca o acorde; leitura vazia da característica aceita pelo host |
+| 6 | `midi_tx` com BLE MIDI: enviar Note On/Off e CC 7 pelas filas (pilha, serviço GATT, anúncio, Read, notificações e escrita do host já validados em placa com o autoteste, em `main/sevenchord_ble.c`) | 2, 5 | Celular ou PC reconhece o "SevenChord", habilita notificações e toca o acorde; teste com app de MIDI com som |
 | 7 | Proteção contra notas presas e All Notes Off na reconexão | 6 | 30 min contínuos e ciclos de reconexão sem nota presa |
 | 8 | `feedback`: saída do buzzer (LEDC) e bipes de estado | 1, 5 | Bipes distintos para modo e estado de conexão |
 | 9 | `strum`: ADC1, zonas, histerese, zona morta e *velocity* (lógica no core) | 1, 3 | Lógica das zonas testada no PC; palhetada gera os eventos esperados na bancada |

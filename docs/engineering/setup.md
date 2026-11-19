@@ -143,7 +143,34 @@ executado. O pareamento ("BONDED") não aparece no log do firmware. Nenhuma nota
 MIDI foi enviada (o firmware ainda não envia), nenhum app de MIDI foi testado
 e a latência não foi medida.
 
+## Validação do enlace BLE MIDI com autoteste (2026-11-19)
+Firmware com `CONFIG_SEVENCHORD_BLE_SELFTEST=y` (diagnóstico em
+`main/sevenchord_ble.c`, ligado em `sdkconfig.defaults`): ao habilitar as
+notificações, envia um acorde de Dó maior (Note On 60, 64, 67, velocity 100) e
+o Note Off 500 ms depois; registra toda mensagem MIDI escrita pelo host e toda
+leitura da característica. Teste com o app nRF Connect (Android), conexão pelo
+celular, log serial capturado por pyserial (COM3).
+
+| Verificação | Evidência | Resultado |
+|---|---|---|
+| Anúncio e conexão | `advertising as SevenChord`, `host connected` | PASS |
+| Read da característica | `read request on MIDI characteristic` após a conexão (2 vezes); o app não mostrou erro | PASS |
+| Notificações habilitadas | `midi notifications enabled` (CCCD escrito pelo host) | PASS |
+| Firmware para o host (Note On/Off) | log: `C major chord note on sent (60 64 67)` e `note off sent`, 3 notificações cada, sem erro de envio; no app, Value `B4-82-80-43-00` = Note Off, nota 67 (0x43), velocity 0, a última mensagem do acorde | PASS |
+| Host para o firmware (escrita) | usuário escreveu `80 80 90 3C 64` (Write without response); log: `host midi ts=0 len=3 status=0x90 data1=60 data2=100` | PASS |
+| Desconexão | `midi notifications disabled`, `host disconnected` e o anúncio reiniciou | PASS |
+
+Observações:
+- Na primeira sessão o app mostrava "BONDED"; após regravar a placa e remover o pareamento antigo, as sessões seguintes ficaram "NOT BONDED" e tudo funcionou sem pareamento. O firmware não configura segurança. Hosts que exigem pareamento (por exemplo alguns de Apple) não foram testados.
+- O Value mostrado pelo nRF Connect só prova a recepção de uma notificação (a última); as demais foram contadas pelo log do firmware, não pelo celular.
+- O log do boot tem uma "read request" interna em ~0,77 s, antes do anúncio: é o `ble_conn_mgr` consultando o valor inicial, não um host.
+
+**Ainda não comprovado:** som real em um app sintetizador BLE-MIDI (ninguém ouviu o
+acorde), host de PC ou iOS/macOS, pareamento/segurança, e a **latência** (exige
+GPIO de depuração e analisador lógico ou osciloscópio; a meta de 30 ms do README
+§3.3.8 segue sem medição).
+
 ## Não executado
 - `erase-flash`, eFuses, Secure Boot e Flash Encryption.
-- Envio de notas BLE MIDI, teste com app de MIDI e medição de latência.
+- Teste com app de MIDI com som, host de PC ou iOS/macOS, pareamento/segurança e medição de latência.
 - Merge request e publicação do `main` no remoto.
