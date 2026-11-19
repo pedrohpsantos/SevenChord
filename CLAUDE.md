@@ -8,7 +8,7 @@ sem pedido explícito). A pinagem e a arquitetura de tarefas do README são
 **propostas**, não decisões implementadas.
 
 ## Stack
-- ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual. Revisão do chip e tamanho real da Flash ainda não lidos (4 MB provisório em `sdkconfig.defaults`). Mapa de GPIO em `main/sevenchord_pins.h`, não validado eletricamente.
+- ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual. Lido com a placa conectada: ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook). Mapa de GPIO em `main/sevenchord_pins.h`, não validado eletricamente.
 - C11, CMake, FreeRTOS, NimBLE.
 - BLE MIDI via `espressif/ble_midi` **0.1.0~2** (pré-1.0; versão exata no `main/idf_component.yml`, resolução em `dependencies.lock`).
 - Testes de host: CMake + CTest, sem frameworks externos.
@@ -25,7 +25,7 @@ sem pedido explícito). A pinagem e a arquitetura de tarefas do README são
 - Sensor de impacto e IMU são opcionais e não validados; não presumir que existam.
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
 - Não ativar Secure Boot nem Flash Encryption; não gravar eFuses; não usar `idf.py erase-flash` sem pedido explícito.
-- Antes da primeira gravação, rodar `esptool.py chip_id` e `flash_id` (somente leitura) para confirmar revisão e Flash; só então `flash monitor`.
+- Antes de gravar em uma placa nova ou diferente, rodar `.scriptsdev.ps1 chip-info -Port COMx` (somente leitura) para confirmar chip e Flash; só então `flash`.
 - O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`: o serviço GATT é registrado em `main/sevenchord_ble.c` via `esp_ble_conn_add_svc()` (ver `docs/engineering/setup.md`). O firmware anuncia como "SevenChord" no boot; isso ainda não foi testado em placa.
 - Funcionalidades do IC-31 comercial não são funcionalidades já existentes do SevenChord.
 

@@ -16,7 +16,7 @@ apenas **recomendado**.
 | esptool (`esptool.py version`) | 4.13.0 |
 | Compilador de host | gcc 16.2.0 (MSYS2 mingw64) |
 | Git | 2.56.0.windows.4 |
-| Portas seriais | nenhuma detectada |
+| Portas seriais | COM3 (CP2102, após instalar o driver; antes, nenhuma porta) |
 
 Antes do setup, ESP-IDF, CMake, Ninja e a toolchain Xtensa não estavam instalados.
 
@@ -37,9 +37,9 @@ Antes do setup, ESP-IDF, CMake, Ninja e a toolchain Xtensa não estavam instalad
 | `espressif__ble_midi`, `espressif__ble_conn_mgr` e `bt` em `build_components`; `main` os lista em `REQUIRES` | PASS |
 | `libespressif__ble_midi.a` gerada, com símbolos `esp_ble_midi_profile_init` etc. | PASS |
 | `idf.py build` com pinagem, Flash 4 MB, `sevenchord_ble_start()` e serviço GATT via `esp_ble_conn_add_svc` | PASS, 0 avisos; `sevenchord.bin` 0x7c830 bytes (51% da partição livre) |
-| `CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y` / `CONFIG_ESPTOOLPY_FLASHSIZE="4MB"` no `sdkconfig` gerado | PASS (provisório) |
+| `CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y` / `CONFIG_ESPTOOLPY_FLASHSIZE="4MB"` no `sdkconfig` gerado | PASS (4 MB confirmado por `flash_id`) |
 | `esp_ble_conn_add_svc`, `esp_ble_conn_start`, `esp_ble_midi_on_bep_received`, `ble_hs_init`, `nimble_port_init` presentes no `build/sevenchord.elf` (`nm`) | PASS |
-| Detecção de porta serial (`SerialPort.GetPortNames`, `Win32_PnPEntity`) | nenhuma porta: placa não conectada |
+| Detecção de porta serial (`scripts/dev.ps1 ports`) | primeira vez: ponte CP2102 com erro 28 (sem driver); depois do driver: COM3, status OK |
 
 ### Alcance da validação BLE
 Provado (compilação e ligação): o componente foi resolvido, compilado e o
@@ -96,28 +96,30 @@ investigada junto à Espressif.
 ## Problemas encontrados
 - `export.ps1` executado dentro de `pwsh -Command` iniciado pelo Git Bash não deixou `idf.py` no PATH; no terminal PowerShell funcionou. Os comandos do ESP-IDF foram executados em PowerShell.
 - Avisos do Git sobre CRLF/LF em `dependencies.lock` (gerado com CRLF) e `README.md`: `.gitattributes` normaliza para LF.
+- O site da Silicon Labs respondeu HTTP 403 a downloads automatizados (curl e WebFetch); o driver CP210x foi baixado e instalado manualmente pelo usuário. Sem driver, a ponte aparecia com erro 28 e sem porta COM.
 
 ## Hardware (do setup)
-A placa foi confirmada por inspeção visual (ESP32 DevKit V1, 30 pinos,
-ESP-WROOM-32, target `esp32`); detalhes e pinagem em `hardware-assumptions.md`.
-O mapa de GPIO está em `main/sevenchord_pins.h` e a Flash de 4 MB em
-`sdkconfig.defaults` é provisória.
+A placa foi confirmada por inspeção visual e por leitura com a placa conectada
+(ESP32 DevKit V1, ESP-WROOM-32, **ESP32-D0WD-V3 rev v3.1**, **Flash de 4 MB**,
+ponte CP2102 na COM3, target `esp32`); detalhes e pinagem em
+`hardware-assumptions.md`. O mapa de GPIO está em `main/sevenchord_pins.h`.
 
-## Bloqueado até a placa ser conectada
-Executar, nesta ordem, quando a placa estiver na USB (PowerShell, após `export.ps1`):
-```powershell
-[System.IO.Ports.SerialPort]::GetPortNames()
-Get-CimInstance Win32_PnPEntity | Where-Object { $_.Name -match 'COM\d' } | Select-Object Name,DeviceID
-esptool.py -p COMx chip_id
-esptool.py -p COMx flash_id
-```
-Registrar revisão do chip, tamanho da Flash e VID/PID da ponte USB-UART em
-`hardware-assumptions.md`, ajustar `CONFIG_ESPTOOLPY_FLASHSIZE_*` se o tamanho
-não for 4 MB e só então executar `idf.py -p COMx flash monitor`. Esses
-comandos são somente leitura (exceto o `flash` final) e **não** foram
-executados.
+## Execução com a placa (2026-11-19)
+| Passo | Resultado |
+|---|---|
+| Driver da ponte | instalado pelo usuário; porta COM3 (`scripts/dev.ps1 ports`: status OK) |
+| `scripts/dev.ps1 chip-info -Port COM3` (somente leitura) | ESP32-D0WD-V3 rev v3.1, bicore, cristal 40 MHz; Flash 4 MB (fabricante `c4`, dispositivo `6016`), 3,3 V |
+| `scripts/dev.ps1 flash -Port COM3` | gravou bootloader, tabela de partições e app (510000 bytes do app), "Hash of data verified" |
+| Log serial do boot (12 s, leitura por pyserial) | ESP-IDF v5.5.6, app 0.1.0, revisão do chip v3.1, tabela de acordes C a B correta (ex.: C = 60 64 67), `app_main` retornou, NimBLE iniciou o anúncio e `advertising as SevenChord` |
+
+Observação: o log mostra CPU a 160 MHz, o padrão do ESP-IDF; o chip suporta até
+240 MHz e isso não foi alterado.
+
+**Não verificado:** que um celular ou PC enxerga o "SevenChord", pareamento,
+habilitação de notificações e a leitura vazia da característica. O log só prova
+que o firmware iniciou o anúncio; ninguém escaneou o sinal do lado do host.
 
 ## Não executado
-- Gravação em placa, `erase-flash`, eFuses, Secure Boot e Flash Encryption.
+- `erase-flash`, eFuses, Secure Boot e Flash Encryption.
 - Pareamento, envio de notas BLE MIDI e medição de latência.
-- Merge request e publicação do `main` no remoto. O branch `chore/setup-firmware` foi enviado ao `origin`.
+- Merge request e publicação do `main` no remoto.

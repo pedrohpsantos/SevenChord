@@ -5,8 +5,8 @@ atendem ao critério de conclusão. Nada abaixo foi implementado.
 
 | # | Item | Depende de | Critério de conclusão |
 |---|---|---|---|
-| 1 | Ler revisão do chip, Flash real e VID/PID da ponte com a placa conectada (placa e pinagem já confirmadas por inspeção visual) | placa na USB | Saída de `esptool.py chip_id` e `flash_id` registrada em `hardware-assumptions.md`; `CONFIG_ESPTOOLPY_FLASHSIZE_*` ajustado se diferente de 4 MB |
-| 2 | Primeira gravação segura e leitura do log | 1 | `idf.py -p COMx flash monitor` mostra os logs de `app_main`, incluindo "advertising as SevenChord" (sem `erase-flash`, sem eFuses) |
+| 1 | ~~Ler revisão do chip, Flash real e ponte~~ | -- | **Concluído em 2026-11-19**: ESP32-D0WD-V3 rev v3.1, Flash 4 MB, ponte CP2102; registrado em `hardware-assumptions.md` |
+| 2 | ~~Primeira gravação segura e leitura do log~~ | 1 | **Concluído em 2026-11-19**: gravado sem apagar a Flash inteira; log mostra o boot, a tabela de acordes e `advertising as SevenChord` |
 | 3 | `chord_engine` puro no core: modos, estado de acorde, volume (CC 7) e eventos musicais | — | Testes de host cobrindo transições de modo, limites de volume e saída de `note_event_t` |
 | 4 | `scan_buttons`: GPIO, ISR curta, debounce | 1, 2 | Teclas geram `button_event_t` sem repique na bancada; ISR sem chamadas bloqueantes |
 | 5 | Integração `chord_engine` + `q_button` (modo *Button*) com as filas do README §3.3.2 | 3, 4 | Cada tecla gera os eventos do acorde esperado, verificado por log |

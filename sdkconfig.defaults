@@ -1,9 +1,9 @@
 # Target confirmed by visual inspection: ESP32 DevKit V1 (DOIT, 30 pins),
-# ESP-WROOM-32 module, classic ESP32. Silicon revision still unconfirmed.
+# ESP-WROOM-32 module, classic ESP32 (ESP32-D0WD-V3, rev v3.1 read from the chip).
 CONFIG_IDF_TARGET="esp32"
 
-# Provisional flash size (DOIT DevKit V1 usually ships 4 MB). The real size is
-# NOT confirmed: replace after `esptool flash_id` on the connected board.
+# Flash size confirmed with `esptool flash_id` on the connected board
+# (2026-11-19): 4 MB.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 
 # 1 kHz tick: required by the 1 ms sampling proposed for the joystick task.

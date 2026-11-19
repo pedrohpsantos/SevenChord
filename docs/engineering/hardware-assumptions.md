@@ -1,8 +1,8 @@
 # Hardware: confirmado e pendente
 
-Fonte do que está "confirmado": inspeção visual da placa feita pelo grupo
-(2026-11-19). Nenhuma placa estava conectada ao computador durante o setup
-(nenhuma porta serial detectada), então nada foi lido do chip.
+Fontes do que está "confirmado": inspeção visual da placa feita pelo grupo e
+leituras feitas com a placa conectada em 2026-11-19 (`esptool chip_id` e
+`flash_id`, porta COM3). O MAC do chip foi lido mas não é registrado aqui.
 
 ## Confirmado (inspeção visual)
 | Tema | Valor |
@@ -16,12 +16,12 @@ Fonte do que está "confirmado": inspeção visual da placa feita pelo grupo
 - Lado esquerdo (15): EN, VP (GPIO36), VN (GPIO39), D34, D35, D32, D33, D25, D26, D27, D14, D12, D13, GND, VIN.
 - Lado direito (15): D23, D22, TX0 (GPIO1), RX0 (GPIO3), D21, D19, D18, D5, TX2 (GPIO17), RX2 (GPIO16), D4, D2, D15, GND, 3V3.
 
-## Pendente (cobertos pela blindagem ou dependem da placa conectada)
+## Leituras da placa e pendências
 | Tema | Situação | Como confirmar |
 |---|---|---|
-| Revisão do silício | desconhecida | `esptool chip_id` com a placa conectada |
-| Tamanho real da Flash | **4 MB é só um default provisório de configuração** (`CONFIG_ESPTOOLPY_FLASHSIZE_4MB`) | `esptool flash_id`; depois ajustar `sdkconfig.defaults` |
-| Driver da ponte no notebook | **não instalado** (código de problema 28 no Gerenciador de Dispositivos; nenhuma porta COM criada) | Instalar o driver CP210x (ver `DEVELOPMENT.md`) e reconectar a placa |
+| Revisão do silício | **ESP32-D0WD-V3, revisão v3.1** (lido com `esptool chip_id`, 2026-11-19; bicore, 240 MHz máx., cristal de 40 MHz) | confirmado |
+| Tamanho real da Flash | **4 MB** (lido com `esptool flash_id`: fabricante `c4`, dispositivo `6016`; 3,3 V por strapping) | confirmado; `CONFIG_ESPTOOLPY_FLASHSIZE_4MB` |
+| Driver da ponte no notebook | instalado pelo usuário; a ponte aparece como "Silicon Labs CP210x USB to UART Bridge" na porta **COM3** (a porta pode mudar em outro notebook ou porta USB) | confirmado |
 | Alimentação dos módulos | módulos a **3,3 V** para que saídas analógicas não excedam a faixa do ADC | Medir com multímetro |
 | Componentes do kit | 7 botões, 2 botões de volume, joystick de 2 eixos com botão, buzzer passivo | Conferir o kit |
 | Sensor de impacto e IMU | opcionais; **não validados**, não presumir que existam | Testar quando houver o componente |
