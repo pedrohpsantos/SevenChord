@@ -1,0 +1,13 @@
+menu "SevenChord"
+
+    config SEVENCHORD_BLE_SELFTEST
+        bool "BLE MIDI self-test (diagnostic)"
+        default n
+        help
+            Diagnostic aid for bench validation of the BLE MIDI link. When a
+            host enables notifications on the MIDI characteristic, the firmware
+            sends a C major chord (Note On, then Note Off 500 ms later) built
+            with sevenchord_core, and logs every MIDI message written by the
+            host. Disable it once real input handling exists.
+
+endmenu

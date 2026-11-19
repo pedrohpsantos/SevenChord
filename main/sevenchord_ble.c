@@ -7,7 +7,10 @@
 #include "esp_ble_midi.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "nvs_flash.h"
+#include "sdkconfig.h"
+#include "sevenchord_core.h"
 
 #define SC_BLE_DEVICE_NAME "SevenChord"
 
@@ -27,6 +30,9 @@ static esp_err_t midi_io_cb(const uint8_t *inbuf, uint16_t inlen, uint8_t **outb
     *outbuf = NULL;
     *outlen = 0;
     *att_status = ESP_IOT_ATT_SUCCESS;
+    if (inbuf == NULL) {
+        ESP_LOGI(TAG, "read request on MIDI characteristic");
+    }
     if (inbuf != NULL && inlen > 0) {
         esp_ble_midi_on_bep_received(inbuf, inlen);
     }
@@ -47,6 +53,77 @@ static esp_ble_conn_svc_t s_midi_svc = {
     .uuid = {.uuid128 = BLE_MIDI_SERVICE_UUID128},
     .nu_lookup = &s_midi_chr,
 };
+
+#if CONFIG_SEVENCHORD_BLE_SELFTEST
+#define SELFTEST_CHANNEL 0
+#define SELFTEST_VELOCITY 100
+#define SELFTEST_NOTE_MS 500
+
+static esp_timer_handle_t s_selftest_off_timer;
+static uint8_t s_selftest_notes[SC_CHORD_TRIAD_SIZE];
+
+static void selftest_note_off(void *arg)
+{
+    (void)arg;
+    for (int i = 0; i < SC_CHORD_TRIAD_SIZE; i++) {
+        esp_err_t err = esp_ble_midi_send_note_off(SELFTEST_CHANNEL, s_selftest_notes[i], 0,
+                                                   esp_ble_midi_get_timestamp_ms());
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "selftest: note off %u failed: %s", (unsigned)s_selftest_notes[i],
+                     esp_err_to_name(err));
+        }
+    }
+    ESP_LOGI(TAG, "selftest: note off sent");
+}
+
+static void selftest_send_chord(void)
+{
+    if (sc_chord_triad(SC_CHORD_C, s_selftest_notes) != SC_OK) {
+        ESP_LOGE(TAG, "selftest: chord table lookup failed");
+        return;
+    }
+    if (s_selftest_off_timer == NULL) {
+        const esp_timer_create_args_t args = {
+            .callback = selftest_note_off,
+            .name = "sc_selftest_off",
+        };
+        esp_err_t err = esp_timer_create(&args, &s_selftest_off_timer);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "selftest: timer create failed: %s", esp_err_to_name(err));
+            return;
+        }
+    } else {
+        (void)esp_timer_stop(s_selftest_off_timer);
+    }
+    for (int i = 0; i < SC_CHORD_TRIAD_SIZE; i++) {
+        esp_err_t err = esp_ble_midi_send_note_on(SELFTEST_CHANNEL, s_selftest_notes[i], SELFTEST_VELOCITY,
+                                                  esp_ble_midi_get_timestamp_ms());
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "selftest: note on %u failed: %s", (unsigned)s_selftest_notes[i],
+                     esp_err_to_name(err));
+            return;
+        }
+    }
+    ESP_LOGI(TAG, "selftest: C major chord note on sent (%u %u %u)", (unsigned)s_selftest_notes[0],
+             (unsigned)s_selftest_notes[1], (unsigned)s_selftest_notes[2]);
+    esp_err_t err = esp_timer_start_once(s_selftest_off_timer, SELFTEST_NOTE_MS * 1000);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "selftest: note off timer start failed: %s", esp_err_to_name(err));
+    }
+}
+
+static void selftest_midi_event(uint16_t timestamp_ms, esp_ble_midi_event_type_t event_type,
+                                const uint8_t *msg, uint16_t msg_len)
+{
+    if (event_type != ESP_BLE_MIDI_EVENT_NORMAL || msg == NULL || msg_len == 0) {
+        ESP_LOGW(TAG, "selftest: host midi event type %d without a message", (int)event_type);
+        return;
+    }
+    ESP_LOGI(TAG, "selftest: host midi ts=%u len=%u status=0x%02x data1=%u data2=%u",
+             (unsigned)timestamp_ms, (unsigned)msg_len, (unsigned)msg[0],
+             (unsigned)(msg_len > 1 ? msg[1] : 0), (unsigned)(msg_len > 2 ? msg[2] : 0));
+}
+#endif /* CONFIG_SEVENCHORD_BLE_SELFTEST */
 
 static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -75,6 +152,11 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
                 ESP_LOGE(TAG, "set notify failed: %s", esp_err_to_name(err));
             } else {
                 ESP_LOGI(TAG, "midi notifications %s", cccd->notify_enable ? "enabled" : "disabled");
+#if CONFIG_SEVENCHORD_BLE_SELFTEST
+                if (cccd->notify_enable) {
+                    selftest_send_chord();
+                }
+#endif
             }
         }
         break;
@@ -141,6 +223,13 @@ esp_err_t sevenchord_ble_start(void)
         ESP_LOGE(TAG, "midi profile init failed: %s", esp_err_to_name(err));
         goto err_remove_svc;
     }
+
+#if CONFIG_SEVENCHORD_BLE_SELFTEST
+    err = esp_ble_midi_register_event_cb(selftest_midi_event);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "selftest: event callback registration failed: %s", esp_err_to_name(err));
+    }
+#endif
 
     err = esp_ble_conn_start();
     if (err != ESP_OK) {
