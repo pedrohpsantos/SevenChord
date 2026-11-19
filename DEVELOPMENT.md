@@ -44,11 +44,13 @@ ctest --test-dir build-host --output-on-failure
 ```
 
 ## Gravar e monitorar (NÃO executado no setup)
-Nenhuma placa estava conectada durante o setup. Antes de gravar, confirme que a placa é uma ESP32 clássica (ESP32-WROOM-32) e descubra a porta:
+A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual; nenhuma placa estava conectada durante o setup. Com a placa na USB, primeiro descubra a porta e leia o chip (somente leitura), substituindo `COMx`:
 ```powershell
 [System.IO.Ports.SerialPort]::GetPortNames()
+esptool.py -p COMx chip_id
+esptool.py -p COMx flash_id
 ```
-Então, substituindo `COMx`:
+Confirme revisão e tamanho da Flash (o projeto assume 4 MB de forma provisória em `sdkconfig.defaults`) e o VID/PID da ponte USB-UART. Então:
 ```powershell
 idf.py -p COMx flash monitor
 ```
@@ -65,6 +67,6 @@ Se `compote` não existir, use `python -m idf_component_manager -h`. `managed_co
 - **`idf.py` não reconhecido:** o `export.ps1` não foi executado nesta sessão.
 - **`sdkconfig` não reflete mudanças em `sdkconfig.defaults`:** apague `sdkconfig` e rode `idf.py set-target esp32`.
 - **Cache do CMake inconsistente:** `idf.py fullclean` (apaga `build/`).
-- **Porta COM não aparece:** instale o driver do conversor USB-UART da placa (CP210x ou CH340, a confirmar na placa) e use cabo USB **de dados**.
+- **Porta COM não aparece:** instale o driver do conversor USB-UART da placa (provavelmente CP2102 ou CH9102X; confirme pelo VID/PID) e use cabo USB **de dados**.
 - **Falha ao baixar componentes:** verifique a rede/proxy e rode `idf.py reconfigure` de novo.
 - **Compilador do host não encontrado:** ajuste o caminho do `-DCMAKE_C_COMPILER` ou instale um compilador C (por exemplo MSYS2 mingw-w64).

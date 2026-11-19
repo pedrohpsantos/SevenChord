@@ -36,13 +36,31 @@ Antes do setup, ESP-IDF, CMake, Ninja e a toolchain Xtensa não estavam instalad
 | `sdkconfig` contém `CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_BLE_CONN_MGR_ROLE_PERIPHERAL`, `CONFIG_BLE_MIDI_PROFILE` | PASS |
 | `espressif__ble_midi`, `espressif__ble_conn_mgr` e `bt` em `build_components`; `main` os lista em `REQUIRES` | PASS |
 | `libespressif__ble_midi.a` gerada, com símbolos `esp_ble_midi_profile_init` etc. | PASS |
+| `idf.py build` com pinagem, Flash 4 MB e `app_main` chamando `esp_ble_midi_profile_init/deinit` | PASS, 0 avisos; `sevenchord.bin` 0x2e190 bytes |
+| `CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y` / `CONFIG_ESPTOOLPY_FLASHSIZE="4MB"` no `sdkconfig` gerado | PASS (provisório) |
+| `esp_ble_midi_profile_init` e `esp_ble_midi_profile_deinit` presentes no `build/sevenchord.elf` (`nm`) | PASS |
+| Detecção de porta serial (`SerialPort.GetPortNames`, `Win32_PnPEntity`) | nenhuma porta: placa não conectada |
 
 ### Alcance da validação BLE
 Provado: o componente foi resolvido, entrou no grafo de compilação, foi
-compilado e o cabeçalho público é encontrado pelo `main` (via `REQUIRES`).
-**Não provado:** ligação dos símbolos no executável (nenhuma API é chamada;
-o linker descarta o código não referenciado), pareamento, envio de notas e
-latência. Isso é trabalho da etapa de BLE (ver `next-steps.md`).
+compilado, o cabeçalho público é encontrado pelo `main` (via `REQUIRES`) e,
+como `app_main` chama `esp_ble_midi_profile_init/deinit`, esses símbolos estão
+**ligados no executável** (`nm` no `.elf`).
+**Não provado (exige a placa e um celular ou PC):** início da pilha NimBLE,
+anúncio, pareamento, envio de notas e latência. O smoke test não inicia a
+pilha BLE.
+
+### Achado: o `ble_midi` 0.1.0~2 não registra o serviço GATT sozinho
+O README do componente cita `esp_ble_midi_svc_init()`/`esp_ble_midi_svc_deinit()`,
+mas essas funções **não existem** no cabeçalho nem no código da versão 0.1.0~2
+baixada (verificado por `grep`). `esp_ble_midi_profile_init()` apenas cria o
+mutex e o estado interno. Como o exemplo oficial (branch `master`) usa
+`svc_init`, a versão publicada diverge do README e do exemplo.
+Consequência: para anunciar o serviço BLE-MIDI, o serviço GATT precisa ser
+registrado pela aplicação via `esp_ble_conn_add_svc()` do `ble_conn_mgr`, com
+os UUIDs de `esp_ble_midi.h`. Isso equivale a definir o serviço GATT no
+projeto, o que o escopo do setup pedia para **não** fazer automaticamente.
+Nada foi anunciado nem registrado; a decisão está pendente (ver `next-steps.md`).
 
 ## Dependências
 | Dependência | Versão | Observação |
@@ -69,6 +87,27 @@ investigada junto à Espressif.
 - `export.ps1` executado dentro de `pwsh -Command` iniciado pelo Git Bash não deixou `idf.py` no PATH; no terminal PowerShell funcionou. Os comandos do ESP-IDF foram executados em PowerShell.
 - Avisos do Git sobre CRLF/LF em `dependencies.lock` (gerado com CRLF) e `README.md`: `.gitattributes` normaliza para LF.
 
+## Hardware (do setup)
+A placa foi confirmada por inspeção visual (ESP32 DevKit V1, 30 pinos,
+ESP-WROOM-32, target `esp32`); detalhes e pinagem em `hardware-assumptions.md`.
+O mapa de GPIO está em `main/sevenchord_pins.h` e a Flash de 4 MB em
+`sdkconfig.defaults` é provisória.
+
+## Bloqueado até a placa ser conectada
+Executar, nesta ordem, quando a placa estiver na USB (PowerShell, após `export.ps1`):
+```powershell
+[System.IO.Ports.SerialPort]::GetPortNames()
+Get-CimInstance Win32_PnPEntity | Where-Object { $_.Name -match 'COM\d' } | Select-Object Name,DeviceID
+esptool.py -p COMx chip_id
+esptool.py -p COMx flash_id
+```
+Registrar revisão do chip, tamanho da Flash e VID/PID da ponte USB-UART em
+`hardware-assumptions.md`, ajustar `CONFIG_ESPTOOLPY_FLASHSIZE_*` se o tamanho
+não for 4 MB e só então executar `idf.py -p COMx flash monitor`. Esses
+comandos são somente leitura (exceto o `flash` final) e **não** foram
+executados.
+
 ## Não executado
-- Gravação em placa, `erase-flash`, eFuses, Secure Boot e Flash Encryption: nenhuma placa detectada e fora do escopo.
-- Push e merge request.
+- Gravação em placa, `erase-flash`, eFuses, Secure Boot e Flash Encryption.
+- Pareamento, envio de notas BLE MIDI e medição de latência.
+- Merge request e publicação do `main` no remoto. O branch `chore/setup-firmware` foi enviado ao `origin`.

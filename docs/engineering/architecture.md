@@ -3,7 +3,8 @@
 ## Estado atual (implementado)
 - `main/main.c`: `app_main` loga a versão do firmware e do ESP-IDF e a tabela dos sete acordes.
 - `components/sevenchord_core`: tabela dos 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), sem dependência de hardware, testada no PC.
-- `espressif/ble_midi` está no grafo de compilação, mas nenhuma API BLE é chamada.
+- `espressif/ble_midi` está no grafo de compilação e `app_main` chama `esp_ble_midi_profile_init/deinit` como teste de ligação. A pilha BLE não é iniciada, o serviço GATT não é registrado e nada é anunciado (o componente 0.1.0~2 não registra o serviço sozinho; ver `setup.md`).
+- Mapa de GPIO do DevKit V1 em `main/sevenchord_pins.h` (apenas constantes; nenhum driver).
 - **Nenhuma tarefa FreeRTOS existe ainda.**
 
 ## Arquitetura proposta (README §3.3.2 — proposta, não implementada)
