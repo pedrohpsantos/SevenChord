@@ -1,9 +1,13 @@
 #include <stdint.h>
 
 #include "esp_app_desc.h"
+#include "esp_ble_midi.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "sevenchord_core.h"
+
+/* Compile-time proof that the ble_midi public header resolves through REQUIRES. */
+_Static_assert(BLE_MIDI_MAX_PKT_LEN >= 20, "BLE-MIDI packet buffer too small");
 
 static const char *TAG = "sevenchord";
 
