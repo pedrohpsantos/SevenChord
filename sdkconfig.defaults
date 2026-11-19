@@ -1,0 +1,6 @@
+# Target documented in the project proposal (ESP32-WROOM-32). The physical
+# board is not confirmed yet; see docs/engineering/hardware-assumptions.md.
+CONFIG_IDF_TARGET="esp32"
+
+# 1 kHz tick: required by the 1 ms sampling proposed for the joystick task.
+CONFIG_FREERTOS_HZ=1000
