@@ -10,7 +10,7 @@ Fonte do que está "confirmado": inspeção visual da placa feita pelo grupo
 | Placa | ESP32 DevKit V1 (layout DOIT, 30 pinos), versão com conector USB-C, botões físicos EN (reset) e BOOT (GPIO0) |
 | Módulo | ESP-WROOM-32 genérico ("ESP-32 / WiFi+BT SoC Inside / ISM 2.4G 802.11/b/g/n") |
 | Target | `esp32` (ESP32 clássico; não é S2, S3 nem C3) |
-| Ponte USB-UART (U2) | QFN-28; provavelmente CP2102 ou CH9102X |
+| Ponte USB-UART (U2) | **CP2102** (Windows listou "CP2102 USB to UART Bridge Controller", VID 10C4, PID EA60, quando a placa foi conectada em 2026-11-19) |
 
 ### Pinagem física dos 30 pinos (do topo/antena para a base/USB-C)
 - Lado esquerdo (15): EN, VP (GPIO36), VN (GPIO39), D34, D35, D32, D33, D25, D26, D27, D14, D12, D13, GND, VIN.
@@ -21,7 +21,7 @@ Fonte do que está "confirmado": inspeção visual da placa feita pelo grupo
 |---|---|---|
 | Revisão do silício | desconhecida | `esptool chip_id` com a placa conectada |
 | Tamanho real da Flash | **4 MB é só um default provisório de configuração** (`CONFIG_ESPTOOLPY_FLASHSIZE_4MB`) | `esptool flash_id`; depois ajustar `sdkconfig.defaults` |
-| Ponte USB-UART exata | CP2102 ou CH9102X (inferência da inspeção) | VID/PID da porta serial quando conectada |
+| Driver da ponte no notebook | **não instalado** (código de problema 28 no Gerenciador de Dispositivos; nenhuma porta COM criada) | Instalar o driver CP210x (ver `DEVELOPMENT.md`) e reconectar a placa |
 | Alimentação dos módulos | módulos a **3,3 V** para que saídas analógicas não excedam a faixa do ADC | Medir com multímetro |
 | Componentes do kit | 7 botões, 2 botões de volume, joystick de 2 eixos com botão, buzzer passivo | Conferir o kit |
 | Sensor de impacto e IMU | opcionais; **não validados**, não presumir que existam | Testar quando houver o componente |

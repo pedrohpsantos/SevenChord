@@ -43,6 +43,23 @@ cmake --build build-host
 ctest --test-dir build-host --output-on-failure
 ```
 
+## Script de desenvolvimento (`scripts/dev.ps1`)
+Atalho para as tarefas comuns, sem precisar lembrar o `export.ps1`. Nunca executa `erase-flash`, eFuse, Secure Boot nem Flash Encryption.
+```powershell
+.\scripts\dev.ps1 check                       # versões das ferramentas
+.\scripts\dev.ps1 ports                       # portas seriais e ponte USB-UART (com status do driver)
+.\scripts\dev.ps1 test                        # testes de host (CMake + CTest)
+.\scripts\dev.ps1 build                       # firmware para esp32
+.\scripts\dev.ps1 chip-info -Port COMx        # somente leitura: chip_id e flash_id
+.\scripts\dev.ps1 flash -Port COMx            # grava (sem apagar a Flash inteira)
+.\scripts\dev.ps1 monitor -Port COMx          # monitor serial (terminal interativo)
+.\scripts\dev.ps1 all                         # check + test + build
+```
+Variáveis opcionais: `SEVENCHORD_IDF_PATH` (padrão `C:\Espressif\frameworks\esp-idf-v5.5.6`) e `SEVENCHORD_HOST_GCC_DIR` (padrão `C:\msys64\mingw64\bin`).
+
+## Driver da ponte USB-UART (CP2102)
+A placa usa um **CP2102** (VID 10C4, PID EA60). Sem o driver, o Windows mostra o dispositivo com erro (código 28) e **nenhuma porta COM aparece**; `.\scripts\dev.ps1 ports` avisa isso. Instale o driver CP210x Universal Windows da Silicon Labs (página oficial: https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) com permissão de administrador, ou use Gerenciador de Dispositivos > "CP2102 USB to UART Bridge Controller" > Atualizar driver > Pesquisar automaticamente. Depois reconecte a placa e confirme com `.\scripts\dev.ps1 ports`. Use cabo USB **de dados**.
+
 ## Gravar e monitorar (NÃO executado no setup)
 A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual; nenhuma placa estava conectada durante o setup. Com a placa na USB, primeiro descubra a porta e leia o chip (somente leitura), substituindo `COMx`:
 ```powershell
@@ -67,6 +84,6 @@ Se `compote` não existir, use `python -m idf_component_manager -h`. `managed_co
 - **`idf.py` não reconhecido:** o `export.ps1` não foi executado nesta sessão.
 - **`sdkconfig` não reflete mudanças em `sdkconfig.defaults`:** apague `sdkconfig` e rode `idf.py set-target esp32`.
 - **Cache do CMake inconsistente:** `idf.py fullclean` (apaga `build/`).
-- **Porta COM não aparece:** instale o driver do conversor USB-UART da placa (provavelmente CP2102 ou CH9102X; confirme pelo VID/PID) e use cabo USB **de dados**.
+- **Porta COM não aparece:** instale o driver do conversor USB-UART da placa (CP2102, VID 10C4 PID EA60; ver a seção do driver acima) e use cabo USB **de dados**.
 - **Falha ao baixar componentes:** verifique a rede/proxy e rode `idf.py reconfigure` de novo.
 - **Compilador do host não encontrado:** ajuste o caminho do `-DCMAKE_C_COMPILER` ou instale um compilador C (por exemplo MSYS2 mingw-w64).
