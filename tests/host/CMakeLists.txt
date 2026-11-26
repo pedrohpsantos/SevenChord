@@ -23,3 +23,4 @@ function(add_core_test name)
 endfunction()
 
 add_core_test(core)
+add_core_test(strum)
