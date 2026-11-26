@@ -7,6 +7,7 @@
 #include "esp_ble_midi.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "sc_app.h"
 #include "esp_timer.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
@@ -136,10 +137,13 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
         break;
     case ESP_BLE_CONN_EVENT_CONNECTED:
         ESP_LOGI(TAG, "host connected");
+        sc_app_set_connected(true);
         break;
     case ESP_BLE_CONN_EVENT_DISCONNECTED:
         ESP_LOGI(TAG, "host disconnected");
         (void)esp_ble_midi_set_notify_enabled(false);
+        sc_app_set_connected(false);
+        sc_app_post_midi_link(false);
         break;
     case ESP_BLE_CONN_EVENT_CCCD_UPDATE: {
         /* This event is posted with the CCCD structure itself, not the union. */
@@ -152,6 +156,7 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
                 ESP_LOGE(TAG, "set notify failed: %s", esp_err_to_name(err));
             } else {
                 ESP_LOGI(TAG, "midi notifications %s", cccd->notify_enable ? "enabled" : "disabled");
+                sc_app_post_midi_link(cccd->notify_enable);
 #if CONFIG_SEVENCHORD_BLE_SELFTEST
                 if (cccd->notify_enable) {
                     selftest_send_chord();

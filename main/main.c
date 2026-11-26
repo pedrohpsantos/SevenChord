@@ -8,7 +8,9 @@
 #include "sc_buttons.h"
 #include "sc_buzzer.h"
 #include "sc_debug.h"
+#include "sc_engine_task.h"
 #include "sc_feedback.h"
+#include "sc_midi_tx.h"
 #include "sc_strum_task.h"
 #include "sdkconfig.h"
 #include "sevenchord_core.h"
@@ -32,6 +34,14 @@ static void log_chord_table(void)
     }
 }
 
+/* Log a failed optional subsystem and keep going: one missing part must not stop the rest. */
+static void report(const char *what, esp_err_t err)
+{
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "%s failed: %s", what, esp_err_to_name(err));
+    }
+}
+
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
@@ -46,34 +56,28 @@ void app_main(void)
         return;
     }
 
-    /* The buzzer is a convenience: without it the instrument still works silently. */
-    err = sc_buzzer_init();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "buzzer unavailable: %s", esp_err_to_name(err));
+    /* Consumers first: the engine's queue set requires empty queues, and the transmit task must be
+     * ready before the engine produces. The buzzer is a convenience; without it the instrument
+     * still works silently. */
+    report("buzzer", sc_buzzer_init());
+    report("latency probe pin", sc_dbg_latency_init());
+    err = sc_midi_tx_start();
+    report("midi_tx", err);
+    if (err == ESP_OK) {
+        err = sc_engine_task_start();
+        report("chord_engine", err);
     }
-    err = sc_dbg_latency_init();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "latency probe pin unavailable: %s", esp_err_to_name(err));
-    }
-    err = sc_feedback_start();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "feedback task failed: %s", esp_err_to_name(err));
-    }
-
-    err = sc_buttons_start();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "buttons failed to start: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "the instrument cannot run without midi_tx and chord_engine");
+        return;
     }
 
-    err = sc_strum_task_start();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "strum task unavailable (BUTTON mode keeps working): %s", esp_err_to_name(err));
-    }
+    report("feedback", sc_feedback_start());
+    report("buttons", sc_buttons_start());
+    report("strum (BUTTON mode keeps working)", sc_strum_task_start());
 
 #if CONFIG_SEVENCHORD_BLE
-    err = sevenchord_ble_start();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "BLE MIDI start failed: %s", esp_err_to_name(err));
-    }
+    report("BLE MIDI", sevenchord_ble_start());
 #endif
+    ESP_LOGI(TAG, "instrument ready");
 }
