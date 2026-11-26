@@ -102,6 +102,20 @@ CONFIG_SEVENCHORD_BLE_SELFTEST=y
 idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;$($env:TEMP -replace '\','/')/sdkconfig.allfeatures" build
 ```
 
+## Modo de bancada e ferramentas de PC
+Para validar o BLE MIDI e o motor com a placa nua (sem teclas, joystick nem buzzer):
+```powershell
+.\scripts\dev.ps1 bench-build                 # build-bench\, com sdkconfig.defaults + sdkconfig.bench
+.\scripts\dev.ps1 bench-flash -Port COM3      # grava a build de bancada
+.\scripts\dev.ps1 log -Port COM3 -Seconds 120 -Reset -LogFile bench.log   # captura serial com limite de tempo
+```
+Ao conectar um host e habilitar as notificações, um roteiro em loop (cordas, teclas, modo, volume e rajadas) passa pelo motor, pela fila e pelo BLE reais. O log de diagnóstico mostra a cada 10 s a fila, a latência interna e a pilha livre de cada tarefa. **Não grave a build de bancada como firmware final**: grave `.\scripts\dev.ps1 flash -Port COM3` (produção) ao terminar. Os perfis de bancada e de simulação ficam fora do `sdkconfig` padrão e não afetam o `build\`.
+
+Monitores no PC (opcionais, exigem `bleak` num ambiente virtual e `SEVENCHORD_BLE_PYTHON` apontando para o Python dele):
+- `tools/ble_midi_monitor.py`: cliente BLE bruto; o celular precisa estar desconectado.
+- `tools/win_midi_monitor.py`: usa a pilha MIDI do Windows, quando o SevenChord está pareado como dispositivo MIDI Bluetooth.
+Ambos têm limite de tempo e só leem. **Ainda não foram usados com sucesso contra a placa** (ver `docs/engineering/bench-validation.md`).
+
 ## Driver da ponte USB-UART (CP2102)
 A placa usa um **CP2102** (VID 10C4, PID EA60). Sem o driver, o Windows mostra o dispositivo com erro (código 28) e **nenhuma porta COM aparece**; `.\scripts\dev.ps1 ports` avisa isso. Instale o driver CP210x Universal Windows da Silicon Labs (página oficial: https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) com permissão de administrador, ou use Gerenciador de Dispositivos > "CP2102 USB to UART Bridge Controller" > Atualizar driver > Pesquisar automaticamente. Depois reconecte a placa e confirme com `.\scripts\dev.ps1 ports`. Use cabo USB **de dados**.
 
@@ -132,3 +146,5 @@ Se `compote` não existir, use `python -m idf_component_manager -h`. `managed_co
 - **Porta COM não aparece:** instale o driver do conversor USB-UART da placa (CP2102, VID 10C4 PID EA60; ver a seção do driver acima) e use cabo USB **de dados**.
 - **Falha ao baixar componentes:** verifique a rede/proxy e rode `idf.py reconfigure` de novo.
 - **Compilador do host não encontrado:** ajuste o caminho do `-DCMAKE_C_COMPILER` ou instale um compilador C (por exemplo MSYS2 mingw-w64).
+- **A placa reinicia com `Brownout detector was triggered` (motivo `BROWN-OUT` no log de boot):** a alimentação cai nos picos de corrente do rádio e na inicialização do Bluetooth. Foi visto com o cabo e a porta USB do notebook. Tente carregador de parede ou power bank, hub USB alimentado, cabo curto de qualidade e um capacitor de 100 a 470 µF entre 3V3 e GND perto do módulo. **Não desligue o detector de brown-out.** A opção `SEVENCHORD_BLE_TX_POWER` reduz a potência do rádio, mas seu efeito não foi comprovado.
+- **O Windows não enxerga mais o SevenChord ou o monitor trava ao abrir a porta MIDI:** costuma ser um pareamento antigo; remova o dispositivo em Configurações > Bluetooth e dispositivos e pareie de novo.

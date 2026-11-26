@@ -1,17 +1,102 @@
 # Validação de bancada
 
-Roteiro para validar o instrumento na placa (ESP32 DevKit V1) e preencher as
-tabelas abaixo. **Todas as tabelas estão em branco de propósito:** o firmware
-foi desenvolvido sem a placa conectada, então nenhuma medição de latência,
-ruído de ADC, ajuste de joystick ou teste de longa duração foi feita. O que já
-foi verificado em PC e no simulador está em `setup.md`.
+Roteiro para validar o instrumento na placa (ESP32 DevKit V1). As tabelas das seções 1 a 9 são
+o **modelo** para preencher; os resultados da única sessão de bancada feita até agora (placa nua,
+2026-11-26) estão na seção "Resultados da sessão de bancada" logo abaixo, e tudo o que não foi
+medido ali continua em branco nas tabelas. O que foi verificado em PC e no simulador está em
+`setup.md`.
 
-**Ordem de uso na primeira sessão com a placa:** seção 0, depois 1, 2, 3, 4, 5 e 8; as
+**Ordem de uso na primeira sessão com a placa completa:** seção 0, depois 1, 2, 3, 4, 5 e 8; as
 seções 6, 7 e 9 consolidam critérios, ajustam valores e tratam os opcionais.
 
 Ferramentas: `.\scripts\dev.ps1` (ver `DEVELOPMENT.md`), nRF Connect (ou outro
 monitor BLE/MIDI), um celular ou PC com sintetizador BLE-MIDI, e, para a
 latência, um analisador lógico ou osciloscópio.
+
+## Resultados da sessão de bancada (2026-11-26)
+Placa: ESP32 DevKit V1, ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, porta COM3. Montagem: **só a ESP32
+nua** (sem teclas, volume, joystick, buzzer, sensor de impacto nem MPU-6050). Host: celular
+Android com nRF Connect. Alimentação: USB do notebook. Nada abaixo foi estimado: o que não foi
+medido está marcado.
+
+Como a placa estava nua, usei o **modo de bancada** (`sdkconfig.bench`, `dev.ps1 bench-build` e
+`bench-flash`): um roteiro em loop injeta teclas, palhetadas, troca de modo e volume nas filas
+reais, e o motor, a fila, o `midi_tx` e o BLE MIDI reais enviam para o celular. Nesse modo os
+drivers de teclas, joystick e hit **não são iniciados**.
+
+### Resumo
+| Item | Resultado |
+|---|---|
+| Boot, anúncio e identificação do chip | OK: `power-on`, `instrument ready`, `advertising as SevenChord` |
+| Enlace BLE MIDI com o celular (CC 123, Program Change 0, CC 7 = 100 ao habilitar as notificações) | OK, conferido no nRF Connect (`B7 90 B0 7B 00 90 C0 00 90 B0 07 64`) |
+| Roteiro de bancada pelo BLE real (notas, volume, lotes de Note Off num só pacote) | OK nos prints (`9C D3 B0 07 6C` = CC 7 108; `83 CA 80 43 00 …` = 4 Note Off em um pacote; `91 BE 80 57 00`) |
+| Fila de transmissão sob o roteiro | `overflow=0`, `dropped=0`, `send_errors=0` em todos os trechos medidos |
+| **Teste de 30 min contínuos** | **NÃO atingido** (ver abaixo): resets por brown-out |
+| Notas presas | **Não medido no host** (sem sintetizador); no firmware, fila e motor sem perda |
+| Ligações elétricas, ADC, calibração do joystick, buzzer, hit | **Não medido (componente ausente na bancada)** |
+| Latência externa (GPIO 32) | **Não medido (sem analisador lógico nem osciloscópio)** |
+| Som em app sintetizador, PC/iOS/macOS | **Não medido** (ver "PC" abaixo) |
+
+### Defeitos achados e corrigidos nesta sessão
+1. **Buzzer: notas acima de ~976 Hz falhavam.** O LEDC escolhia sozinho o relógio de 1 MHz, que limita um timer de 10 bits a ~976 Hz: 208 erros `requested frequency 988…1760 and duty resolution 10 can not be achieved` em ~150 s, incluindo o tom de "conectado" (1760 Hz). Corrigido fixando o relógio APB (80 MHz). Depois da correção, **0 erros do LEDC** em ~35 min. O som em si não foi ouvido (sem buzzer).
+2. **Latência interna: um máximo de 3,8 s era artefato.** Uma marca de um evento cujas mensagens foram canceladas inflava a amostra seguinte. Corrigido; o máximo caiu para dezenas de milissegundos.
+
+### Latência **interna** (da entrada na fila até o retorno de `esp_ble_midi_send_multi`)
+Não inclui ISR, debounce nem o intervalo de conexão BLE (a notificação ainda espera o próximo evento de conexão). **Não é a latência externa** pedida pelo critério de 30 ms; essa continua não medida.
+
+| Trecho | Amostras | Mín. | Média | Máx. |
+|---|---|---|---|---|
+| Rodada 1, último boot (1301,9 s de uptime) | 3317 | 1,148 ms | 2,954 ms | 41,015 ms |
+| Rodada 2, primeiro boot (460,5 s) | 1479 | 1,298 ms | 3,025 ms | 32,576 ms |
+
+Os máximos incluem as rajadas de estresse do roteiro (a cada 5 ciclos).
+
+### Pilha livre mínima por tarefa (sob o roteiro, BLE conectado)
+| Tarefa | Tamanho | Livre mínima medida |
+|---|---|---|
+| `midi_tx` | 4096 B | 1436 B |
+| `chord_engine` | 4096 B | 1960 B |
+| `feedback` | 3072 B | 2404 B (1012 B visto uma vez durante os erros do LEDC, antes da correção) |
+| `bench` | 4096 B | 2048 B |
+| `strum`, `scan_buttons`, `hit` | — | **Não medido** (tarefas não iniciadas no modo de bancada) |
+
+Os tamanhos não foram alterados.
+
+### Estabilidade
+Duas rodadas com o celular conectado, notificações ligadas e o roteiro em loop. **Nenhuma cumpriu 30 min contínuos.**
+
+| Rodada | Configuração | Duração capturada | Resets por brown-out | Tempo com link MIDI ativo |
+|---|---|---|---|---|
+| 1 | cabo e porta USB do notebook, potência BLE padrão | 2100 s | **2** (em 286,7 s e 510,6 s de uptime) | 228,3 s + 350,4 s + 907,7 s = **1486,4 s (24,8 min)**; maior trecho contínuo **907,7 s (15,1 min)**; 169 ciclos concluídos, nenhum cortado |
+| 2 | outro cabo e outra porta, potência BLE −6 dBm | capturada até eu parar (a pedido) | **6** em 7 boots | 409,8 s no primeiro boot (46 ciclos concluídos); depois nenhuma reconexão registrada no log |
+
+Em cada reset, o log registra `E BOD: Brownout detector was triggered` e o motivo
+`BROWN-OUT (supply dropped)`. Na rodada 2, houve **4 brown-outs seguidos logo no início do boot**
+(durante a inicialização do controlador Bluetooth, ~0,5 s) e outro com **nenhum host conectado**
+(aos 720,6 s), então **não depende só do tráfego BLE de notificações**. Também apareceram, antes
+de um dos boots, ~1100 linhas de lixo na serial e ~29 banners seguidos do ROM, compatíveis com
+reinicializações rápidas.
+
+Leitura honesta: o problema observado é de **alimentação** (a tensão cai abaixo do limiar do
+detector com a placa nesta fonte USB). O tratamento tentado nesta sessão, **trocar cabo/porta e
+reduzir a potência do BLE para −6 dBm, não eliminou** os brown-outs, e as duas mudanças foram
+feitas juntas, então não dá para dizer qual ajudou ou se algo ajudou. O detector de brown-out
+**continua ligado** (não foi desabilitado nem houve gravação de eFuse). O firmware não é a causa
+comprovada, mas também não foi provado que não contribui. Próximas tentativas para o grupo:
+carregador de parede ou power bank no lugar da porta do notebook, hub USB alimentado, cabo curto
+de qualidade, capacitor de 100 a 470 µF entre 3V3 e GND perto do módulo, e repetir a rodada de
+30 min.
+
+A opção `SEVENCHORD_BLE_TX_POWER` (padrão: controlador) ficou no código como recurso, sem efeito
+comprovado.
+
+### PC (Windows)
+Instalei o MIDIberry e as ferramentas `tools/win_midi_monitor.py` e `tools/ble_midi_monitor.py`
+(venv fora do repositório, `bleak` 3.1.0). **O teste pelo PC não foi concluído:** o Windows tinha
+um pareamento antigo do SevenChord, passou a não enxergar a placa no scan e o monitor travou ao abrir
+a porta MIDI (a ferramenta ganhou timeout). A causa não foi confirmada. As duas ferramentas ficaram
+no repositório como código, validadas apenas pelo decodificador (pacotes reais do celular), não em
+uso real contra a placa.
 
 ## 0. Antes de gravar
 1. `.\scripts\dev.ps1 ports` — a ponte CP2102 deve aparecer em uma porta COM.
@@ -91,35 +176,35 @@ ver, a cada 10 s, os contadores da fila MIDI (`dropped`, `cancelled`, `overflow`
 
 | Item | Resultado |
 |---|---|
-| Duração total (min) | |
-| Desconexões/reconexões forçadas | |
-| Notas presas observadas no host (nº e circunstância) | |
-| `overflow` final | |
-| `dropped` / `cancelled` finais | |
-| Pilha livre mínima por tarefa (B), ver §7 | |
+| Duração total (min) | Rodada 1: 2100 s capturados, 24,8 min com link ativo, maior trecho contínuo 15,1 min. **30 min contínuos não atingidos** |
+| Desconexões/reconexões forçadas | Nenhuma forçada por mim; houve 2 quedas por brown-out (rodada 1) e 6 (rodada 2) |
+| Notas presas observadas no host (nº e circunstância) | Não medido (sem sintetizador no host) |
+| `overflow` final | 0 (todas as rodadas) |
+| `dropped` / `cancelled` finais | rodada 1, último boot: 0 / 6942 |
+| Pilha livre mínima por tarefa (B), ver §7 | midi_tx 1436, chord_engine 1960, feedback 2404, bench 2048 |
 
 ## 6. Critérios de aceitação (README §3.3.11)
 | Critério | PC (host) | Simulador | Placa | Observação |
 |---|---|---|---|---|
-| (a) As 7 teclas geram os acordes maiores esperados | ✔ testes de host | ✔ (cordas e acordes) | ☐ | |
-| (b) Nenhuma nota presa em 30 min e após desconexão/reconexão | ✔ tempestades e transporte parado/congestionado | ✔ queda e reconexão | ☐ (§5) | |
-| (c) Latência de palhetada medida e comparada a 30 ms | n/a | n/a | ☐ (§4) | |
-| (d) O host reconhece o BLE MIDI e toca o acorde, com Program Change e volume por "−" e "+" | n/a | ✔ CC 7 e Program Change no fluxo | ☐ | enlace BLE e notificações já validados com o nRF Connect |
-| (e) O buzzer sinaliza o modo e o estado da conexão | n/a | ✔ (log) | ☐ | |
+| (a) As 7 teclas geram os acordes maiores esperados | ✔ testes de host | ✔ (cordas e acordes) | Não medido (componente ausente) | |
+| (b) Nenhuma nota presa em 30 min e após desconexão/reconexão | ✔ tempestades e transporte parado/congestionado | ✔ queda e reconexão | **Não atingido**: 30 min contínuos não foram alcançados (maior trecho 15,1 min; brown-outs) | ver "Resultados" |
+| (c) Latência de palhetada medida e comparada a 30 ms | n/a | n/a | Não medido (sem instrumento); só a latência interna foi medida | ver "Resultados" |
+| (d) O host reconhece o BLE MIDI e toca o acorde, com Program Change e volume por "−" e "+" | n/a | ✔ CC 7 e Program Change no fluxo | Parcial: CC 123, Program Change, CC 7 e notas conferidos no nRF Connect; som não ouvido | sem app sintetizador |
+| (e) O buzzer sinaliza o modo e o estado da conexão | n/a | ✔ (log) | Não medido (componente ausente); o erro de frequência do LEDC foi corrigido | |
 
 ## 7. Prioridades, núcleos, pilhas e filas (valores iniciais)
-Os valores de `main/sc_config.h` são **iniciais**. Com o log de diagnóstico, anotar a
-pilha livre da tarefa `midi_tx` e, se necessário, de outras (adicionar
-`uxTaskGetStackHighWaterMark` temporariamente). Reduzir pilhas só com margem.
+Os valores de `main/sc_config.h` são **iniciais**. O log de diagnóstico (`SEVENCHORD_DIAG_INPUT_LOG`, ligado no perfil de bancada) mostra a
+pilha livre de todas as tarefas registradas a cada 10 s. Reduzir pilhas só com margem. (A linha
+seguinte era do roteiro original e ficou sem uso.)
 
 | Tarefa | Núcleo | Prioridade | Pilha (B) | Pilha livre medida (B) | Ajuste |
 |---|---|---|---|---|---|
-| `strum` | 1 | 6 | 4096 | | |
-| `scan_buttons` | 1 | 5 | 3072 | | |
-| `hit` (opcional) | 1 | 5 | 4096 | | |
-| `chord_engine` | qualquer | 4 | 4096 | | |
-| `midi_tx` | qualquer | 4 | 4096 | | |
-| `feedback` | qualquer | 2 | 3072 | | |
+| `strum` | 1 | 6 | 4096 | Não medido (componente ausente) | |
+| `scan_buttons` | 1 | 5 | 3072 | Não medido (componente ausente) | |
+| `hit` (opcional) | 1 | 5 | 4096 | Não medido (componente ausente) | |
+| `chord_engine` | qualquer | 4 | 4096 | 1960 B (modo de bancada) | sem alteração |
+| `midi_tx` | qualquer | 4 | 4096 | 1436 B (modo de bancada) | sem alteração |
+| `feedback` | qualquer | 2 | 3072 | 2404 B (modo de bancada) | sem alteração |
 
 Filas: `q_button` 16, `q_gesture` 32, `q_link` 4 e a fila de transmissão `sc_txq` de 64
 posições (16 reservadas). Registrar aqui qualquer aviso `queue full` visto no log.

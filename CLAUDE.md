@@ -10,12 +10,17 @@ sem pedido explícito). A pinagem e a arquitetura de tarefas do README eram
 
 ## Estado
 Firmware do instrumento implementado e verificado em PC (testes de host) e no
-simulador QEMU. **Ainda não validado na placa**: ADC, ISR de GPIO, buzzer, latência,
-calibração do joystick, teste de 30 min e opcionais (sensor de impacto, MPU-6050).
-O enlace BLE MIDI (anúncio, Read, notificações, Note On/Off, escrita do host) foi
-validado em placa com o nRF Connect. O roteiro de bancada está em
-`docs/engineering/bench-validation.md`, com tabelas em branco: **nunca preencha
-medições que não foram feitas**.
+simulador QEMU. **Validado em placa parcialmente** (sessão de 2026-11-26, placa nua
+e celular Android com nRF Connect): boot, anúncio BLE, enlace BLE MIDI (Read,
+notificações, Note On/Off, CC 7, Program Change, CC 123), fila e motor sob roteiro
+de bancada, pilhas e latência **interna**. **Não validado/medido** (componentes ou
+instrumentos ausentes): ADC, ISR de GPIO, teclas, buzzer (som), calibração do
+joystick, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
+sintetizador e PC/iOS/macOS. O teste de **30 min contínuos não foi atingido**: a
+placa reiniciou por brown-out na alimentação USB do notebook (maior trecho contínuo
+15,1 min); o detector de brown-out continua ligado. Resultados e lacunas em
+`docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
+**nunca preencha medições que não foram feitas**.
 
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
@@ -27,7 +32,8 @@ medições que não foram feitas**.
 - `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
-- `sdkconfig.defaults` (padrão) e `sdkconfig.qemu` (perfil de simulação).
+- `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
+- `tools/` — captura serial com limite de tempo e monitores BLE MIDI para o PC (opcionais, exigem `bleak`).
 - `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
 ## Restrições (não violar)
@@ -40,7 +46,9 @@ medições que não foram feitas**.
 - ISR: `IRAM_ATTR`, só `xTaskNotifyFromISR`/`xQueueSendFromISR`; nada de ADC, I2C, BLE, fila bloqueante nem `ESP_LOG*` dentro de ISR.
 - Zero notas presas: Note Off nunca é descartado (só Note On pode cair, ver `sc_txq`), há timeout por nota e All Notes Off (CC 123) na reconexão.
 - Funcionalidades do IC-31 comercial não são funcionalidades já existentes do SevenChord.
-- `CONFIG_SEVENCHORD_BLE_SELFTEST` é um diagnóstico de bancada, desligado por padrão.
+- `CONFIG_SEVENCHORD_BLE_SELFTEST` é um diagnóstico de bancada, desligado por padrão. `SEVENCHORD_BENCH_SCRIPT` também (não inicia teclas, joystick nem hit).
+- Nunca rode `idf.py monitor` nem `dev.ps1 monitor` sem limite de tempo; use `dev.ps1 log -Seconds N`.
+- Não desligue o detector de brown-out para "resolver" resets: corrija a alimentação.
 
 ## Convenções de código
 - C11, avisos habilitados (`-Wall -Wextra`; host com `-Wpedantic -Werror`).
@@ -59,6 +67,8 @@ medições que não foram feitas**.
 .\scripts\dev.ps1 all                    # check + test + build
 .\scripts\dev.ps1 chip-info -Port COM3   # somente leitura
 .\scripts\dev.ps1 flash -Port COM3       # grava (sem apagar a Flash inteira)
+.\scripts\dev.ps1 bench-build / bench-flash -Port COM3   # perfil de bancada (regrave a produção ao terminar)
+.\scripts\dev.ps1 log -Port COM3 -Seconds 120 [-Reset]   # captura serial com limite de tempo
 ```
 Mais detalhes e problemas comuns: `DEVELOPMENT.md`. O `dev.ps1` precisa ser chamado pelo PowerShell (não pelo Git Bash).
 
