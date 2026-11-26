@@ -34,7 +34,9 @@ static esp_err_t hw_init(void)
         .duty_resolution = BUZZER_DUTY_BITS,
         .timer_num = BUZZER_TIMER,
         .freq_hz = 440,
-        .clk_cfg = LEDC_AUTO_CLK,
+        /* AUTO picked the 1 MHz REF_TICK clock for the initial 440 Hz, which caps a 10-bit timer at
+         * ~976 Hz and made every note above B5 fail on the bench. APB (80 MHz) covers 76 Hz..78 kHz. */
+        .clk_cfg = LEDC_USE_APB_CLK,
     };
     esp_err_t err = ledc_timer_config(&timer);
     if (err != ESP_OK) {
