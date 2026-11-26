@@ -165,25 +165,51 @@ function Invoke-SimBuild {
 function Test-SimMidiStream {
     param([string[]]$Lines)
 
+    # Model of a synthesizer fed with the messages the firmware transmitted ("SIM tx") and told
+    # about the ones the link-down state kept back ("SIM skip"). Every Note On must end in exactly
+    # one of: a transmitted Note Off or an All Notes Off (CC 123); a Note Off that could not be
+    # sent. The model is pessimistic: a host is not assumed to silence its notes when the link drops, so notes
+    # held across a link loss must be closed by the All Notes Off (CC 123) the firmware sends on reconnection.
     $sounding = @{}
-    $stats = [ordered]@{ NoteOn = 0; NoteOff = 0; OrphanOff = 0; AllNotesOff = 0; ProgramChange = 0; Volume = 0 }
+    $lost = @{}   # notes whose Note Off was held back by the link-down state
+    $stats = [ordered]@{
+        NoteOn = 0; NoteOff = 0; OrphanOff = 0; AllNotesOff = 0; ProgramChange = 0; Volume = 0
+        ClosedByNoteOff = 0; ClosedByCC123 = 0; OffLostToLinkDown = 0; SkippedOther = 0; ClosedLate = 0
+    }
     foreach ($line in $Lines) {
-        if ($line -notmatch 'SIM tx ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})') { continue }
-        $status = [Convert]::ToInt32($Matches[1], 16)
-        $d1 = [Convert]::ToInt32($Matches[2], 16)
-        $d2 = [Convert]::ToInt32($Matches[3], 16)
+        if ($line -notmatch 'SIM (tx|skip) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})') { continue }
+        $skipped = $Matches[1] -eq 'skip'
+        $status = [Convert]::ToInt32($Matches[2], 16)
+        $d1 = [Convert]::ToInt32($Matches[3], 16)
+        $d2 = [Convert]::ToInt32($Matches[4], 16)
         $type = $status -band 0xF0
         $ch = $status -band 0x0F
         $key = "$ch/$d1"
-        if ($type -eq 0x90 -and $d2 -gt 0) {
+        $isOn = ($type -eq 0x90 -and $d2 -gt 0)
+        $isOff = ($type -eq 0x80 -or ($type -eq 0x90 -and $d2 -eq 0))
+
+        if ($skipped) {
+            # Never reached the host. Pessimistic model: a Note Off lost to the link-down state does NOT silence the note;
+            # only a later Note Off or the All Notes Off sent on reconnection can.
+            if ($isOff -and [int]($sounding[$key]) -gt 0) { $stats.OffLostToLinkDown++; $lost[$key] = 1 + [int]($lost[$key]) } else { $stats.SkippedOther++ }
+            continue
+        }
+        if ($isOn) {
             $stats.NoteOn++
             $sounding[$key] = 1 + [int]($sounding[$key])
-        } elseif ($type -eq 0x80 -or $type -eq 0x90) {
+        } elseif ($isOff) {
             $stats.NoteOff++
-            if ([int]($sounding[$key]) -gt 0) { $sounding[$key]-- } else { $stats.OrphanOff++ }
+            if ([int]($sounding[$key]) -gt 0) { $sounding[$key]--; $stats.ClosedByNoteOff++ } else { $stats.OrphanOff++ }
         } elseif ($type -eq 0xB0 -and $d1 -eq 123) {
             $stats.AllNotesOff++
-            foreach ($k in @($sounding.Keys)) { if ($k -like "$ch/*") { $sounding[$k] = 0 } }
+            foreach ($k in @($sounding.Keys)) {
+                if ($k -like "$ch/*" -and $sounding[$k] -gt 0) {
+                    $stats.ClosedByCC123 += $sounding[$k]
+                    $excused = [Math]::Min([int]$lost[$k], [int]$sounding[$k])   # Offs lost to the link-down state
+                    $stats.ClosedLate += [int]$sounding[$k] - $excused                  # anything else would have stuck until now
+                    $sounding[$k] = 0; $lost[$k] = 0
+                }
+            }
         } elseif ($type -eq 0xB0 -and $d1 -eq 7) {
             $stats.Volume++
         } elseif ($type -eq 0xC0) {
@@ -191,7 +217,9 @@ function Test-SimMidiStream {
         }
     }
     $stuck = @($sounding.GetEnumerator() | Where-Object { $_.Value -gt 0 })
-    return [pscustomobject]@{ Stats = $stats; Stuck = $stuck }
+    $active = 0
+    foreach ($v in $sounding.Values) { $active += [int]$v }
+    return [pscustomobject]@{ Stats = $stats; Stuck = $stuck; Active = $active }
 }
 
 # Check a simulation log; throws when anything is wrong. Usable on any saved log (sim-check).
@@ -214,9 +242,17 @@ function Assert-SimLog {
     if ($result.Stats.NoteOn -gt 0 -and $result.Stats.NoteOff -eq 0) { $failures += 'Note On without any Note Off' }
     if ($result.Stats.AllNotesOff -lt 2) { $failures += 'expected All Notes Off (CC 123) on each reconnection' }
     if ($result.Stats.ProgramChange -lt 2) { $failures += 'expected a Program Change on each reconnection' }
-    if ($result.Stuck.Count -gt 0) {
-        $failures += ('stuck notes at the end: ' + (($result.Stuck | ForEach-Object { $_.Key }) -join ', '))
+    $s = $result.Stats
+    $closed = $s.ClosedByNoteOff + $s.ClosedByCC123
+    Write-Host ("Accounting: NoteOn={0} = closed by Note Off {1} + by CC 123 {2}; active at the end = {3} (Note Off lost to link-down: {4})" -f `
+        $s.NoteOn, $s.ClosedByNoteOff, $s.ClosedByCC123, $result.Active, $s.OffLostToLinkDown)
+    if ($s.NoteOn -ne $closed + $result.Active) { $failures += "accounting mismatch: $($s.NoteOn) Note On but $closed closed and $($result.Active) still active" }
+    if ($result.Active -ne 0) {
+        $failures += ("active notes at the end = $($result.Active): " + (($result.Stuck | ForEach-Object { $_.Key }) -join ', '))
     }
+    if ($s.ClosedByCC123 -eq 0) { $failures += "the All Notes Off safety net was never exercised (no note held across a link loss was closed by CC 123)" }
+    if ($s.ClosedLate -ne 0) { $failures += "$($s.ClosedLate) note(s) stayed stuck while the link was up and were only closed later by CC 123" }
+    if ($s.OrphanOff -ne 0) { $failures += "$($s.OrphanOff) Note Off for a note that was not sounding" }
 
     if ($failures.Count -gt 0) {
         $failures | ForEach-Object { Write-Host "FAIL: $_" -ForegroundColor Red }

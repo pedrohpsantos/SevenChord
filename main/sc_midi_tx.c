@@ -137,6 +137,20 @@ static void transmit(const sc_midi_msg_t *batch, size_t n)
 #endif
 }
 
+#if CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
+/* Simulation only: log what the link-down state kept from reaching the host, so the host-side
+ * check can account for every message instead of assuming it vanished. */
+static void sim_skip(const sc_midi_msg_t *batch, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        uint8_t bytes[3] = {0, 0, 0};
+        if (sc_midi_encode(&batch[i], bytes) != 0) {
+            ESP_LOGI(TAG, "SIM skip %02x %02x %02x (link down)", bytes[0], bytes[1], bytes[2]);
+        }
+    }
+}
+#endif
+
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
 #define DIAG_PERIOD_MS 10000
 
@@ -178,6 +192,11 @@ static void midi_tx_task(void *arg)
             if (s_link_up) {
                 transmit(batch, n);
             }
+#if CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
+            else {
+                sim_skip(batch, n);
+            }
+#endif
             sc_dbg_latency_fall();
         }
 

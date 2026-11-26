@@ -196,13 +196,29 @@ desvios da proposta em `architecture.md`.
 | Firmware com todos os recursos opcionais ligados (hit por impacto e MPU-6050, pino de latência, diagnóstico, autoteste BLE) | `idf.py -B build-variant` com defaults + opções | PASS, 0 avisos; 0x8bd20 bytes |
 | Perfil de simulação | `.\scripts\dev.ps1 sim-build` | PASS, 0 avisos; 0x2af80 bytes |
 | Simulação no QEMU (3 execuções) | `.\scripts\dev.ps1 sim` | PASS nas três: boot, tarefas, fluxo MIDI sem nota presa, sem queda, sem linha de erro |
-| Oráculo da simulação | `.\scripts\dev.ps1 sim-check -LogFile` com logs adulterados | falhou, como deveria, para nota presa, ausência de Note Off e linha de erro |
+| Oráculo da simulação | `.\scripts\dev.ps1 sim-check -LogFile` com logs adulterados | falhou, como deveria, para: CC 123 removido, um Note Off removido (nota presa fechada tarde), Note Off sem Note On, nota ativa no fim e linha de erro |
 
 A simulação roda o firmware real (tarefas, filas, motor, `midi_tx`, arpejador,
 feedback) com entrada roteirizada, e o `midi_tx` registra cada mensagem MIDI que
-enviaria. O script reproduz esses logs num modelo de sintetizador. Exemplo de uma
+transmitiria (`SIM tx`) e cada uma que o estado de link caído segurou (`SIM skip`).
+O script reproduz esses logs num modelo **pessimista** de sintetizador: o host não
+é assumido como silenciando as notas quando o link cai.
+
+**Por que `NoteOn` é maior que `NoteOff` e mesmo assim passa.** Exemplo de uma
 execução (os números variam entre execuções por causa da temporização do QEMU):
-`NoteOn=116 NoteOff=108 OrphanOff=0 AllNotesOff=3 ProgramChange=3 Volume=8`.
+`NoteOn=119 NoteOff=113 ... ClosedByNoteOff=113 ClosedByCC123=6 OffLostToLinkDown=6`.
+A diferença (6, 12 ou 11 nas execuções vistas) são notas que estavam tocando quando
+o link caiu: depois da queda o firmware ainda gera os Note Off, mas o `midi_tx` não
+os transmite (não há host para recebê-los). No modelo pessimista essas notas
+continuam soando até a reconexão, quando o firmware envia **CC 123 (All Notes Off)**
+e as fecha. A diferença **não** vem de notas fechadas pelo fim do script. O oráculo
+agora contabiliza explicitamente, e falha se a conta não fechar:
+
+`NoteOn = fechadas por Note Off + fechadas por CC 123 + ativas no fim`, com `ativas no fim = 0`.
+
+Também falha se: o CC 123 nunca foi exercitado (nenhuma nota atravessou uma queda de
+link), se uma nota ficou presa com o link ativo e só foi fechada depois por um CC 123,
+se houve Note Off para nota que não soava, ou se faltam as linhas esperadas.
 
 O script cobre: queda e reconexão do link, acorde trocado com cordas soando,
 retoque da mesma corda, volume até os extremos, troca de modo com notas
