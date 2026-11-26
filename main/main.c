@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "sc_app.h"
+#include "sc_bench.h"
 #include "sc_buttons.h"
 #include "sc_buzzer.h"
 #include "sc_debug.h"
@@ -36,6 +37,24 @@ static void log_chord_table(void)
     }
 }
 
+/* Why the chip started: essential to tell a power-up from a brown-out or a watchdog. */
+static const char *reset_reason_name(esp_reset_reason_t r)
+{
+    switch (r) {
+    case ESP_RST_POWERON: return "power-on";
+    case ESP_RST_EXT: return "external pin";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "panic (exception or abort)";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "other watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep wake-up";
+    case ESP_RST_BROWNOUT: return "BROWN-OUT (supply dropped)";
+    case ESP_RST_SDIO: return "SDIO";
+    default: return "unknown";
+    }
+}
+
 /* Log a failed optional subsystem and keep going: one missing part must not stop the rest. */
 static void report(const char *what, esp_err_t err)
 {
@@ -50,6 +69,7 @@ void app_main(void)
 
     ESP_LOGI(TAG, "SevenChord firmware %s starting (%s)", app->version, app->project_name);
     ESP_LOGI(TAG, "ESP-IDF %s", esp_get_idf_version());
+    ESP_LOGI(TAG, "reset reason: %s", reset_reason_name(esp_reset_reason()));
     log_chord_table();
 
     esp_err_t err = sc_app_init();
@@ -75,9 +95,14 @@ void app_main(void)
     }
 
     report("feedback", sc_feedback_start());
+#if CONFIG_SEVENCHORD_BENCH_SCRIPT
+    /* Board with nothing wired: the script replaces keys, joystick and hit sensors. */
+    report("bench script", sc_bench_start());
+#else
     report("buttons", sc_buttons_start());
     report("strum (BUTTON mode keeps working)", sc_strum_task_start());
     report("optional hit sensor", sc_hit_task_start());
+#endif
     report("simulation input", sc_sim_start());
 
 #if CONFIG_SEVENCHORD_BLE

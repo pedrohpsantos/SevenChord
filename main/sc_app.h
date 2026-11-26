@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/queue.h"
+#include "freertos/task.h"
 
 #include "sc_strum.h"
 #include "sevenchord_core.h"
@@ -28,6 +29,7 @@ extern "C" {
 #define SC_EVT_MODE_BUTTON (1u << 1)
 #define SC_EVT_LINK_CHANGED (1u << 2)
 #define SC_EVT_MODE_CHANGED (1u << 3)
+#define SC_EVT_MIDI_LINK (1u << 4) /* state: a host can receive MIDI (connected and notifications on) */
 
 /* Buttons 0..6 are the chord keys (C..B), in sc_chord_t order. */
 typedef enum {
@@ -43,6 +45,7 @@ typedef struct {
     sc_button_id_t id;
     bool pressed;
     uint32_t ms;
+    uint32_t t_us; /**< See gesture_event_t. */
 } button_event_t;
 
 typedef enum {
@@ -55,6 +58,7 @@ typedef struct {
     uint8_t string;   /**< STRUM only. */
     uint8_t velocity; /**< 1..127. */
     uint32_t ms;
+    uint32_t t_us; /**< Creation time (esp_timer, low 32 bits) for the internal latency measurement; 0 = unknown. */
 } gesture_event_t;
 
 extern QueueHandle_t g_q_button;
@@ -67,6 +71,15 @@ esp_err_t sc_app_init(void);
 
 /** Monotonic milliseconds since boot (wraps after ~49 days; all users are wrap-safe). */
 uint32_t sc_now_ms(void);
+
+/** Monotonic microseconds since boot, low 32 bits (wraps after ~71 min; differences stay valid). */
+uint32_t sc_now_us(void);
+
+/** Register a task so the diagnostic report can show its free stack. Safe to call with NULL. */
+void sc_app_register_task(TaskHandle_t task, const char *name);
+
+/** Log the free stack (high-water mark) of every registered task. */
+void sc_app_log_stacks(void);
 
 /** Record the BLE connection state and notify the feedback task. */
 void sc_app_set_connected(bool connected);

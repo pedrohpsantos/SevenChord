@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "esp_ble_conn_mgr.h"
+#include "esp_bt.h"
 #include "esp_ble_midi.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -171,6 +172,35 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
     }
 }
 
+#if !CONFIG_SEVENCHORD_BLE_TX_DEFAULT
+/* Lower the radio power for advertising, scanning and the default level (used by connections
+ * that have no level of their own). Per-connection levels cannot be set before a link exists.
+ * It trades range for smaller current peaks. */
+static void apply_tx_power(void)
+{
+#if CONFIG_SEVENCHORD_BLE_TX_0DBM
+    const esp_power_level_t level = ESP_PWR_LVL_N0;
+    const int dbm = 0;
+#elif CONFIG_SEVENCHORD_BLE_TX_N6DBM
+    const esp_power_level_t level = ESP_PWR_LVL_N6;
+    const int dbm = -6;
+#else
+    const esp_power_level_t level = ESP_PWR_LVL_N12;
+    const int dbm = -12;
+#endif
+    static const esp_ble_power_type_t types[] = {
+        ESP_BLE_PWR_TYPE_DEFAULT, ESP_BLE_PWR_TYPE_ADV, ESP_BLE_PWR_TYPE_SCAN,
+    };
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        const esp_err_t err = esp_ble_tx_power_set(types[i], level);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "tx power type %d not set: %s", (int)types[i], esp_err_to_name(err));
+        }
+    }
+    ESP_LOGI(TAG, "BLE transmit power set to %d dBm", dbm);
+}
+#endif
+
 static esp_err_t nvs_init(void)
 {
     esp_err_t err = nvs_flash_init();
@@ -216,6 +246,10 @@ esp_err_t sevenchord_ble_start(void)
         ESP_LOGE(TAG, "conn init failed: %s", esp_err_to_name(err));
         goto err_unregister;
     }
+
+#if !CONFIG_SEVENCHORD_BLE_TX_DEFAULT
+    apply_tx_power();
+#endif
 
     err = esp_ble_conn_add_svc(&s_midi_svc);
     if (err != ESP_OK) {

@@ -21,7 +21,7 @@ static void wait_ms(uint32_t ms)
 
 static void key(sc_button_id_t id, bool pressed)
 {
-    const button_event_t ev = {.id = id, .pressed = pressed, .ms = sc_now_ms()};
+    const button_event_t ev = {.id = id, .pressed = pressed, .ms = sc_now_ms(), .t_us = sc_now_us()};
     (void)xQueueSend(g_q_button, &ev, portMAX_DELAY);
 }
 
@@ -34,13 +34,13 @@ static void click(sc_button_id_t id)
 
 static void strum(uint8_t string, uint8_t velocity)
 {
-    const gesture_event_t g = {.type = SC_GESTURE_STRUM, .string = string, .velocity = velocity, .ms = sc_now_ms()};
+    const gesture_event_t g = {.type = SC_GESTURE_STRUM, .string = string, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
     (void)xQueueSend(g_q_gesture, &g, 0);
 }
 
 static void hit(uint8_t velocity)
 {
-    const gesture_event_t g = {.type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = sc_now_ms()};
+    const gesture_event_t g = {.type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
     (void)xQueueSend(g_q_gesture, &g, 0);
 }
 

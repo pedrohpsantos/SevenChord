@@ -10,6 +10,24 @@ menu "SevenChord"
                 the QEMU simulation profile, where there is no Bluetooth controller; the
                 MIDI messages are then logged instead of transmitted.
 
+        choice SEVENCHORD_BLE_TX_POWER
+            prompt "BLE transmit power"
+            depends on SEVENCHORD_BLE
+            default SEVENCHORD_BLE_TX_DEFAULT
+            help
+                Lower power means lower current peaks while the radio transmits (useful if the
+                board resets with a brown-out on a weak USB supply) at the cost of range.
+
+            config SEVENCHORD_BLE_TX_DEFAULT
+                bool "Controller default"
+            config SEVENCHORD_BLE_TX_0DBM
+                bool "0 dBm"
+            config SEVENCHORD_BLE_TX_N6DBM
+                bool "-6 dBm"
+            config SEVENCHORD_BLE_TX_N12DBM
+                bool "-12 dBm"
+        endchoice
+
         config SEVENCHORD_BLE_SELFTEST
             bool "BLE MIDI self-test (diagnostic)"
             depends on SEVENCHORD_BLE
@@ -67,6 +85,17 @@ menu "SevenChord"
                 For the QEMU profile only. Skips GPIO, ADC, LEDC and BLE and instead
                 injects a scripted sequence of key, strum, volume and link events into
                 the real queues and tasks, logging every MIDI message produced.
+
+        config SEVENCHORD_BENCH_SCRIPT
+            bool "Bench: scripted input over the real BLE link (no keys or joystick needed)"
+            depends on SEVENCHORD_BLE && !SEVENCHORD_SIM_SCRIPTED_INPUT
+            default n
+            help
+                Bench aid for a board with nothing wired. Waits for a host to enable
+                notifications, then loops a script of strums, chord keys, mode changes and
+                volume changes through the real queues, engine, transmit task and BLE MIDI.
+                While active, the key/joystick/hit drivers are NOT started (a floating ADC
+                pin would produce phantom strums). Never enable it in the delivered firmware.
 
     endmenu
 

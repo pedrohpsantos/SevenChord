@@ -25,6 +25,12 @@ void sc_midi_tx_submit(const sc_midi_msg_t *msg);
 /** Tell the transmit task whether a host can currently receive MIDI. Called by the engine task. */
 void sc_midi_tx_set_link(bool up);
 
+/**
+ * Remember the creation time (sc_now_us) of the input event whose messages are about to be
+ * submitted. Used only for the internal latency statistics (SEVENCHORD_DIAG_INPUT_LOG).
+ */
+void sc_midi_tx_mark_input(uint32_t t_us);
+
 #ifdef __cplusplus
 }
 #endif

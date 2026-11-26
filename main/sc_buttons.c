@@ -58,7 +58,7 @@ static void scan_tick(void *arg)
 
 static void publish(sc_button_id_t id, bool pressed, uint32_t now_ms)
 {
-    const button_event_t ev = {.id = id, .pressed = pressed, .ms = now_ms};
+    const button_event_t ev = {.id = id, .pressed = pressed, .ms = now_ms, .t_us = sc_now_us()};
     if (pressed) {
         sc_dbg_latency_rise();
     }
@@ -149,6 +149,7 @@ esp_err_t sc_buttons_start(void)
                                 SC_CORE_SENSORS) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
+    sc_app_register_task(s_task, "scan_buttons");
 
     err = gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) { /* INVALID_STATE: already installed */

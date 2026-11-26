@@ -1,0 +1,6 @@
+# Bench profile: a board with nothing wired. Layered on sdkconfig.defaults by scripts/dev.ps1
+# (bench-build) into build-bench\. Scripted input over the real BLE link plus diagnostics
+# (queue counters, internal latency, free stack of every task). Never flash this as the
+# delivered firmware: the key, joystick and hit drivers are not started.
+CONFIG_SEVENCHORD_BENCH_SCRIPT=y
+CONFIG_SEVENCHORD_DIAG_INPUT_LOG=y

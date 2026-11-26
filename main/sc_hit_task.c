@@ -77,7 +77,7 @@ static void IRAM_ATTR impact_isr(void *arg)
 static void publish_hit(uint8_t velocity, uint32_t now)
 {
     sc_dbg_latency_rise();
-    const gesture_event_t g = {.type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = now};
+    const gesture_event_t g = {.type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = now, .t_us = sc_now_us()};
     if (xQueueSend(g_q_gesture, &g, 0) != pdTRUE) {
         s_dropped++;
         if ((s_dropped & LOG_MASK) == 1) {
@@ -264,6 +264,7 @@ esp_err_t sc_hit_task_start(void)
         pdPASS) {
         return ESP_ERR_NO_MEM;
     }
+    sc_app_register_task(s_task, "hit");
 
 #if CONFIG_SEVENCHORD_HIT_IMPACT
     esp_err_t isr_err = gpio_install_isr_service(ESP_INTR_FLAG_IRAM);

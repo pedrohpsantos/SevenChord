@@ -29,6 +29,7 @@ static adc_channel_t s_chan_y;
 static adc_channel_t s_chan_x;
 #endif
 static sc_strum_config_t s_cfg;
+static TaskHandle_t s_strum_task;
 
 static sc_strum_config_t calibration_from_kconfig(void)
 {
@@ -63,6 +64,7 @@ static void strum_task(void *arg)
     for (;;) {
         vTaskDelayUntil(&last_wake, 1);
 
+        const uint32_t sample_us = sc_now_us();
         int raw = 0;
         const esp_err_t err = adc_oneshot_read(s_adc, s_chan_y, &raw);
         if (err != ESP_OK) {
@@ -85,7 +87,8 @@ static void strum_task(void *arg)
         }
         for (size_t i = 0; i < n; i++) {
             const gesture_event_t g = {
-                .type = SC_GESTURE_STRUM, .string = events[i].string, .velocity = events[i].velocity, .ms = now};
+                .type = SC_GESTURE_STRUM, .string = events[i].string, .velocity = events[i].velocity, .ms = now,
+                .t_us = sample_us};
             if (xQueueSend(g_q_gesture, &g, 0) != pdTRUE) {
                 dropped++;
                 if ((dropped & ERROR_LOG_MASK) == 1) {
@@ -141,10 +144,11 @@ esp_err_t sc_strum_task_start(void)
     }
 #endif
 
-    if (xTaskCreatePinnedToCore(strum_task, "strum", SC_STACK_STRUM, NULL, SC_PRIO_STRUM, NULL,
+    if (xTaskCreatePinnedToCore(strum_task, "strum", SC_STACK_STRUM, NULL, SC_PRIO_STRUM, &s_strum_task,
                                 SC_CORE_SENSORS) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
+    sc_app_register_task(s_strum_task, "strum");
     return ESP_OK;
 }
 

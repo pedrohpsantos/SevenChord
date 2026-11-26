@@ -8,6 +8,7 @@
 #include "sc_config.h"
 
 static const char *TAG = "sc_feedback";
+static TaskHandle_t s_task;
 
 static const sc_beep_t k_link_up[] = {{1760, 120, 0}};
 static const sc_beep_t k_link_down[] = {{220, 300, 0}};
@@ -44,9 +45,10 @@ esp_err_t sc_feedback_start(void)
 {
     /* Announce the initial state (disconnected) as soon as the task runs. */
     xEventGroupSetBits(g_sc_events, SC_EVT_LINK_CHANGED);
-    if (xTaskCreate(feedback_task, "feedback", SC_STACK_FEEDBACK, NULL, SC_PRIO_FEEDBACK, NULL) != pdPASS) {
+    if (xTaskCreate(feedback_task, "feedback", SC_STACK_FEEDBACK, NULL, SC_PRIO_FEEDBACK, &s_task) != pdPASS) {
         ESP_LOGE(TAG, "cannot create the feedback task");
         return ESP_ERR_NO_MEM;
     }
+    sc_app_register_task(s_task, "feedback");
     return ESP_OK;
 }

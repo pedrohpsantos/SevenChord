@@ -57,3 +57,34 @@ void sc_app_post_midi_link(bool up)
         }
     }
 }
+
+uint32_t sc_now_us(void)
+{
+    return (uint32_t)esp_timer_get_time();
+}
+
+#define MAX_REGISTERED_TASKS 10
+
+static struct {
+    TaskHandle_t task;
+    const char *name;
+} s_tasks[MAX_REGISTERED_TASKS];
+static int s_task_count;
+
+void sc_app_register_task(TaskHandle_t task, const char *name)
+{
+    if (task == NULL || s_task_count >= MAX_REGISTERED_TASKS) {
+        return;
+    }
+    s_tasks[s_task_count].task = task;
+    s_tasks[s_task_count].name = name;
+    s_task_count++;
+}
+
+void sc_app_log_stacks(void)
+{
+    for (int i = 0; i < s_task_count; i++) {
+        ESP_LOGI(TAG, "stack_free %-14s %u B", s_tasks[i].name,
+                 (unsigned)uxTaskGetStackHighWaterMark(s_tasks[i].task));
+    }
+}
