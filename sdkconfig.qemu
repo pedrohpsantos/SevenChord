@@ -1,0 +1,13 @@
+# Simulation profile for the Espressif QEMU (esp32 machine). Layered on top of
+# sdkconfig.defaults by scripts/dev.ps1 (sim-build). QEMU emulates neither the
+# Bluetooth controller, nor the ADC, nor LEDC, so the hardware drivers are
+# replaced by a scripted input and logging.
+CONFIG_BT_ENABLED=n
+CONFIG_BT_NIMBLE_ENABLED=n
+CONFIG_BLE_MIDI_PROFILE=n
+CONFIG_SEVENCHORD_BLE=n
+CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT=y
+
+# Shorter timeouts so the script exercises the safety nets quickly.
+CONFIG_SEVENCHORD_NOTE_TIMEOUT_MS=1500
+CONFIG_SEVENCHORD_STRUM_SUSTAIN_MS=400

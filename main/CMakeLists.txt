@@ -1,4 +1,4 @@
-set(srcs "main.c" "sc_app.c" "sc_buzzer.c" "sc_feedback.c" "sc_debug.c" "sc_buttons.c" "sc_strum_task.c" "sc_midi_tx.c" "sc_engine_task.c" "sc_hit_task.c")
+set(srcs "main.c" "sc_app.c" "sc_buzzer.c" "sc_feedback.c" "sc_debug.c" "sc_buttons.c" "sc_strum_task.c" "sc_midi_tx.c" "sc_engine_task.c" "sc_hit_task.c" "sc_sim.c")
 
 # Sources can depend on Kconfig; REQUIRES cannot (it is evaluated before sdkconfig is
 # available), so the BLE components are always listed and their own Kconfig gates them.

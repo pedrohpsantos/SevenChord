@@ -12,6 +12,7 @@
 #include "sc_feedback.h"
 #include "sc_hit_task.h"
 #include "sc_midi_tx.h"
+#include "sc_sim.h"
 #include "sc_strum_task.h"
 #include "sdkconfig.h"
 #include "sevenchord_core.h"
@@ -77,6 +78,7 @@ void app_main(void)
     report("buttons", sc_buttons_start());
     report("strum (BUTTON mode keeps working)", sc_strum_task_start());
     report("optional hit sensor", sc_hit_task_start());
+    report("simulation input", sc_sim_start());
 
 #if CONFIG_SEVENCHORD_BLE
     report("BLE MIDI", sevenchord_ble_start());

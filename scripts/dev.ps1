@@ -14,6 +14,9 @@
       chip-info  Read-only: esptool chip_id and flash_id. Requires -Port.
       flash      Flash the firmware (no erase). Requires -Port.
       monitor    Open the serial monitor (needs an interactive terminal). Requires -Port.
+      sim-build  Build the QEMU simulation profile (build-qemu, sdkconfig.qemu).
+      sim        Run the simulation in QEMU and check the MIDI stream for stuck notes.
+      sim-check  Re-check a saved simulation log (-LogFile), e.g. build-qemu/sim-run.log.
       all        check, test and build.
 
     Environment overrides:
@@ -27,10 +30,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
-    [string]$Port
+    [string]$Port,
+
+    [int]$SimSeconds = 90,
+
+    [string]$LogFile
 )
 
 Set-StrictMode -Version Latest
@@ -136,11 +143,136 @@ function Invoke-ChipInfo {
     Invoke-Native python @('-m', 'esptool', '--chip', 'esp32', '-p', $Port, 'flash_id')
 }
 
+$SimBuildDir = 'build-qemu'
+
+function Get-SimIdfArgs {
+    # Layered configuration: the normal defaults, then the simulation overrides.
+    return @('-B', $SimBuildDir, '-D', "SDKCONFIG=$SimBuildDir/sdkconfig",
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu')
+}
+
+function Invoke-SimBuild {
+    . Initialize-Idf
+    Push-Location $Root
+    try {
+        $idfArgs = Get-SimIdfArgs
+        Invoke-Native idf.py ($idfArgs + @('build'))
+    } finally { Pop-Location }
+}
+
+# Replay the MIDI the firmware "sent" (logged by the simulation transport) through a model of
+# a synthesizer and report anything that would leave a note stuck.
+function Test-SimMidiStream {
+    param([string[]]$Lines)
+
+    $sounding = @{}
+    $stats = [ordered]@{ NoteOn = 0; NoteOff = 0; OrphanOff = 0; AllNotesOff = 0; ProgramChange = 0; Volume = 0 }
+    foreach ($line in $Lines) {
+        if ($line -notmatch 'SIM tx ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})') { continue }
+        $status = [Convert]::ToInt32($Matches[1], 16)
+        $d1 = [Convert]::ToInt32($Matches[2], 16)
+        $d2 = [Convert]::ToInt32($Matches[3], 16)
+        $type = $status -band 0xF0
+        $ch = $status -band 0x0F
+        $key = "$ch/$d1"
+        if ($type -eq 0x90 -and $d2 -gt 0) {
+            $stats.NoteOn++
+            $sounding[$key] = 1 + [int]($sounding[$key])
+        } elseif ($type -eq 0x80 -or $type -eq 0x90) {
+            $stats.NoteOff++
+            if ([int]($sounding[$key]) -gt 0) { $sounding[$key]-- } else { $stats.OrphanOff++ }
+        } elseif ($type -eq 0xB0 -and $d1 -eq 123) {
+            $stats.AllNotesOff++
+            foreach ($k in @($sounding.Keys)) { if ($k -like "$ch/*") { $sounding[$k] = 0 } }
+        } elseif ($type -eq 0xB0 -and $d1 -eq 7) {
+            $stats.Volume++
+        } elseif ($type -eq 0xC0) {
+            $stats.ProgramChange++
+        }
+    }
+    $stuck = @($sounding.GetEnumerator() | Where-Object { $_.Value -gt 0 })
+    return [pscustomobject]@{ Stats = $stats; Stuck = $stuck }
+}
+
+# Check a simulation log; throws when anything is wrong. Usable on any saved log (sim-check).
+function Assert-SimLog {
+    param([string[]]$Lines, [bool]$ScriptFinished, [int]$Seconds)
+
+    $failures = @()
+    if (-not $ScriptFinished) { $failures += "the script did not finish within $Seconds s ('SIM: script complete' missing)" }
+    foreach ($needle in 'instrument ready', 'MIDI link up', 'MIDI link down') {
+        if (-not ($Lines -match [regex]::Escape($needle))) { $failures += "expected log line missing: '$needle'" }
+    }
+    $crash = @($Lines | Where-Object { $_ -match 'Guru Meditation|abort\(\)|Backtrace:|assert failed|Task watchdog|stack overflow|Rebooting' })
+    if ($crash.Count -gt 0) { $failures += "crash or reboot markers found: $($crash[0])" }
+    $errors = @($Lines | Where-Object { $_ -match '^E \(' })
+    if ($errors.Count -gt 0) { $failures += "$($errors.Count) error log line(s), first: $($errors[0])" }
+
+    $result = Test-SimMidiStream -Lines $Lines
+    Write-Host ("MIDI stream: {0}" -f (($result.Stats.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
+    if ($result.Stats.NoteOn -eq 0) { $failures += 'no Note On was transmitted' }
+    if ($result.Stats.NoteOn -gt 0 -and $result.Stats.NoteOff -eq 0) { $failures += 'Note On without any Note Off' }
+    if ($result.Stats.AllNotesOff -lt 2) { $failures += 'expected All Notes Off (CC 123) on each reconnection' }
+    if ($result.Stats.ProgramChange -lt 2) { $failures += 'expected a Program Change on each reconnection' }
+    if ($result.Stuck.Count -gt 0) {
+        $failures += ('stuck notes at the end: ' + (($result.Stuck | ForEach-Object { $_.Key }) -join ', '))
+    }
+
+    if ($failures.Count -gt 0) {
+        $failures | ForEach-Object { Write-Host "FAIL: $_" -ForegroundColor Red }
+        throw 'The simulation check failed.'
+    }
+    Write-Host 'PASS: boot, tasks, MIDI stream (no stuck notes), no crash, no error logs.' -ForegroundColor Green
+}
+
+function Invoke-Sim {
+    . Initialize-Idf
+    if (-not (Test-Path -LiteralPath (Join-Path $Root "$SimBuildDir\sevenchord.bin"))) {
+        throw "No simulation build found. Run '.\scripts\dev.ps1 sim-build' first."
+    }
+    if (-not (Get-Command qemu-system-xtensa -ErrorAction SilentlyContinue)) {
+        throw "qemu-system-xtensa not found. Install it with: python `$env:IDF_PATH\tools\idf_tools.py install qemu-xtensa"
+    }
+
+    $logDir = Join-Path $Root $SimBuildDir
+    $log = Join-Path $logDir 'sim-run.log'
+    Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    $idfPy = Join-Path $IdfPath 'tools\idf.py'
+    $idfArgs = (Get-SimIdfArgs) | ForEach-Object { if ($_ -match ';') { "`"$_`"" } else { $_ } }
+    $proc = Start-Process -FilePath python -WorkingDirectory $Root -PassThru -WindowStyle Hidden `
+        -ArgumentList (@("`"$idfPy`"") + $idfArgs + @('qemu')) `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+
+    $deadline = (Get-Date).AddSeconds($SimSeconds)
+    $done = $false
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 1
+        if ((Test-Path -LiteralPath $log) -and (Select-String -Path $log -Pattern 'SIM: script complete' -Quiet)) { $done = $true; break }
+        if ($proc.HasExited) { break }
+    }
+    # Stop QEMU and the idf.py wrapper (the guest never exits by itself).
+    Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'qemu-system-xtensa*' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+
+    $lines = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
+    Write-Host "Simulation log: $log ($($lines.Count) lines)"
+    Assert-SimLog -Lines $lines -ScriptFinished $done -Seconds $SimSeconds
+}
+
 switch ($Task) {
     'check'     { Invoke-Check }
     'ports'     { Invoke-Ports }
     'test'      { Invoke-HostTests }
     'build'     { Invoke-FirmwareBuild }
+    'sim-build' { Invoke-SimBuild }
+    'sim'       { Invoke-Sim }
+    'sim-check' {
+        if (-not $LogFile) { throw 'sim-check requires -LogFile.' }
+        $saved = @(Get-Content -LiteralPath $LogFile)
+        $finished = ($saved -match 'SIM: script complete').Count -gt 0
+        Assert-SimLog -Lines $saved -ScriptFinished $finished -Seconds 0
+    }
     'chip-info' { Invoke-ChipInfo }
     'flash'     {
         Assert-Port; . Initialize-Idf
