@@ -16,6 +16,10 @@
       monitor    Open the serial monitor (needs an interactive terminal). Requires -Port.
       sim-build  Build the QEMU simulation profile (build-qemu, sdkconfig.qemu).
       sim        Run the simulation in QEMU and check the MIDI stream for stuck notes.
+      bench-build  Build the bench profile (build-bench, sdkconfig.bench): scripted input + diagnostics.
+      bench-flash  Flash the bench build. Requires -Port.
+      log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
+      midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       sim-check  Re-check a saved simulation log (-LogFile), e.g. build-qemu/sim-run.log.
       all        check, test and build.
 
@@ -30,14 +34,18 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'log', 'midi-monitor', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
 
     [int]$SimSeconds = 90,
 
-    [string]$LogFile
+    [string]$LogFile,
+
+    [int]$Seconds = 60,
+
+    [switch]$Reset
 )
 
 Set-StrictMode -Version Latest
@@ -296,12 +304,54 @@ function Invoke-Sim {
     Assert-SimLog -Lines $lines -ScriptFinished $done -Seconds $SimSeconds
 }
 
+$BenchBuildDir = 'build-bench'
+
+function Get-BenchIdfArgs {
+    # sdkconfig.defaults first, then the bench overrides (scripted input + diagnostics).
+    return @('-B', $BenchBuildDir, '-D', "SDKCONFIG=$BenchBuildDir/sdkconfig",
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bench')
+}
+
+function Invoke-BenchBuild {
+    . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-BenchIdfArgs) + @('build')) } finally { Pop-Location }
+}
+
+function Invoke-BenchFlash {
+    Assert-Port; . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-BenchIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
+}
+
+# Time-limited serial capture (never blocks forever). -Reset pulses EN first to catch the boot log.
+function Invoke-SerialLog {
+    Assert-Port; . Initialize-Idf
+    $extra = @(); if ($Reset) { $extra = @('reset') }
+    $cmd = @((Join-Path $Root 'tools\serial_capture.py'), $Port, "$Seconds") + $extra
+    if ($LogFile) { python -I @cmd 2>&1 | Tee-Object -FilePath $LogFile } else { python -I @cmd }
+}
+
+# PC-side BLE MIDI monitor (needs bleak; see DEVELOPMENT.md). The phone must be disconnected.
+function Invoke-MidiMonitor {
+    $py = if ($env:SEVENCHORD_BLE_PYTHON) { $env:SEVENCHORD_BLE_PYTHON } else { 'python' }
+    & $py -c 'import bleak' 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "bleak not found for '$py'. Install it in a virtual environment (pip install bleak==3.1.0) and set SEVENCHORD_BLE_PYTHON." }
+    $monitorArgs = @((Join-Path $Root 'tools\ble_midi_monitor.py'), '--seconds', "$Seconds", '--require-messages')
+    if ($LogFile) { $monitorArgs += @('--log', $LogFile) }
+    Invoke-Native $py $monitorArgs
+}
+
 switch ($Task) {
     'check'     { Invoke-Check }
     'ports'     { Invoke-Ports }
     'test'      { Invoke-HostTests }
     'build'     { Invoke-FirmwareBuild }
     'sim-build' { Invoke-SimBuild }
+    'bench-build' { Invoke-BenchBuild }
+    'bench-flash' { Invoke-BenchFlash }
+    'log'       { Invoke-SerialLog }
+    'midi-monitor' { Invoke-MidiMonitor }
     'sim'       { Invoke-Sim }
     'sim-check' {
         if (-not $LogFile) { throw 'sim-check requires -LogFile.' }
