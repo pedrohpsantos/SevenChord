@@ -5,7 +5,9 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "sc_app.h"
+#include "sc_buttons.h"
 #include "sc_buzzer.h"
+#include "sc_debug.h"
 #include "sc_feedback.h"
 #include "sdkconfig.h"
 #include "sevenchord_core.h"
@@ -48,9 +50,18 @@ void app_main(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "buzzer unavailable: %s", esp_err_to_name(err));
     }
+    err = sc_dbg_latency_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "latency probe pin unavailable: %s", esp_err_to_name(err));
+    }
     err = sc_feedback_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "feedback task failed: %s", esp_err_to_name(err));
+    }
+
+    err = sc_buttons_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "buttons failed to start: %s", esp_err_to_name(err));
     }
 
 #if CONFIG_SEVENCHORD_BLE
