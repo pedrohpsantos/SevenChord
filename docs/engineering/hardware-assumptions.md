@@ -27,8 +27,8 @@ leituras feitas com a placa conectada em 2026-11-19 (`esptool chip_id` e
 | Sensor de impacto e IMU | opcionais; **não validados**, não presumir que existam | Testar quando houver o componente |
 | Características elétricas | pull-up interno nos botões; joystick analógico; buzzer passivo via LEDC | Medir e testar |
 
-## Mapa de GPIO adotado (`main/sevenchord_pins.h`)
-É a proposta do README §3.3.6, agora conferida contra os 30 pinos acima:
+## Mapa de GPIO adotado (menu SevenChord > Pins do Kconfig; `main/sevenchord_pins.h`)
+São os valores padrão do Kconfig (todos configuráveis) e a proposta do README §3.3.6, conferida contra os 30 pinos acima:
 todos os GPIO usados existem no conector. Não foi validada eletricamente.
 Evita Flash (6 a 11), UART0 (1 e 3) e os pinos de *strapping* (0, 2, 5, 12, 15).
 GPIO34 a 39 são só de entrada e não têm pull-up interno.
@@ -48,3 +48,13 @@ GPIO34 a 39 são só de entrada e não têm pull-up interno.
 Observações: o botão BOOT usa o GPIO0 e o botão EN reinicia o chip; ambos
 ficam livres para uso da placa. GPIO4 (tecla Mi) e GPIO16/17 não têm função
 especial no ESP32 clássico sem PSRAM, que não é usada.
+
+O pino do **joystick eixo Y** (GPIO 35) tem de ser de ADC1; a tarefa de palhetada
+recusa outro pino e explica o motivo. O pino opcional da **sonda de latência** é o
+GPIO 32 (livre; só existe com `SEVENCHORD_DEBUG_LATENCY_PIN`).
+
+## Suposições dos componentes opcionais (não validadas)
+| Componente | Suposição no firmware | Como confirmar |
+|---|---|---|
+| MPU-6050 | endereço I2C 0x68 (AD0 em GND), `WHO_AM_I` = 0x68, faixa ±8 g (4096 LSB/g), registradores do datasheet; **modelo escolhido pelo grupo, não confirmado no kit** | `MPU-6050 ready` no log; clones podem responder outro `WHO_AM_I` e o recurso se desliga |
+| Sensor de impacto | saída digital em GPIO 39 (somente entrada, sem pull-up interno); polaridade configurável (`HIT_IMPACT_ACTIVE_LOW`) | observar o nível em repouso e ao bater |

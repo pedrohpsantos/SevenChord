@@ -1,63 +1,99 @@
 # Arquitetura
 
-## Estado atual (implementado)
-- `main/main.c`: `app_main` loga a versão do firmware e do ESP-IDF e a tabela dos sete acordes.
-- `components/sevenchord_core`: tabela dos 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), sem dependência de hardware, testada no PC.
-- `espressif/ble_midi` está integrado: `app_main` chama `sevenchord_ble_start()` (`main/sevenchord_ble.c`), que inicia o `ble_conn_mgr`, registra o serviço GATT BLE-MIDI com `esp_ble_conn_add_svc()` (o componente 0.1.0~2 não o registra sozinho), inicializa o perfil e anuncia como "SevenChord". Validado em placa com o nRF Connect (ver `setup.md`). Com o autoteste (`CONFIG_SEVENCHORD_BLE_SELFTEST`), envia um acorde de Dó ao habilitar notificações e registra o que o host escreve; sem o autoteste nenhuma mensagem MIDI é enviada.
-- Mapa de GPIO do DevKit V1 em `main/sevenchord_pins.h` (apenas constantes; nenhum driver).
-- **Nenhuma tarefa FreeRTOS existe ainda.**
+Estado em 2026-11-26. Descreve o que **está implementado**, em que pontos
+diverge da proposta do README §3.3.2 e quais parâmetros são configuráveis. O
+que depende da placa está marcado e detalhado em `bench-validation.md`.
 
-## Arquitetura proposta (README §3.3.2 — proposta, não implementada)
-Princípio: as interrupções só registram eventos; o trabalho acontece em
-tarefas; as tarefas conversam por filas.
+## Camadas
+- **`components/sevenchord_core`** (C11, sem ESP-IDF, FreeRTOS, GPIO, ADC nem BLE): toda a lógica que pode ser testada no PC.
+- **`main/`**: tarefas FreeRTOS, drivers (GPIO, ADC1, LEDC, I2C) e o transporte BLE. Só traduz hardware em eventos e eventos em hardware.
 
-| Tarefa | Responsabilidade | Entradas | Saídas |
-|---|---|---|---|
-| `scan_buttons` | Leitura dos botões e *debounce* (ISR de borda + `esp_timer` de 1 ms, 5 amostras estáveis) | 7 teclas de acorde, "−", "+", botão do joystick | `button_event_t` → `q_button` |
-| `strum` | Aquisição do eixo Y do joystick (ADC1) a 1 kHz, zonas com histerese e zona morta, *velocity* pela velocidade de cruzamento | ADC1 | `gesture_event_t` → `q_gesture` |
-| `hit` (opcional) | Sensor de impacto e/ou IMU; hardware não validado | GPIO/I2C | `gesture_event_t` → `q_gesture` |
-| `chord_engine` | Acorde, modo (*Strum*/*Button*) e volume; única tarefa que altera o estado do acorde | `q_button`, `q_gesture` | `note_event_t` → `q_midi` |
-| `midi_tx` | Envio BLE MIDI e controle do buzzer | `q_midi` | pacotes BLE MIDI; frequência do buzzer |
-| `feedback` | Sinais sonoros curtos de modo e conexão | estado do motor, conexão BLE | buzzer |
+### Núcleo puro
+| Módulo | Responsabilidade |
+|---|---|
+| `sevenchord_core` | 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência |
+| `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
+| `sc_engine` | modos STRUM/BUTTON, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
+| `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
+| `sc_arp` | arpejador monofônico do buzzer |
+| `sc_debounce` | debounce por N amostras estáveis |
+| `sc_hit` | detecção de impacto: limiar, janela de pico, período refratário, velocity |
 
-Além dessas, a pilha NimBLE cria a própria tarefa de *host*.
+## Tarefas implementadas (main/)
+Prioridades, núcleos, pilhas e profundidades de fila estão em `main/sc_config.h`;
+são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 
-### Filas
-Valores **iniciais, a ajustar na bancada** (README §3.3.2): `q_button` 16
-itens, `q_gesture` 32 itens, `q_midi` 64 itens.
+| Tarefa | Núcleo | Prio. | Gatilho | Entradas | Saídas |
+|---|---|---|---|---|---|
+| `scan_buttons` | 1 | 5 | ISR de borda acorda; `esp_timer` de 1 ms só enquanto há atividade (para após 20 varreduras quietas) | 10 GPIOs (7 teclas, "−", "+", botão do joystick) | `button_event_t` em `q_button` (16) |
+| `strum` | 1 | 6 | `vTaskDelayUntil` a 1 kHz | ADC1 (eixo Y) com `adc_oneshot_read` | `gesture_event_t` em `q_gesture` (32) |
+| `hit` (opcional) | 1 | 5 | ISR do sensor de impacto e/ou amostragem do MPU-6050 a 250 Hz | GPIO 39, I2C 21/22 | `gesture_event_t` (tipo HIT) em `q_gesture` |
+| `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo no grupo de eventos |
+| `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi` (um lote por notificação); arpejador e buzzer |
+| `feedback` | livre | 2 | bits `LINK_CHANGED`/`MODE_CHANGED` do grupo de eventos | grupo de eventos | padrões de bipe |
+| host NimBLE | núcleo do Kconfig | — | criada pela pilha | eventos GATT | `CONNECTED`, `DISCONNECTED`, CCCD → grupo de eventos e `q_link` |
+| `sim_input` (só no QEMU) | livre | 5 | script | — | eventos nas filas reais |
 
-### Prioridades das tarefas
-**Pendentes de definição.** Nenhuma prioridade numérica foi decidida; deve ser
-definida e justificada (inclusive afinidade de núcleo) quando as tarefas forem
-implementadas, com base em medições.
+A `chord_engine` é a única escritora do estado musical. O buzzer tem um único
+dono (`sc_buzzer`): os bipes de estado seguram um mutex e têm prioridade; a
+música (arpejador) nunca espera e retoma sozinha na atualização seguinte.
 
-### Regras de projeto propostas
-- ISRs curtas: só `xQueueSendFromISR`/`xTaskNotifyFromISR`; nenhuma chamada de ADC, I2C ou BLE em ISR (`adc_oneshot_read` não deve ser usado em ISR).
-- Notas nunca presas: `Note Off` não pode ser descartado (fila separada ou reserva de espaço); *Note On* pode ser descartado sob congestionamento; cada nota tem *timeout* como rede de segurança.
-- Desconexão BLE: zerar o estado do motor e enviar "All Notes Off" ao reconectar.
-- A lógica de acordes, zonas do *strum* e escala de *velocity* ficam no `sevenchord_core`, testáveis no PC.
-- Retorno sem tela: bipes do buzzer (1 bipe = *Strum*, 2 bipes = *Button*, agudo = BLE conectado, grave = desconectado).
-
-### Fluxo de dados (proposto)
+### Fluxo
 ```mermaid
 flowchart TB
-  ISRB["ISR de borda (GPIO)"] --> TB["scan_buttons"]
+  ISRB["ISR de borda (IRAM_ATTR, só notifica)"] --> TB["scan_buttons: debounce"]
   TIM["esp_timer 1 ms"] --> TB
-  TB -->|button_event_t| QB[("q_button")]
-  ADCJ["ADC1: joystick"] --> TS["strum"]
-  TS -->|gesture_event_t| QG[("q_gesture")]
+  TB -->|button_event_t| QB[("q_button 16")]
+  ADCJ["ADC1: joystick Y"] --> TS["strum 1 kHz, núcleo 1"]
+  TS -->|gesture_event_t| QG[("q_gesture 32")]
   TH["hit (opcional)"] -->|gesture_event_t| QG
-  QB --> CE["chord_engine"]
+  BLEH["host NimBLE: conexão, CCCD"] -->|q_link| QL[("q_link 4")]
+  QB --> CE["chord_engine (QueueSet)"]
   QG --> CE
-  CE -->|note_event_t| QM[("q_midi")]
-  QM --> TX["midi_tx"]
-  TX --> BLE["BLE MIDI"]
-  TX --> BZ["buzzer (LEDC)"]
-  CE --> FB["feedback"]
+  QL --> CE
+  CE -->|mensagens MIDI| TXQ[("sc_txq 64, reserva 16")]
+  TXQ --> TX["midi_tx"]
+  TX --> BLE["esp_ble_midi_send_multi"]
+  TX --> ARP["sc_arp"] --> BZ["sc_buzzer (LEDC)"]
+  CE -->|EventGroup| FB["feedback"] --> BZ
 ```
 
-## Decisões não óbvias já tomadas
-- `sevenchord_core` valida o enum com `(unsigned)chord < (unsigned)SC_CHORD_COUNT`, porque o tipo subjacente de um enum em C11 é definido pela implementação; assim valores negativos e acima do limite são rejeitados sem aviso de comparação.
+## Regras de segurança implementadas
+- **ISR:** só `button_isr` (botões) e `impact_isr` (opcional), ambas `IRAM_ATTR`, que apenas chamam `xTaskNotifyFromISR`. Nenhuma chama ADC, I2C, BLE, fila nem `ESP_LOG*`.
+- **Zero notas presas:**
+  - o motor emite exatamente um Note Off por Note On, ao soltar a tecla, trocar de acorde ou de modo, no timeout (`SEVENCHORD_NOTE_TIMEOUT_MS` para teclas seguradas, `SEVENCHORD_STRUM_SUSTAIN_MS` para cordas palhetadas) e na queda do link;
+  - ao reconectar (notificações ligadas) envia CC 123 (All Notes Off), Program Change e CC 7;
+  - a fila `sc_txq` só descarta Note On (reserva de 16 posições para o resto), cancela o Note On pendente quando chega seu Note Off, junta CC 7 e Program Change repetidos, colapsa All Notes Off redundantes e, cheia, descarta um Note On pendente antes de perder um Note Off; o contador `overflow` deve ficar em 0.
+- **Proteções de hardware:** brown-out e watchdogs ligados em `sdkconfig.defaults`; Secure Boot e Flash Encryption **desligados** de propósito (eFuses irreversíveis).
+- **Falha de periférico não derruba o resto:** `main.c` registra o erro de cada subsistema opcional e continua; sem o ADC (calibração inválida) o modo BUTTON segue funcionando; sem MPU-6050 só o hit por IMU desliga.
+
+## Implementado versus proposto (README §3.3.2)
+| Proposta | Implementado | Motivo |
+|---|---|---|
+| `q_midi` de 64 itens como fila FreeRTOS | `sc_txq`, um anel FIFO de 64 posições com 16 reservadas, protegido por mutex, mais notificação de tarefa | garante a ordem Note On/Off, permite cancelar e fundir mensagens e fica testável no PC |
+| Filas `q_button` 16, `q_gesture` 32 | iguais; acrescentada `q_link` (4) | o engine é a única escritora do estado, então o link também chega por fila |
+| Debounce por `esp_timer` periódico de 1 ms | igual, mas o timer só roda enquanto há atividade | economia de CPU; 5 amostras estáveis (`SEVENCHORD_DEBOUNCE_SAMPLES`) |
+| `midi_tx` aciona o buzzer | o arpejador (`sc_arp`) toca as notas seguradas em ordem, uma a cada `SEVENCHORD_ARP_STEP_MS` | o buzzer é monofônico |
+| `hit` gera um evento de gesto | gera um HIT que o motor converte em palhetada rápida das 6 cordas (modo STRUM, acorde escolhido) | a proposta não define o efeito do Hit |
+| "Link" = host conectado | link MIDI = host conectado **e** notificações habilitadas | só então o BLE aceita enviar |
+| Soltar a tecla em STRUM | o acorde continua escolhido; as cordas soam até o fim do sustain | as cordas palhetadas não têm evento de soltar |
+| Prioridades de tarefa | definidas como valores iniciais (`sc_config.h`) | a proposta não as fixava; a validar |
+
+## Parâmetros do Kconfig (`idf.py menuconfig` > SevenChord)
+| Grupo | Opções (padrão) |
+|---|---|
+| Recursos | `SEVENCHORD_BLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU) |
+| Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 26; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
+| Palhetada | centro 2048, zona morta 300, histerese 60, `IIR_SHIFT` 1, velocidade mín./máx. 10/200 (décimos de código/ms), velocity 20..127 |
+| Motor | canal MIDI 0, passo de volume 8, volume inicial 100, Program Change 0, velocity do BUTTON 100, timeout de nota 10000 ms, sustain da palhetada 800 ms |
+| Outros | debounce 5 amostras, passo do arpejo 40 ms, refratário do hit 30 ms, limiar/pico do MPU-6050 1500/6000 mg, velocity padrão do hit 100 |
+
+Todos os valores de calibração são **iniciais**, não medidos.
+
+## Decisões não óbvias
+- `sevenchord_core` valida o enum com `(unsigned)chord < (unsigned)SC_CHORD_COUNT`: o tipo subjacente de um enum em C11 é definido pela implementação.
 - Em erro, as funções do core não escrevem nas saídas.
-- `CONFIG_FREERTOS_HZ=1000` já está nos defaults, pois a amostragem de 1 ms do joystick depende disso.
-- O serviço GATT BLE-MIDI é registrado pela aplicação via `esp_ble_conn_add_svc()` porque o `ble_midi` 0.1.0~2 não tem `svc_init`. Alternativa do README §3.3.9 (GATT direto sobre NimBLE) não foi adotada.
+- `CONFIG_FREERTOS_HZ=1000` está nos defaults: a amostragem de 1 ms do joystick depende dele (há `_Static_assert` no código).
+- `REQUIRES` do `main` lista sempre os componentes BLE: o CMake avalia `REQUIRES` antes do sdkconfig; só as fontes (`sevenchord_ble.c`) dependem do Kconfig.
+- O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`; o serviço GATT BLE-MIDI é registrado em `main/sevenchord_ble.c` com `esp_ble_conn_add_svc()` (ver `setup.md`).
+- Os autotestes e a simulação **não** dependem de hardware, mas o QEMU da Espressif não emula Bluetooth, ADC nem LEDC: o perfil de simulação (`sdkconfig.qemu`) troca esses drivers por um script e por logs.
