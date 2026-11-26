@@ -1,13 +1,244 @@
 menu "SevenChord"
 
-    config SEVENCHORD_BLE_SELFTEST
-        bool "BLE MIDI self-test (diagnostic)"
-        default n
-        help
-            Diagnostic aid for bench validation of the BLE MIDI link. When a
-            host enables notifications on the MIDI characteristic, the firmware
-            sends a C major chord (Note On, then Note Off 500 ms later) built
-            with sevenchord_core, and logs every MIDI message written by the
-            host. Disable it once real input handling exists.
+    menu "Features"
+
+        config SEVENCHORD_BLE
+            bool "BLE MIDI transport (NimBLE + espressif/ble_midi)"
+            default y
+            help
+                Advertise as "SevenChord" and send MIDI over BLE. Turn this off only for
+                the QEMU simulation profile, where there is no Bluetooth controller; the
+                MIDI messages are then logged instead of transmitted.
+
+        config SEVENCHORD_BLE_SELFTEST
+            bool "BLE MIDI self-test (diagnostic)"
+            depends on SEVENCHORD_BLE
+            default n
+            help
+                Bench aid for the BLE MIDI link. When a host enables notifications on
+                the MIDI characteristic, the firmware sends a C major chord (Note On,
+                then Note Off 500 ms later) built with sevenchord_core, and logs every
+                MIDI message written by the host. Off by default: the instrument mode
+                is the normal behaviour.
+
+        config SEVENCHORD_HIT_IMPACT
+            bool "Optional: digital impact sensor (hit)"
+            default n
+            help
+                Enable the Hit gesture from a digital impact sensor. The sensor was not
+                validated on the bench, so this is off by default and the firmware boots
+                the same without the part connected.
+
+        config SEVENCHORD_HIT_IMPACT_ACTIVE_LOW
+            bool "Impact sensor output is active low"
+            depends on SEVENCHORD_HIT_IMPACT
+            default n
+            help
+                Polarity of the sensor module output; check it on the bench.
+
+        config SEVENCHORD_HIT_MPU6050
+            bool "Optional: MPU-6050 IMU (hit by acceleration peak)"
+            default n
+            help
+                Read an MPU-6050 over I2C (address 0x68) and turn acceleration peaks
+                into Hit gestures. Written from the datasheet register map, not yet
+                validated on hardware. If the probe fails at boot the feature turns
+                itself off and the rest of the firmware keeps running.
+
+        config SEVENCHORD_DEBUG_LATENCY_PIN
+            bool "Latency probe pin"
+            default n
+            help
+                Drive a GPIO high when an input event is produced (zone crossing or key
+                edge) and low after the MIDI message has been handed to the transport.
+                Measure the pulse width with a logic analyzer or an oscilloscope.
+
+        config SEVENCHORD_DIAG_INPUT_LOG
+            bool "Log raw/filtered joystick values and button events (calibration)"
+            default n
+            help
+                Rate-limited log lines for bench calibration. Adds log traffic, so keep
+                it off during normal use.
+
+        config SEVENCHORD_SIM_SCRIPTED_INPUT
+            bool "Simulation: scripted input, no hardware drivers"
+            default n
+            help
+                For the QEMU profile only. Skips GPIO, ADC, LEDC and BLE and instead
+                injects a scripted sequence of key, strum, volume and link events into
+                the real queues and tasks, logging every MIDI message produced.
+
+    endmenu
+
+    menu "Pins (ESP32 DevKit V1, 30 pins)"
+
+        config SEVENCHORD_PIN_KEY_C
+            int "Key C (Do)"
+            default 13
+        config SEVENCHORD_PIN_KEY_D
+            int "Key D (Re)"
+            default 14
+        config SEVENCHORD_PIN_KEY_E
+            int "Key E (Mi)"
+            default 4
+        config SEVENCHORD_PIN_KEY_F
+            int "Key F (Fa)"
+            default 16
+        config SEVENCHORD_PIN_KEY_G
+            int "Key G (Sol)"
+            default 17
+        config SEVENCHORD_PIN_KEY_A
+            int "Key A (La)"
+            default 18
+        config SEVENCHORD_PIN_KEY_B
+            int "Key B (Si)"
+            default 19
+        config SEVENCHORD_PIN_VOL_DOWN
+            int "Volume - button"
+            default 23
+        config SEVENCHORD_PIN_VOL_UP
+            int "Volume + button"
+            default 27
+        config SEVENCHORD_PIN_JOY_BUTTON
+            int "Joystick button (mode)"
+            default 25
+        config SEVENCHORD_PIN_JOY_Y
+            int "Joystick Y axis (ADC1 channel pin)"
+            default 35
+        config SEVENCHORD_PIN_JOY_X
+            int "Joystick X axis (ADC1, spare, diagnostics only)"
+            default 34
+        config SEVENCHORD_PIN_BUZZER
+            int "Passive buzzer (LEDC)"
+            default 26
+        config SEVENCHORD_PIN_IMPACT
+            int "Impact sensor (input only, no internal pull-up)"
+            default 39
+        config SEVENCHORD_PIN_I2C_SDA
+            int "I2C SDA (IMU)"
+            default 21
+        config SEVENCHORD_PIN_I2C_SCL
+            int "I2C SCL (IMU)"
+            default 22
+        config SEVENCHORD_PIN_LATENCY
+            int "Latency probe output"
+            depends on SEVENCHORD_DEBUG_LATENCY_PIN
+            default 32
+
+    endmenu
+
+    menu "Calibration"
+
+        config SEVENCHORD_STRUM_CENTER
+            int "Joystick Y rest value (raw 12-bit code)"
+            range 0 4095
+            default 2048
+
+        config SEVENCHORD_STRUM_DEAD_ZONE
+            int "Dead zone half width (codes)"
+            range 1 2000
+            default 300
+
+        config SEVENCHORD_STRUM_HYSTERESIS
+            int "Zone hysteresis (codes)"
+            range 0 500
+            default 60
+            help
+                Must not exceed the dead zone or the width of one zone; invalid values
+                make the strum task refuse to start and log the reason.
+
+        config SEVENCHORD_STRUM_IIR_SHIFT
+            int "Joystick low-pass filter shift (0 = off)"
+            range 0 6
+            default 1
+
+        config SEVENCHORD_STRUM_SPEED_MIN_X10
+            int "Crossing speed that maps to minimum velocity (codes/ms x10)"
+            range 0 100000
+            default 10
+
+        config SEVENCHORD_STRUM_SPEED_MAX_X10
+            int "Crossing speed that maps to maximum velocity (codes/ms x10)"
+            range 1 100000
+            default 200
+
+        config SEVENCHORD_STRUM_VEL_MIN
+            int "Minimum strum velocity"
+            range 1 127
+            default 20
+
+        config SEVENCHORD_STRUM_VEL_MAX
+            int "Maximum strum velocity"
+            range 1 127
+            default 127
+
+        config SEVENCHORD_DEBOUNCE_SAMPLES
+            int "Button debounce: stable 1 ms samples required"
+            range 1 50
+            default 5
+
+        config SEVENCHORD_MIDI_CHANNEL
+            int "MIDI channel (0-15)"
+            range 0 15
+            default 0
+
+        config SEVENCHORD_PROGRAM
+            int "Initial Program Change (timbre)"
+            range 0 127
+            default 0
+
+        config SEVENCHORD_VOLUME_INIT
+            int "Initial volume (CC 7)"
+            range 0 127
+            default 100
+
+        config SEVENCHORD_VOLUME_STEP
+            int "Volume step per button press"
+            range 1 127
+            default 8
+
+        config SEVENCHORD_BUTTON_VELOCITY
+            int "Velocity of BUTTON mode notes"
+            range 1 127
+            default 100
+
+        config SEVENCHORD_NOTE_TIMEOUT_MS
+            int "Safety timeout of a held BUTTON note (ms)"
+            range 100 600000
+            default 10000
+
+        config SEVENCHORD_STRUM_SUSTAIN_MS
+            int "How long a strummed string rings (ms)"
+            range 10 60000
+            default 800
+
+        config SEVENCHORD_ARP_STEP_MS
+            int "Buzzer arpeggio step (ms)"
+            range 5 1000
+            default 40
+
+        config SEVENCHORD_HIT_REFRACTORY_MS
+            int "Hit refractory period (ms)"
+            range 1 1000
+            default 30
+
+        config SEVENCHORD_HIT_THRESHOLD_MG
+            int "MPU-6050 hit threshold (deviation from 1 g, in mg)"
+            depends on SEVENCHORD_HIT_MPU6050
+            range 100 16000
+            default 1500
+
+        config SEVENCHORD_HIT_PEAK_MAX_MG
+            int "MPU-6050 deviation that maps to maximum velocity (mg)"
+            depends on SEVENCHORD_HIT_MPU6050
+            range 200 16000
+            default 6000
+
+        config SEVENCHORD_HIT_DEFAULT_VELOCITY
+            int "Hit velocity when the sensor gives no intensity"
+            range 1 127
+            default 100
+
+    endmenu
 
 endmenu
