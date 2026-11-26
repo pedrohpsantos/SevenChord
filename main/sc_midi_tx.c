@@ -137,10 +137,34 @@ static void transmit(const sc_midi_msg_t *batch, size_t n)
 #endif
 }
 
+#if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
+#define DIAG_PERIOD_MS 10000
+
+/* Bench aid: queue pressure and stack headroom of this task, every 10 s. */
+static void diag_report(void)
+{
+    uint32_t dropped = 0, cancelled = 0, overflow = 0;
+    size_t depth = 0;
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(LOCK_TIMEOUT_MS)) == pdTRUE) {
+        dropped = s_q.dropped;
+        cancelled = s_q.cancelled;
+        overflow = s_q.overflow;
+        depth = sc_txq_count(&s_q);
+        xSemaphoreGive(s_lock);
+    }
+    ESP_LOGI(TAG, "diag txq depth=%u dropped=%u cancelled=%u overflow=%u send_errors=%u stack_free=%u B",
+             (unsigned)depth, (unsigned)dropped, (unsigned)cancelled, (unsigned)overflow,
+             (unsigned)s_send_errors, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
+#endif
+
 static void midi_tx_task(void *arg)
 {
     (void)arg;
     uint32_t last_ms = sc_now_ms();
+#if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
+    uint32_t last_diag_ms = last_ms;
+#endif
 
     for (;;) {
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TICK_MS));
@@ -160,6 +184,12 @@ static void midi_tx_task(void *arg)
         const uint32_t now = sc_now_ms();
         sc_buzzer_music(sc_arp_tick(&s_arp, now - last_ms));
         last_ms = now;
+#if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
+        if (now - last_diag_ms >= DIAG_PERIOD_MS) {
+            last_diag_ms = now;
+            diag_report();
+        }
+#endif
     }
 }
 
