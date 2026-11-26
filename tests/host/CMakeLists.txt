@@ -7,10 +7,19 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 set(CORE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../components/sevenchord_core)
 
+# Every core source is compiled into each test; the core has no hardware dependency.
+file(GLOB CORE_SOURCES CONFIGURE_DEPENDS ${CORE_DIR}/*.c)
+
 enable_testing()
 
-add_executable(test_core test_core.c ${CORE_DIR}/sevenchord_core.c)
-target_include_directories(test_core PRIVATE ${CORE_DIR}/include)
-target_compile_options(test_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+function(add_core_test name)
+    add_executable(test_${name} test_${name}.c ${CORE_SOURCES})
+    target_include_directories(test_${name} PRIVATE ${CORE_DIR}/include)
+    target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    if(NOT WIN32)
+        target_link_libraries(test_${name} PRIVATE m)
+    endif()
+    add_test(NAME ${name} COMMAND test_${name})
+endfunction()
 
-add_test(NAME core COMMAND test_core)
+add_core_test(core)

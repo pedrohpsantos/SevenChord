@@ -1,6 +1,7 @@
 #include "sevenchord_core.h"
 
 #include <stdbool.h>
+#include <math.h>
 #include <stddef.h>
 
 #define SC_ROOT_BASE 60
@@ -46,4 +47,25 @@ const char *sc_chord_name(sc_chord_t chord)
         return NULL;
     }
     return k_chord_names[chord];
+}
+
+sc_err_t sc_chord_strings(sc_chord_t chord, uint8_t out_notes[SC_CHORD_STRING_COUNT])
+{
+    if (out_notes == NULL || !chord_is_valid(chord)) {
+        return SC_ERR_INVALID_ARG;
+    }
+    const uint8_t root = (uint8_t)(SC_ROOT_BASE + k_root_offsets[chord]);
+    for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        out_notes[i] = (uint8_t)(root + k_triad_intervals[i % SC_CHORD_TRIAD_SIZE] +
+                                 12 * (i / SC_CHORD_TRIAD_SIZE));
+    }
+    return SC_OK;
+}
+
+float sc_midi_note_freq_hz(uint8_t note)
+{
+    if (note > 127) {
+        return 0.0f;
+    }
+    return 440.0f * powf(2.0f, ((float)note - 69.0f) / 12.0f);
 }

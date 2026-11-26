@@ -61,6 +61,26 @@ sc_err_t sc_chord_triad(sc_chord_t chord, uint8_t out_notes[SC_CHORD_TRIAD_SIZE]
  */
 const char *sc_chord_name(sc_chord_t chord);
 
+/** Number of strings (notes) of the six-pad instrument model. */
+#define SC_CHORD_STRING_COUNT 6
+
+/**
+ * Get the six strings of a chord: note[i] = root + {0, 4, 7}[i % 3] + 12 * (i / 3).
+ *
+ * @param chord      Chord to query.
+ * @param out_notes  Receives SC_CHORD_STRING_COUNT MIDI notes, lowest first.
+ *                   Left untouched on error.
+ * @return SC_OK, or SC_ERR_INVALID_ARG if @p chord is not valid or @p out_notes is NULL.
+ */
+sc_err_t sc_chord_strings(sc_chord_t chord, uint8_t out_notes[SC_CHORD_STRING_COUNT]);
+
+/**
+ * Convert a MIDI note to its frequency: 440 * 2^((note - 69) / 12).
+ *
+ * @return Frequency in Hz, or 0 if @p note is above 127.
+ */
+float sc_midi_note_freq_hz(uint8_t note);
+
 #ifdef __cplusplus
 }
 #endif
