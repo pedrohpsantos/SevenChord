@@ -9,6 +9,7 @@
 #include "sc_buzzer.h"
 #include "sc_debug.h"
 #include "sc_feedback.h"
+#include "sc_strum_task.h"
 #include "sdkconfig.h"
 #include "sevenchord_core.h"
 
@@ -62,6 +63,11 @@ void app_main(void)
     err = sc_buttons_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "buttons failed to start: %s", esp_err_to_name(err));
+    }
+
+    err = sc_strum_task_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "strum task unavailable (BUTTON mode keeps working): %s", esp_err_to_name(err));
     }
 
 #if CONFIG_SEVENCHORD_BLE
