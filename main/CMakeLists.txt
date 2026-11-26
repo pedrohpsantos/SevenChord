@@ -1,6 +1,15 @@
-idf_component_register(SRCS "main.c" "sevenchord_ble.c"
+set(srcs "main.c" "sc_app.c" "sc_buzzer.c" "sc_feedback.c")
+
+# Sources can depend on Kconfig; REQUIRES cannot (it is evaluated before sdkconfig is
+# available), so the BLE components are always listed and their own Kconfig gates them.
+if(CONFIG_SEVENCHORD_BLE)
+    list(APPEND srcs "sevenchord_ble.c")
+endif()
+
+idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS "."
-                       REQUIRES sevenchord_core espressif__ble_midi espressif__ble_conn_mgr
-                                esp_app_format esp_event esp_timer log nvs_flash)
+                       REQUIRES sevenchord_core esp_app_format esp_event esp_timer esp_driver_gpio
+                                esp_driver_ledc esp_adc esp_driver_i2c freertos log nvs_flash
+                                espressif__ble_midi espressif__ble_conn_mgr)
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wextra)

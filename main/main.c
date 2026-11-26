@@ -4,9 +4,15 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_system.h"
-#include "sevenchord_ble.h"
+#include "sc_app.h"
+#include "sc_buzzer.h"
+#include "sc_feedback.h"
+#include "sdkconfig.h"
 #include "sevenchord_core.h"
-#include "sevenchord_pins.h"
+
+#if CONFIG_SEVENCHORD_BLE
+#include "sevenchord_ble.h"
+#endif
 
 static const char *TAG = "sevenchord";
 
@@ -31,8 +37,26 @@ void app_main(void)
     ESP_LOGI(TAG, "ESP-IDF %s", esp_get_idf_version());
     log_chord_table();
 
-    esp_err_t err = sevenchord_ble_start();
+    esp_err_t err = sc_app_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "application init failed: %s", esp_err_to_name(err));
+        return;
+    }
+
+    /* The buzzer is a convenience: without it the instrument still works silently. */
+    err = sc_buzzer_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "buzzer unavailable: %s", esp_err_to_name(err));
+    }
+    err = sc_feedback_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "feedback task failed: %s", esp_err_to_name(err));
+    }
+
+#if CONFIG_SEVENCHORD_BLE
+    err = sevenchord_ble_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "BLE MIDI start failed: %s", esp_err_to_name(err));
     }
+#endif
 }

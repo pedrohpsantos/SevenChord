@@ -1,0 +1,146 @@
+#include "sc_buzzer.h"
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "sdkconfig.h"
+#include "sevenchord_pins.h"
+
+#if !CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
+#include "driver/ledc.h"
+#endif
+
+static const char *TAG = "sc_buzzer";
+
+#define BUZZER_MIN_HZ 20.0f
+#define BUZZER_MAX_HZ 20000.0f
+
+static SemaphoreHandle_t s_mutex;
+static float s_applied_hz = -1.0f; /* last music frequency actually driven; -1 = unknown */
+
+#if !CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
+
+#define BUZZER_MODE LEDC_LOW_SPEED_MODE
+#define BUZZER_TIMER LEDC_TIMER_0
+#define BUZZER_CHANNEL LEDC_CHANNEL_0
+#define BUZZER_DUTY_BITS LEDC_TIMER_10_BIT
+#define BUZZER_DUTY_50 (1u << (10 - 1))
+
+static esp_err_t hw_init(void)
+{
+    const ledc_timer_config_t timer = {
+        .speed_mode = BUZZER_MODE,
+        .duty_resolution = BUZZER_DUTY_BITS,
+        .timer_num = BUZZER_TIMER,
+        .freq_hz = 440,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    esp_err_t err = ledc_timer_config(&timer);
+    if (err != ESP_OK) {
+        return err;
+    }
+    const ledc_channel_config_t channel = {
+        .gpio_num = SC_PIN_BUZZER,
+        .speed_mode = BUZZER_MODE,
+        .channel = BUZZER_CHANNEL,
+        .intr_type = LEDC_INTR_DISABLE,
+        .timer_sel = BUZZER_TIMER,
+        .duty = 0,
+        .hpoint = 0,
+    };
+    return ledc_channel_config(&channel);
+}
+
+static void hw_stop(void)
+{
+    (void)ledc_stop(BUZZER_MODE, BUZZER_CHANNEL, 0);
+}
+
+static void hw_play(uint32_t hz)
+{
+    esp_err_t err = ledc_set_freq(BUZZER_MODE, BUZZER_TIMER, hz);
+    if (err == ESP_OK) {
+        err = ledc_set_duty(BUZZER_MODE, BUZZER_CHANNEL, BUZZER_DUTY_50);
+    }
+    if (err == ESP_OK) {
+        err = ledc_update_duty(BUZZER_MODE, BUZZER_CHANNEL);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "cannot play %u Hz: %s", (unsigned)hz, esp_err_to_name(err));
+        hw_stop();
+    }
+}
+
+#else /* simulation: no LEDC, log the changes instead */
+
+static esp_err_t hw_init(void)
+{
+    return ESP_OK;
+}
+
+static void hw_stop(void)
+{
+    ESP_LOGI(TAG, "SIM buzzer: silent");
+}
+
+static void hw_play(uint32_t hz)
+{
+    ESP_LOGI(TAG, "SIM buzzer: %u Hz", (unsigned)hz);
+}
+
+#endif
+
+esp_err_t sc_buzzer_init(void)
+{
+    s_mutex = xSemaphoreCreateMutex();
+    if (s_mutex == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    const esp_err_t err = hw_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "LEDC init failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    hw_stop();
+    return ESP_OK;
+}
+
+void sc_buzzer_music(float hz)
+{
+    if (s_mutex == NULL) {
+        return;
+    }
+    /* Never wait: a status pattern holds the mutex and must not be delayed or interleaved. */
+    if (xSemaphoreTake(s_mutex, 0) != pdTRUE) {
+        return;
+    }
+    if (hz != s_applied_hz) {
+        if (hz >= BUZZER_MIN_HZ && hz <= BUZZER_MAX_HZ) {
+            hw_play((uint32_t)(hz + 0.5f));
+        } else {
+            hw_stop();
+            hz = 0.0f;
+        }
+        s_applied_hz = hz;
+    }
+    xSemaphoreGive(s_mutex);
+}
+
+void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
+{
+    if (s_mutex == NULL || pattern == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    for (size_t i = 0; i < count; i++) {
+        hw_play(pattern[i].hz);
+        vTaskDelay(pdMS_TO_TICKS(pattern[i].on_ms));
+        hw_stop();
+        if (pattern[i].off_ms > 0) {
+            vTaskDelay(pdMS_TO_TICKS(pattern[i].off_ms));
+        }
+    }
+    s_applied_hz = -1.0f; /* force the music path to re-drive the buzzer */
+    xSemaphoreGive(s_mutex);
+}

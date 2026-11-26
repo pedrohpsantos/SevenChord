@@ -1,0 +1,59 @@
+#include "sc_app.h"
+
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "sc_config.h"
+
+static const char *TAG = "sc_app";
+
+QueueHandle_t g_q_button;
+QueueHandle_t g_q_gesture;
+QueueHandle_t g_q_link;
+EventGroupHandle_t g_sc_events;
+
+esp_err_t sc_app_init(void)
+{
+    g_q_button = xQueueCreate(SC_Q_BUTTON_LEN, sizeof(button_event_t));
+    g_q_gesture = xQueueCreate(SC_Q_GESTURE_LEN, sizeof(gesture_event_t));
+    g_q_link = xQueueCreate(SC_Q_LINK_LEN, sizeof(bool));
+    g_sc_events = xEventGroupCreate();
+    if (g_q_button == NULL || g_q_gesture == NULL || g_q_link == NULL || g_sc_events == NULL) {
+        ESP_LOGE(TAG, "out of memory creating queues/event group");
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+uint32_t sc_now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+void sc_app_set_connected(bool connected)
+{
+    if (g_sc_events == NULL) {
+        return;
+    }
+    if (connected) {
+        xEventGroupSetBits(g_sc_events, SC_EVT_BLE_CONNECTED | SC_EVT_LINK_CHANGED);
+    } else {
+        xEventGroupClearBits(g_sc_events, SC_EVT_BLE_CONNECTED);
+        xEventGroupSetBits(g_sc_events, SC_EVT_LINK_CHANGED);
+    }
+}
+
+void sc_app_post_midi_link(bool up)
+{
+    if (g_q_link == NULL) {
+        return;
+    }
+    /* The link queue is tiny and the engine drains it at once; if it is ever full the
+     * newest state must win, so make room by dropping the oldest entry. */
+    if (xQueueSend(g_q_link, &up, 0) != pdTRUE) {
+        bool stale;
+        (void)xQueueReceive(g_q_link, &stale, 0);
+        if (xQueueSend(g_q_link, &up, 0) != pdTRUE) {
+            ESP_LOGE(TAG, "link queue full, state change lost");
+        }
+    }
+}
