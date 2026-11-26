@@ -4,6 +4,23 @@ Comandos para **PowerShell 7 no Windows 11**, o ambiente em que o setup foi
 executado. Versões usadas estão registradas em
 [`docs/engineering/setup.md`](docs/engineering/setup.md).
 
+## Início rápido
+Com o ESP-IDF v5.5.6 instalado (seções abaixo), a partir da raiz do repositório e **no PowerShell** (o `dev.ps1` não roda no Git Bash):
+```powershell
+.\scripts\dev.ps1 all            # versões + testes de host + firmware (deve terminar sem avisos)
+.\scripts\dev.ps1 sim-build      # perfil de simulação (precisa do QEMU, ver "Simulação")
+.\scripts\dev.ps1 sim            # roda o QEMU e confere o fluxo MIDI: deve terminar em PASS
+```
+Com a placa ligada, a sessão de bancada começa por `.\scripts\dev.ps1 ports` e segue o roteiro de [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md).
+
+| Quero… | Onde |
+|---|---|
+| Entender o que está implementado e os parâmetros | [`docs/engineering/architecture.md`](docs/engineering/architecture.md) |
+| Saber o que foi verificado (PC, QEMU, placa) | [`docs/engineering/setup.md`](docs/engineering/setup.md) |
+| Validar na bancada (calibração, latência, 30 min, demonstração) | [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md) |
+| Ligações e suposições de hardware | [`docs/engineering/hardware-assumptions.md`](docs/engineering/hardware-assumptions.md) |
+| O que falta | [`docs/engineering/next-steps.md`](docs/engineering/next-steps.md) |
+
 ## Pré-requisitos
 - Git, Python 3.12 (o instalador do ESP-IDF cria o seu próprio venv).
 - Para os testes de host: um compilador C. Foi usado o gcc do MSYS2 (`C:\msys64\mingw64\bin\gcc.exe`); CMake e Ninja vêm do ESP-IDF.

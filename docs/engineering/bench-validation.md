@@ -6,6 +6,9 @@ foi desenvolvido sem a placa conectada, então nenhuma medição de latência,
 ruído de ADC, ajuste de joystick ou teste de longa duração foi feita. O que já
 foi verificado em PC e no simulador está em `setup.md`.
 
+**Ordem de uso na primeira sessão com a placa:** seção 0, depois 1, 2, 3, 4, 5 e 8; as
+seções 6, 7 e 9 consolidam critérios, ajustam valores e tratam os opcionais.
+
 Ferramentas: `.\scripts\dev.ps1` (ver `DEVELOPMENT.md`), nRF Connect (ou outro
 monitor BLE/MIDI), um celular ou PC com sintetizador BLE-MIDI, e, para a
 latência, um analisador lógico ou osciloscópio.
