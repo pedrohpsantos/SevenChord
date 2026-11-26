@@ -14,3 +14,10 @@ CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BLE_CONN_MGR_ROLE_PERIPHERAL=y
 CONFIG_BLE_MIDI_PROFILE=y
+
+# Protections that must stay on: brown-out detector and watchdogs (already the ESP-IDF
+# defaults, pinned here so a future change cannot silently drop them). Secure Boot and
+# Flash Encryption are deliberately NOT enabled: they burn eFuses irreversibly.
+CONFIG_ESP_BROWNOUT_DET=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_INT_WDT=y
