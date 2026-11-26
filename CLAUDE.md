@@ -4,60 +4,67 @@
 Reprodução simplificada do instrumento InstaChord+ IC-31 em uma ESP32, para a
 disciplina Fundamentos de Sistemas Embarcados. A referência funcional e
 acadêmica é `README.md`, `trabalho.md` e `Lista_de_Sensores.md` (não alterar
-sem pedido explícito). A pinagem e a arquitetura de tarefas do README são
-**propostas**, não decisões implementadas.
+sem pedido explícito). A pinagem e a arquitetura de tarefas do README eram
+**propostas**; o que foi implementado e onde diverge está em
+`docs/engineering/architecture.md`.
+
+## Estado
+Firmware do instrumento implementado e verificado em PC (testes de host) e no
+simulador QEMU. **Ainda não validado na placa**: ADC, ISR de GPIO, buzzer, latência,
+calibração do joystick, teste de 30 min e opcionais (sensor de impacto, MPU-6050).
+O enlace BLE MIDI (anúncio, Read, notificações, Note On/Off, escrita do host) foi
+validado em placa com o nRF Connect. O roteiro de bancada está em
+`docs/engineering/bench-validation.md`, com tabelas em branco: **nunca preencha
+medições que não foram feitas**.
 
 ## Stack
-- ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual. Lido com a placa conectada: ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook). Mapa de GPIO em `main/sevenchord_pins.h`, não validado eletricamente.
-- C11, CMake, FreeRTOS, NimBLE.
-- BLE MIDI via `espressif/ble_midi` **0.1.0~2** (pré-1.0; versão exata no `main/idf_component.yml`, resolução em `dependencies.lock`).
-- Testes de host: CMake + CTest, sem frameworks externos.
+- ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
+- C11, CMake, FreeRTOS (SMP), NimBLE.
+- BLE MIDI via `espressif/ble_midi` **0.1.0~2** (pré-1.0; versão exata em `main/idf_component.yml`, resolução em `dependencies.lock`). Esta versão não tem `esp_ble_midi_svc_init()`: o serviço GATT é registrado em `main/sevenchord_ble.c` com `esp_ble_conn_add_svc()`.
+- Testes de host: CMake + CTest, sem frameworks externos. Simulação: QEMU da Espressif (`qemu-xtensa`).
 
 ## Estrutura
-- `main/` — aplicação (`app_main`). Hoje só loga versão e a tabela de acordes.
-- `components/sevenchord_core/` — lógica musical pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE. Hoje: tabela dos 7 acordes maiores.
+- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
+- `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
-- `docs/engineering/` — setup, arquitetura, suposições de hardware, backlog.
+- `sdkconfig.defaults` (padrão) e `sdkconfig.qemu` (perfil de simulação).
+- `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
 ## Restrições (não violar)
 - Sem sintetizador polifônico local: a polifonia vem do celular/PC via BLE MIDI.
 - Sem display e sem LEDs na arquitetura principal; retorno ao usuário pelo buzzer passivo.
-- Sensor de impacto e IMU são opcionais e não validados; não presumir que existam.
+- Sensor de impacto e IMU são opcionais, desligados por padrão e não validados; não presumir que existam. O IMU assumido é o MPU-6050 (escolha do grupo, não confirmada no kit).
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
-- Não ativar Secure Boot nem Flash Encryption; não gravar eFuses; não usar `idf.py erase-flash` sem pedido explícito.
-- Antes de gravar em uma placa nova ou diferente, rodar `.scriptsdev.ps1 chip-info -Port COMx` (somente leitura) para confirmar chip e Flash; só então `flash`.
-- O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`: o serviço GATT é registrado em `main/sevenchord_ble.c` via `esp_ble_conn_add_svc()` (ver `docs/engineering/setup.md`). O firmware anuncia como "SevenChord" no boot (validado em placa com o nRF Connect). `CONFIG_SEVENCHORD_BLE_SELFTEST=y` em `sdkconfig.defaults` é um diagnóstico: desligue quando houver entrada real.
+- Não ativar Secure Boot nem Flash Encryption; não gravar eFuses; não usar `idf.py erase-flash` sem pedido explícito. Brown-out e watchdogs ficam ligados.
+- Antes de gravar em uma placa nova ou diferente, rodar `.\scripts\dev.ps1 chip-info -Port COMx` (somente leitura) para confirmar chip e Flash; só então `flash`.
+- ISR: `IRAM_ATTR`, só `xTaskNotifyFromISR`/`xQueueSendFromISR`; nada de ADC, I2C, BLE, fila bloqueante nem `ESP_LOG*` dentro de ISR.
+- Zero notas presas: Note Off nunca é descartado (só Note On pode cair, ver `sc_txq`), há timeout por nota e All Notes Off (CC 123) na reconexão.
 - Funcionalidades do IC-31 comercial não são funcionalidades já existentes do SevenChord.
+- `CONFIG_SEVENCHORD_BLE_SELFTEST` é um diagnóstico de bancada, desligado por padrão.
 
 ## Convenções de código
 - C11, avisos habilitados (`-Wall -Wextra`; host com `-Wpedantic -Werror`).
 - Prefixo `sc_` nas funções e tipos do core. Interfaces pequenas, contratos documentados no cabeçalho.
-- Verificar todo retorno `esp_err_t`; nunca engolir erro.
-- ISRs curtas: só `xQueueSendFromISR`/`xTaskNotifyFromISR`; sem ADC, I2C ou BLE dentro de ISR.
+- Verificar todo retorno `esp_err_t`; nunca engolir erro. Falha de periférico opcional é registrada e não derruba o resto.
 - Sem prints de depuração, código morto ou TODOs em código entregue.
+- `REQUIRES` do `main` não pode depender do Kconfig (avaliado antes do sdkconfig); só `SRCS` pode.
 
 ## Comandos (PowerShell 7, Windows)
-Ambiente ESP-IDF (uma vez por sessão):
 ```powershell
-. C:\Espressif\frameworks\esp-idf-v5.5.6\export.ps1
+.\scripts\dev.ps1 check                  # versões
+.\scripts\dev.ps1 test                   # testes de host (CTest)
+.\scripts\dev.ps1 build                  # firmware esp32
+.\scripts\dev.ps1 sim-build              # perfil QEMU
+.\scripts\dev.ps1 sim                    # roda o QEMU e confere o fluxo MIDI (notas presas, queda, erros)
+.\scripts\dev.ps1 all                    # check + test + build
+.\scripts\dev.ps1 chip-info -Port COM3   # somente leitura
+.\scripts\dev.ps1 flash -Port COM3       # grava (sem apagar a Flash inteira)
 ```
-Build do firmware:
-```powershell
-idf.py set-target esp32
-idf.py build
-```
-Testes de host:
-```powershell
-$env:PATH = "$env:PATH;C:\msys64\mingw64\bin"
-cmake -S tests/host -B build-host -G Ninja -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe
-cmake --build build-host
-ctest --test-dir build-host --output-on-failure
-```
-Detalhes e problemas comuns: `DEVELOPMENT.md`.
+Mais detalhes e problemas comuns: `DEVELOPMENT.md`. O `dev.ps1` precisa ser chamado pelo PowerShell (não pelo Git Bash).
 
 ## Regras para novas funcionalidades
-1. Lógica sem dependência de hardware entra em `sevenchord_core` **com teste de host primeiro**.
-2. Drivers e tarefas FreeRTOS só depois de a lógica correspondente estar testada; uma funcionalidade por vez, seguindo `docs/engineering/next-steps.md`.
-3. Prioridades de tarefas FreeRTOS ainda não foram definidas; registrar a decisão em `docs/engineering/architecture.md` ao defini-las.
-4. Validar sempre: testes de host, `idf.py build` sem avisos novos e revisão do diff.
-5. Commits pequenos e atômicos (Conventional Commits em português); nunca commitar `build/`, `managed_components/` ou `sdkconfig`.
+1. Lógica sem dependência de hardware entra em `sevenchord_core` **com teste de host primeiro** (e, se for regra de segurança, com um teste que falhe sem ela).
+2. Driver ou tarefa só depois de a lógica estar testada; manter o `chord_engine` como único escritor do estado musical e o `sc_buzzer` como único dono do LEDC.
+3. Valores de prioridade, pilha, fila e calibração são iniciais; mude-os só com medição e registre em `docs/engineering/`.
+4. Validar sempre: `dev.ps1 test`, `dev.ps1 build` (0 avisos), `dev.ps1 sim-build` + `sim`, e revisão do diff.
+5. Commits pequenos e atômicos (Conventional Commits em português); nunca commitar `build*/`, `managed_components/` ou `sdkconfig`.

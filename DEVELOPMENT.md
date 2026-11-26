@@ -57,17 +57,45 @@ Atalho para as tarefas comuns, sem precisar lembrar o `export.ps1`. Nunca execut
 ```
 Variáveis opcionais: `SEVENCHORD_IDF_PATH` (padrão `C:\Espressif\frameworks\esp-idf-v5.5.6`) e `SEVENCHORD_HOST_GCC_DIR` (padrão `C:\msys64\mingw64\bin`).
 
+## Configurar o firmware (menuconfig)
+```powershell
+. C:\Espressif\frameworks\esp-idf-v5.5.6\export.ps1
+idf.py menuconfig
+```
+O menu **SevenChord** reúne recursos (BLE, autoteste, hit por impacto ou MPU-6050, pino de latência, log de diagnóstico), pinos e calibração; os padrões e o significado de cada opção estão em `docs/engineering/architecture.md`. As alterações vão para o `sdkconfig` (não versionado); para torná-las padrão, edite `sdkconfig.defaults` e rode `idf.py set-target esp32` (recria o `sdkconfig`).
+
+## Simulação (QEMU da Espressif)
+O simulador roda o firmware real (tarefas, filas, motor, `midi_tx`, arpejador, feedback) com uma entrada roteirizada. Ele **não** emula Bluetooth, ADC nem LEDC, então valida a lógica e o fluxo MIDI, não os periféricos.
+```powershell
+python $env:IDF_PATH\tools\idf_tools.py install qemu-xtensa   # uma vez; baixa o QEMU oficial
+.\scripts\dev.ps1 sim-build
+.\scripts\dev.ps1 sim
+```
+`sim` imprime as estatísticas do fluxo MIDI e termina com `PASS` ou uma lista de `FAIL`. O log fica em `build-qemu\sim-run.log`. O perfil usa `sdkconfig.defaults` mais `sdkconfig.qemu`, em `build-qemu\`.
+
+## Variante com todos os recursos opcionais (só para checar a compilação)
+```powershell
+@"
+CONFIG_SEVENCHORD_HIT_IMPACT=y
+CONFIG_SEVENCHORD_HIT_MPU6050=y
+CONFIG_SEVENCHORD_DEBUG_LATENCY_PIN=y
+CONFIG_SEVENCHORD_DIAG_INPUT_LOG=y
+CONFIG_SEVENCHORD_BLE_SELFTEST=y
+"@ | Set-Content $env:TEMP\sdkconfig.allfeatures
+idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;$($env:TEMP -replace '\','/')/sdkconfig.allfeatures" build
+```
+
 ## Driver da ponte USB-UART (CP2102)
 A placa usa um **CP2102** (VID 10C4, PID EA60). Sem o driver, o Windows mostra o dispositivo com erro (código 28) e **nenhuma porta COM aparece**; `.\scripts\dev.ps1 ports` avisa isso. Instale o driver CP210x Universal Windows da Silicon Labs (página oficial: https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) com permissão de administrador, ou use Gerenciador de Dispositivos > "CP2102 USB to UART Bridge Controller" > Atualizar driver > Pesquisar automaticamente. Depois reconecte a placa e confirme com `.\scripts\dev.ps1 ports`. Use cabo USB **de dados**.
 
-## Gravar e monitorar (NÃO executado no setup)
-A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32), confirmada por inspeção visual; nenhuma placa estava conectada durante o setup. Com a placa na USB, primeiro descubra a porta e leia o chip (somente leitura), substituindo `COMx`:
+## Gravar e monitorar
+A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32). Com a placa na USB, primeiro descubra a porta e leia o chip (somente leitura), substituindo `COMx`:
 ```powershell
 [System.IO.Ports.SerialPort]::GetPortNames()
 esptool.py -p COMx chip_id
 esptool.py -p COMx flash_id
 ```
-Confirme revisão e tamanho da Flash (a placa do projeto foi lida em 2026-11-19: ESP32-D0WD-V3 rev v3.1, 4 MB, o que `sdkconfig.defaults` já reflete). Então (o firmware inicia o BLE, anuncia como "SevenChord" e, com o autoteste ligado, envia um acorde ao habilitar notificações):
+Confirme revisão e tamanho da Flash (a placa do projeto foi lida em 2026-11-19: ESP32-D0WD-V3 rev v3.1, 4 MB, o que `sdkconfig.defaults` já reflete). Então (o firmware padrão é o instrumento: sobe as tarefas, anuncia como "SevenChord" e toca conforme teclas e joystick; o autoteste BLE só roda se `SEVENCHORD_BLE_SELFTEST` estiver ligado). **O instrumento completo ainda não foi validado na placa;** siga `docs/engineering/bench-validation.md`:
 ```powershell
 idf.py -p COMx flash monitor
 ```

@@ -170,7 +170,61 @@ acorde), host de PC ou iOS/macOS, pareamento/segurança, e a **latência** (exig
 GPIO de depuração e analisador lógico ou osciloscópio; a meta de 30 ms do README
 §3.3.8 segue sem medição).
 
+## Firmware do instrumento, sem a placa (2026-11-26)
+A placa **não** estava conectada nesta etapa. Tudo abaixo foi verificado no PC e
+no simulador QEMU da Espressif; nada foi medido ou gravado na placa.
+
+### Ambiente acrescentado
+| Item | Valor |
+|---|---|
+| QEMU (`idf_tools.py install qemu-xtensa`) | `qemu-xtensa` esp_develop_9.2.2_20260417, em `%USERPROFILE%\.espressif\tools\qemu-xtensa` |
+| Compilação em `idf.py` | ESP-IDF v5.5.6, alvo `esp32` |
+
+### O que foi implementado
+Núcleo puro (`sc_strum`, `sc_engine`, `sc_midi` com a fila `sc_txq`, `sc_arp`,
+`sc_debounce`, `sc_hit`), tarefas (`scan_buttons`, `strum`, `chord_engine`,
+`midi_tx`, `feedback`, `hit` opcional), controlador único do buzzer, Kconfig
+completo, autoteste BLE desligado por padrão e perfil de simulação. Detalhes e
+desvios da proposta em `architecture.md`.
+
+### Verificações executadas
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Testes de host (6 executáveis, ~1850 linhas de teste) | `.\scripts\dev.ps1 test` | 100% (core, strum, midi, engine, arp, input) |
+| Mutações manuais (hist. da palhetada, silêncio ao trocar de modo, limite superior de volume, CC 123 ao reconectar) | edição temporária, revertida | os testes falharam em cada uma, como esperado |
+| Firmware padrão (BLE ligado) | `.\scripts\dev.ps1 build` | PASS, 0 avisos; `sevenchord.bin` 0x86470 bytes (48% da partição livre) |
+| Firmware com todos os recursos opcionais ligados (hit por impacto e MPU-6050, pino de latência, diagnóstico, autoteste BLE) | `idf.py -B build-variant` com defaults + opções | PASS, 0 avisos; 0x8bd20 bytes |
+| Perfil de simulação | `.\scripts\dev.ps1 sim-build` | PASS, 0 avisos; 0x2af80 bytes |
+| Simulação no QEMU (3 execuções) | `.\scripts\dev.ps1 sim` | PASS nas três: boot, tarefas, fluxo MIDI sem nota presa, sem queda, sem linha de erro |
+| Oráculo da simulação | `.\scripts\dev.ps1 sim-check -LogFile` com logs adulterados | falhou, como deveria, para nota presa, ausência de Note Off e linha de erro |
+
+A simulação roda o firmware real (tarefas, filas, motor, `midi_tx`, arpejador,
+feedback) com entrada roteirizada, e o `midi_tx` registra cada mensagem MIDI que
+enviaria. O script reproduz esses logs num modelo de sintetizador. Exemplo de uma
+execução (os números variam entre execuções por causa da temporização do QEMU):
+`NoteOn=116 NoteOff=108 OrphanOff=0 AllNotesOff=3 ProgramChange=3 Volume=8`.
+
+O script cobre: queda e reconexão do link, acorde trocado com cordas soando,
+retoque da mesma corda, volume até os extremos, troca de modo com notas
+ativas, timeout de tecla segurada, Hit e uma tempestade de gestos e teclas mais
+rápida do que o motor drena.
+
+### O que a simulação **não** prova
+O QEMU não emula Bluetooth, ADC nem LEDC. O perfil desliga esses drivers e usa
+logs no lugar do transporte BLE e do buzzer. Logo, **não** foram verificados no
+simulador: a leitura real do ADC, a ISR de GPIO, o PWM do buzzer, o BLE e a
+latência. Esses itens estão em `bench-validation.md`.
+
+### Correção de um defeito achado pelos testes
+Uma versão anterior da fila `sc_txq` perdia Note Off, CC e Program Change numa
+simulação com o consumidor lento. Os testes de tempestade com transporte
+congestionado e parado detectaram o problema (`overflow` diferente de zero). A
+fila passou a cancelar o Note On pendente quando chega seu Note Off, juntar
+mensagens de valor e colapsar All Notes Off redundantes; depois disso `overflow`
+ficou em 0 em todos os cenários.
+
 ## Não executado
 - `erase-flash`, eFuses, Secure Boot e Flash Encryption.
-- Teste com app de MIDI com som, host de PC ou iOS/macOS, pareamento/segurança e medição de latência.
+- Tudo o que exige a placa: ruído do ADC, ajuste do joystick, latência medida, teste de 30 minutos, validação do buzzer, do hit por impacto e do MPU-6050, e o instrumento completo no celular ou PC (roteiro em `bench-validation.md`).
+- Som em app sintetizador BLE-MIDI, host de PC ou iOS/macOS e segurança/pareamento.
 - Merge request e publicação do `main` no remoto.

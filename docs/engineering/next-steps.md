@@ -1,22 +1,43 @@
-# Backlog técnico priorizado
+# Próximos passos
 
-Ordem por dependência. Cada item só começa quando os anteriores de que depende
-atendem ao critério de conclusão. Nada abaixo foi implementado.
+O firmware do instrumento está implementado e verificado em PC e no simulador
+(ver `setup.md`). O que resta depende da placa e dos componentes físicos e tem
+procedimento e tabelas em `bench-validation.md`. Ordem por dependência.
 
 | # | Item | Depende de | Critério de conclusão |
 |---|---|---|---|
-| 1 | ~~Ler revisão do chip, Flash real e ponte~~ | -- | **Concluído em 2026-11-19**: ESP32-D0WD-V3 rev v3.1, Flash 4 MB, ponte CP2102; registrado em `hardware-assumptions.md` |
-| 2 | ~~Primeira gravação segura e leitura do log~~ | 1 | **Concluído em 2026-11-19**: gravado sem apagar a Flash inteira; log mostra o boot, a tabela de acordes e `advertising as SevenChord` |
-| 3 | `chord_engine` puro no core: modos, estado de acorde, volume (CC 7) e eventos musicais | — | Testes de host cobrindo transições de modo, limites de volume e saída de `note_event_t` |
-| 4 | `scan_buttons`: GPIO, ISR curta, debounce | 1, 2 | Teclas geram `button_event_t` sem repique na bancada; ISR sem chamadas bloqueantes |
-| 5 | Integração `chord_engine` + `q_button` (modo *Button*) com as filas do README §3.3.2 | 3, 4 | Cada tecla gera os eventos do acorde esperado, verificado por log |
-| 6 | `midi_tx` com BLE MIDI: enviar Note On/Off e CC 7 pelas filas (pilha, serviço GATT, anúncio, Read, notificações e escrita do host já validados em placa com o autoteste, em `main/sevenchord_ble.c`) | 2, 5 | Celular ou PC reconhece o "SevenChord", habilita notificações e toca o acorde; teste com app de MIDI com som |
-| 7 | Proteção contra notas presas e All Notes Off na reconexão | 6 | 30 min contínuos e ciclos de reconexão sem nota presa |
-| 8 | `feedback`: saída do buzzer (LEDC) e bipes de estado | 1, 5 | Bipes distintos para modo e estado de conexão |
-| 9 | `strum`: ADC1, zonas, histerese, zona morta e *velocity* (lógica no core) | 1, 3 | Lógica das zonas testada no PC; palhetada gera os eventos esperados na bancada |
-| 10 | `hit` opcional (sensor de impacto ou IMU) | 1, 9 | Somente se o hardware existir e for validado |
-| 11 | Definir prioridades, afinidade de núcleo e tamanhos finais das filas | 5 a 9 | Valores justificados por medição e registrados em `architecture.md` |
-| 12 | Medir latência gesto → pacote BLE | 6, 9 | Medição com GPIO de depuração e analisador ou osciloscópio, comparada à meta de 30 ms do README §3.3.8 |
+| 1 | Conferir as ligações (teclas, volume, botão do joystick, joystick, buzzer) | kit montado | tabela de ligações da §1 do roteiro preenchida; cada botão aparece no log com `SEVENCHORD_DIAG_INPUT_LOG` |
+| 2 | Gravar o firmware padrão e conferir o boot | 1 | `instrument ready`, anúncio BLE e tom de "desconectado" no buzzer |
+| 3 | Calibrar o joystick | 2 | parâmetros ajustados registrados na §2; as seis cordas disparam nos dois sentidos |
+| 4 | Medir o ruído do ADC | 2 | tabela da §3 preenchida |
+| 5 | Instrumento completo com o celular (nRF Connect e app sintetizador BLE-MIDI) | 2, 3 | acordes e palhetada soam no host, volume muda, bipes corretos |
+| 6 | Medir a latência (GPIO de depuração + analisador) | 5 | tabela da §4 preenchida e comparada à meta de 30 ms; se não couber, ajustar filtro, intervalo de conexão e prioridades |
+| 7 | Teste de 30 minutos sem nota presa, com desconexões | 5 | tabela da §5; `overflow` = 0 |
+| 8 | Ajustar prioridades, afinidade, pilhas e filas com a folga medida | 7 | tabela da §7 preenchida e `sc_config.h` atualizado |
+| 9 | Outros hosts (PC, iOS/macOS), segurança e pareamento | 5 | comportamento por host registrado; decidir se há exigência de pareamento |
+| 10 | Opcionais: sensor de impacto e MPU-6050 | componentes disponíveis | tabela da §9; o driver do MPU-6050 ainda **não foi validado** em hardware |
+| 11 | Revisar o autoteste BLE e o log de diagnóstico | 9 | decidir se `SEVENCHORD_BLE_SELFTEST` continua no repositório |
 
 ## Decisões que dependem do grupo
 - Abrir merge request no GitLab da turma e decidir como publicar o `main` (hoje só o branch `chore/setup-firmware` está no remoto).
+- Modelo exato do IMU do kit (o código assume MPU-6050) e se o sensor de impacto existe.
+- Manter ou remover o autoteste BLE depois da validação na bancada.
+
+## Limitações conhecidas
+- O QEMU da Espressif não emula Bluetooth, ADC nem LEDC; o simulador valida a lógica, as tarefas e o fluxo MIDI, não os periféricos.
+- O `ble_midi` 0.1.0~2 é pré-1.0 e não registra o serviço GATT sozinho (o projeto o registra).
+- Valores de calibração, prioridades, pilhas e filas são iniciais.
+
+## Revisão do `trabalho.md`
+O `trabalho.md` descreve o Trabalho 2 (estudo e proposta). Conferido em 2026-11-26:
+
+| Item | Situação |
+|---|---|
+| Nome completo e matrícula dos integrantes | presentes no `README.md` |
+| Fotos e imagens | as 6 imagens referenciadas existem em `imagens/` |
+| Referências | as 45 referências do `README.md` têm definição e uso; nenhuma órfã |
+| PDFs de artigos no repositório | nenhum versionado (o trabalho proíbe) |
+| Arquivos em Markdown | sim; arquivo principal `README.md` |
+| Licença do projeto | **nenhuma definida**; o `trabalho.md` não exige. As dependências baixadas (`ble_midi`, `ble_conn_mgr`) são Apache-2.0 (ver `setup.md`). Se o código for publicado, o grupo precisa escolher uma |
+| Organização exigida (pasta com o nome do produto e merge request ao repositório da disciplina) | **a confirmar com o grupo**: a data de entrega (03/11/2026) já passou e este repositório mantém o `README.md` na raiz. O `README.md` acadêmico não foi alterado |
+| Commits e branches | histórico local atômico, em português, com coautoria dos quatro integrantes; o branch `chore/setup-firmware` ainda não foi integrado ao `main` remoto |
