@@ -24,3 +24,5 @@ endfunction()
 
 add_core_test(core)
 add_core_test(strum)
+add_core_test(midi)
+add_core_test(engine)

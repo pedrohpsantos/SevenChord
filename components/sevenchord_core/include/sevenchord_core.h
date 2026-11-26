@@ -31,7 +31,8 @@ typedef enum {
 /** Result codes of the core API. */
 typedef enum {
     SC_OK = 0,
-    SC_ERR_INVALID_ARG = -1
+    SC_ERR_INVALID_ARG = -1,
+    SC_ERR_FULL = -2 /**< A bounded queue refused a message. */
 } sc_err_t;
 
 /**
