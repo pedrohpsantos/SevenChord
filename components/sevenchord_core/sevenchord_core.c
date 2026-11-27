@@ -62,6 +62,23 @@ sc_err_t sc_chord_strings(sc_chord_t chord, uint8_t out_notes[SC_CHORD_STRING_CO
     return SC_OK;
 }
 
+static const uint8_t k_minor_intervals[SC_CHORD_TRIAD_SIZE] = {0, 3, 7};
+
+sc_err_t sc_chord_strings_ex(sc_chord_t chord, sc_quality_t quality, int shift,
+                             uint8_t out_notes[SC_CHORD_STRING_COUNT])
+{
+    if (out_notes == NULL || !chord_is_valid(chord) || (unsigned)quality >= (unsigned)SC_QUALITY_COUNT ||
+        shift < -SC_SHIFT_MAX || shift > SC_SHIFT_MAX) {
+        return SC_ERR_INVALID_ARG;
+    }
+    const uint8_t *intervals = (quality == SC_QUALITY_MINOR) ? k_minor_intervals : k_triad_intervals;
+    const int root = SC_ROOT_BASE + k_root_offsets[chord] + shift;
+    for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        out_notes[i] = (uint8_t)(root + intervals[i % SC_CHORD_TRIAD_SIZE] + 12 * (int)(i / SC_CHORD_TRIAD_SIZE));
+    }
+    return SC_OK;
+}
+
 float sc_midi_note_freq_hz(uint8_t note)
 {
     if (note > 127) {

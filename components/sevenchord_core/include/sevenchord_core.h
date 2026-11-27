@@ -75,6 +75,26 @@ const char *sc_chord_name(sc_chord_t chord);
  */
 sc_err_t sc_chord_strings(sc_chord_t chord, uint8_t out_notes[SC_CHORD_STRING_COUNT]);
 
+/** Triad quality: major is root + {0, 4, 7}, minor is root + {0, 3, 7}. */
+typedef enum {
+    SC_QUALITY_MAJOR = 0,
+    SC_QUALITY_MINOR,
+    SC_QUALITY_COUNT /**< Number of qualities; not a valid quality. */
+} sc_quality_t;
+
+/** Largest accidental, in semitones, either way (flat = -1, sharp = +1). */
+#define SC_SHIFT_MAX 1
+
+/**
+ * Like sc_chord_strings, for a given triad quality and an accidental: every string is
+ * transposed by @p shift semitones (-SC_SHIFT_MAX..+SC_SHIFT_MAX).
+ *
+ * @return SC_OK, or SC_ERR_INVALID_ARG if @p chord, @p quality or @p shift is out of range or
+ *         @p out_notes is NULL (the output is then left untouched).
+ */
+sc_err_t sc_chord_strings_ex(sc_chord_t chord, sc_quality_t quality, int shift,
+                             uint8_t out_notes[SC_CHORD_STRING_COUNT]);
+
 /**
  * Convert a MIDI note to its frequency: 440 * 2^((note - 69) / 12).
  *

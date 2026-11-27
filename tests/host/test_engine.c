@@ -432,7 +432,7 @@ static uint32_t rng_next(uint32_t *s)
 static void random_event(sc_engine_t *e, uint32_t *rng, uint32_t now, sc_engine_out_t *out)
 {
     const uint32_t r = rng_next(rng);
-    switch (r % 8) {
+    switch (r % 12) {
     case 0:
     case 1:
         sc_engine_key(e, (sc_chord_t)((r >> 8) % SC_CHORD_COUNT), ((r >> 16) & 1) != 0, now, out);
@@ -449,6 +449,13 @@ static void random_event(sc_engine_t *e, uint32_t *rng, uint32_t now, sc_engine_
         break;
     case 6:
         sc_engine_tick(e, now, out);
+        break;
+    case 8:
+        sc_engine_joy_click(e, ((r >> 8) & 3u) == 0, out);
+        break;
+    case 9:
+    case 10:
+        sc_engine_direction(e, (sc_dir_t)((r >> 8) % SC_DIR_COUNT), now, out);
         break;
     default:
         /* Link changes are rare in practice (seconds apart), so most of these slots just tick. */
@@ -569,6 +576,306 @@ static void test_stalled_transport_keeps_every_off_and_stays_bounded(void)
     CHECK(host_sounding_total(&h) == 0);
 }
 
+static const sc_midi_msg_t *find_note_on(const sc_engine_out_t *out, uint8_t note)
+{
+    for (size_t i = 0; i < out->count; i++) {
+        if (out->msgs[i].type == SC_MIDI_NOTE_ON && out->msgs[i].d1 == note) {
+            return &out->msgs[i];
+        }
+    }
+    return NULL;
+}
+
+/* Every Note On of `out` is one of `notes` and every one of `notes` appears exactly once. */
+static bool note_ons_are(const sc_engine_out_t *out, const uint8_t *notes, size_t n)
+{
+    if ((size_t)count_type(out, SC_MIDI_NOTE_ON) != n) {
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (find_note_on(out, notes[i]) == NULL) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static sc_engine_t make_engine_in(sc_mode_t mode)
+{
+    sc_engine_config_t cfg = sc_engine_default_config();
+    cfg.initial_mode = mode;
+    sc_engine_t e;
+    CHECK(sc_engine_init(&e, &cfg) == SC_OK);
+    return e;
+}
+
+static const uint8_t k_c_natural[SC_CHORD_STRING_COUNT] = {60, 64, 67, 72, 76, 79};
+static const uint8_t k_c_minor[SC_CHORD_STRING_COUNT] = {60, 63, 67, 72, 75, 79};
+static const uint8_t k_c_sharp[SC_CHORD_STRING_COUNT] = {61, 65, 68, 73, 77, 80};
+static const uint8_t k_c_flat[SC_CHORD_STRING_COUNT] = {59, 63, 66, 71, 75, 78};
+
+static void test_initial_mode_and_validation(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_BUTTON);
+    CHECK(e.mode == SC_MODE_BUTTON && e.dir == SC_DIR_CENTER && e.quality == SC_QUALITY_MAJOR && e.shift == 0);
+    sc_engine_config_t cfg = sc_engine_default_config();
+    CHECK(cfg.initial_mode == SC_MODE_STRUM);
+    cfg.initial_mode = (sc_mode_t)3;
+    CHECK(sc_engine_init(&e, &cfg) == SC_ERR_INVALID_ARG);
+    cfg.initial_mode = (sc_mode_t)-1;
+    CHECK(sc_engine_init(&e, &cfg) == SC_ERR_INVALID_ARG);
+}
+
+static void test_direction_picks_the_chord_variation(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_BUTTON);
+    sc_engine_out_t out;
+    host_t h;
+    memset(&h, 0, sizeof(h));
+
+    /* Key pressed with the stick at rest: the natural chord. */
+    sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
+    CHECK(note_ons_are(&out, k_c_natural, 6));
+    host_apply_out(&h, &out);
+
+    /* Pushing down while the key is held re-sounds the chord as minor: six Note Off then six On. */
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 100, &out) == 12);
+    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 6 && note_ons_are(&out, k_c_minor, 6));
+    host_apply_out(&h, &out);
+
+    CHECK(sc_engine_direction(&e, SC_DIR_RIGHT, 200, &out) == 12); /* flat */
+    CHECK(note_ons_are(&out, k_c_flat, 6));
+    host_apply_out(&h, &out);
+
+    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 300, &out) == 12); /* sharp */
+    CHECK(note_ons_are(&out, k_c_sharp, 6));
+    host_apply_out(&h, &out);
+
+    CHECK(sc_engine_direction(&e, SC_DIR_UP, 400, &out) == 12); /* natural again */
+    CHECK(note_ons_are(&out, k_c_natural, 6));
+    host_apply_out(&h, &out);
+
+    /* The centre keeps what is sounding: returning the stick to rest does not re-sound anything. */
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 500, &out) == 12);
+    host_apply_out(&h, &out);
+    CHECK(sc_engine_direction(&e, SC_DIR_CENTER, 600, &out) == 0);
+    CHECK(e.quality == SC_QUALITY_MINOR);
+    /* The same direction twice changes nothing. */
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 700, &out) == 0);
+
+    /* Releasing the key ends every note and goes back to the natural variation. */
+    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 800, &out) == 6);
+    host_apply_out(&h, &out);
+    CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
+    CHECK(e.quality == SC_QUALITY_MAJOR && e.shift == 0);
+    /* The stick is still pushed down, so the next key press is minor at once ... */
+    sc_engine_key(&e, SC_CHORD_C, true, 850, &out);
+    CHECK(note_ons_are(&out, k_c_minor, 6));
+    sc_engine_key(&e, SC_CHORD_C, false, 860, &out);
+    /* ... and with the stick back at rest it is natural. */
+    sc_engine_direction(&e, SC_DIR_CENTER, 870, &out);
+    sc_engine_key(&e, SC_CHORD_C, true, 900, &out);
+    CHECK(note_ons_are(&out, k_c_natural, 6));
+}
+
+static void test_stick_already_pushed_when_the_key_is_pressed(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_BUTTON);
+    sc_engine_out_t out;
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 0, &out) == 0); /* no key yet: nothing sounds */
+    sc_engine_key(&e, SC_CHORD_C, true, 10, &out);
+    CHECK(note_ons_are(&out, k_c_minor, 6)); /* minor from the first instant */
+    sc_engine_key(&e, SC_CHORD_C, false, 20, &out);
+
+    sc_engine_direction(&e, SC_DIR_CENTER, 30, &out);
+    sc_engine_key(&e, SC_CHORD_C, true, 40, &out);
+    CHECK(note_ons_are(&out, k_c_natural, 6)); /* the stick at rest means natural */
+}
+
+static void test_note_mode_dry_note_and_accidentals(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_NOTE);
+    sc_engine_out_t out;
+    host_t h;
+    memset(&h, 0, sizeof(h));
+
+    CHECK(sc_engine_key(&e, SC_CHORD_C, true, 0, &out) == 1);
+    CHECK(out.msgs[0].type == SC_MIDI_NOTE_ON && out.msgs[0].d1 == 60 && out.msgs[0].d2 == e.cfg.button_velocity);
+    host_apply_out(&h, &out);
+    CHECK(sc_engine_active_notes(&e) == 1);
+
+    /* Down (minor) does not change a single note; left / right move it by a semitone. */
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 50, &out) == 0);
+    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 100, &out) == 2);
+    CHECK(out.msgs[0].type == SC_MIDI_NOTE_OFF && out.msgs[0].d1 == 60);
+    CHECK(out.msgs[1].type == SC_MIDI_NOTE_ON && out.msgs[1].d1 == 61);
+    host_apply_out(&h, &out);
+    CHECK(sc_engine_direction(&e, SC_DIR_RIGHT, 150, &out) == 2);
+    CHECK(out.msgs[0].d1 == 61 && out.msgs[1].d1 == 59);
+    host_apply_out(&h, &out);
+
+    /* The joystick Y strum does nothing here. */
+    CHECK(sc_engine_strum(&e, 2, 100, 200, &out) == 0);
+
+    /* A second key replaces the first; releasing the old one does not touch the new note. */
+    CHECK(sc_engine_key(&e, SC_CHORD_G, true, 250, &out) == 2);
+    host_apply_out(&h, &out);
+    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 300, &out) == 0);
+    CHECK(sc_engine_key(&e, SC_CHORD_G, false, 350, &out) == 1);
+    host_apply_out(&h, &out);
+    CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
+}
+
+static void test_strum_mode_uses_only_the_x_axis(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_STRUM);
+    sc_engine_out_t out;
+    sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
+    CHECK(out.count == 0);
+
+    sc_engine_strum(&e, 1, 100, 10, &out);
+    CHECK(find_note_on(&out, 64) != NULL); /* natural */
+
+    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 20, &out) == 0); /* changes nothing that already rings */
+    sc_engine_strum(&e, 1, 100, 30, &out);
+    CHECK(find_note_on(&out, 65) != NULL); /* sharp */
+
+    sc_engine_direction(&e, SC_DIR_RIGHT, 40, &out);
+    sc_engine_strum(&e, 0, 100, 50, &out);
+    CHECK(find_note_on(&out, 59) != NULL); /* flat */
+
+    /* Up, down and the centre mean natural here: the Y axis is the strum, not a selector. */
+    sc_engine_direction(&e, SC_DIR_DOWN, 60, &out);
+    sc_engine_strum(&e, 0, 100, 70, &out);
+    CHECK(find_note_on(&out, 60) != NULL);
+    sc_engine_direction(&e, SC_DIR_UP, 80, &out);
+    CHECK(e.quality == SC_QUALITY_MAJOR && e.shift == 0);
+
+    /* Invalid directions are ignored. */
+    CHECK(sc_engine_direction(&e, SC_DIR_COUNT, 90, &out) == 0);
+    CHECK(sc_engine_direction(NULL, SC_DIR_LEFT, 90, &out) == 0);
+    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 90, NULL) == 0);
+}
+
+static void test_joy_click_modes_and_positions(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_BUTTON);
+    sc_engine_out_t out;
+    host_t h;
+    memset(&h, 0, sizeof(h));
+
+    CHECK(sc_engine_mode_position(&e) == 0);
+    /* Something rings before each change; every change silences it. */
+    sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
+    host_apply_out(&h, &out);
+    sc_engine_joy_click(&e, false, &out); /* short: BUTTON -> NOTE */
+    host_apply_out(&h, &out);
+    CHECK(e.mode == SC_MODE_NOTE && sc_engine_mode_position(&e) == 1);
+    CHECK(sc_engine_active_notes(&e) == 0 && host_sounding_total(&h) == 0 && e.chord == -1);
+
+    sc_engine_key(&e, SC_CHORD_C, true, 10, &out);
+    host_apply_out(&h, &out);
+    sc_engine_joy_click(&e, false, &out); /* short: NOTE -> BUTTON */
+    host_apply_out(&h, &out);
+    CHECK(e.mode == SC_MODE_BUTTON && host_sounding_total(&h) == 0);
+
+    sc_engine_joy_click(&e, true, &out); /* long: BUTTON -> STRUM */
+    CHECK(e.mode == SC_MODE_STRUM && sc_engine_mode_position(&e) == 2);
+    sc_engine_joy_click(&e, false, &out); /* short from STRUM: to BUTTON */
+    CHECK(e.mode == SC_MODE_BUTTON);
+    sc_engine_joy_click(&e, false, &out); /* NOTE */
+    sc_engine_joy_click(&e, true, &out);  /* long from NOTE: STRUM */
+    CHECK(e.mode == SC_MODE_STRUM);
+    sc_engine_joy_click(&e, true, &out); /* long from STRUM: BUTTON */
+    CHECK(e.mode == SC_MODE_BUTTON);
+
+    CHECK(h.orphan_offs == 0 && h.ons == h.offs);
+    CHECK(sc_engine_joy_click(NULL, false, &out) == 0 && sc_engine_joy_click(&e, false, NULL) == 0);
+}
+
+static void test_toggle_still_switches_strum_and_button(void)
+{
+    sc_engine_t e = make_engine();
+    sc_engine_out_t out;
+    sc_engine_mode_toggle(&e, &out);
+    CHECK(e.mode == SC_MODE_BUTTON);
+    sc_engine_mode_toggle(&e, &out);
+    CHECK(e.mode == SC_MODE_STRUM);
+    sc_engine_joy_click(&e, false, &out);
+    sc_engine_joy_click(&e, false, &out); /* NOTE */
+    sc_engine_mode_toggle(&e, &out);      /* anything but STRUM goes to STRUM */
+    CHECK(e.mode == SC_MODE_STRUM);
+}
+
+static void test_variation_is_natural_after_a_mode_change(void)
+{
+    sc_engine_t e = make_engine_in(SC_MODE_BUTTON);
+    sc_engine_out_t out;
+    sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
+    sc_engine_direction(&e, SC_DIR_DOWN, 10, &out); /* minor, key held */
+    sc_engine_joy_click(&e, true, &out);             /* to STRUM: all off, the stick (down) means natural */
+    CHECK(e.mode == SC_MODE_STRUM && e.quality == SC_QUALITY_MAJOR && e.shift == 0);
+    sc_engine_direction(&e, SC_DIR_LEFT, 20, &out);
+    sc_engine_joy_click(&e, true, &out); /* back to BUTTON: natural whatever the stick does */
+    CHECK(e.mode == SC_MODE_BUTTON && e.quality == SC_QUALITY_MAJOR && e.shift == 0);
+}
+
+static void test_volume_min_max_limits(void)
+{
+    sc_engine_config_t cfg = sc_engine_default_config();
+    CHECK(cfg.volume_min == 0 && cfg.volume_max == 127); /* the default range is unchanged */
+
+    cfg.volume_min = 20;
+    cfg.volume_max = 112;
+    cfg.volume_init = 100;
+    sc_engine_t e;
+    sc_engine_out_t out;
+    CHECK(sc_engine_init(&e, &cfg) == SC_OK);
+
+    /* Up: 100 -> 108 -> 112 (the last step is cut to the limit), then nothing more. */
+    CHECK(sc_engine_volume(&e, +1, &out) == 1 && out.msgs[0].d2 == 108);
+    CHECK(sc_engine_volume(&e, +1, &out) == 1 && out.msgs[0].d2 == 112);
+    CHECK(e.volume == 112);
+    CHECK(sc_engine_volume(&e, +1, &out) == 0); /* at the limit: no message, so the caller can beep */
+    CHECK(e.volume == 112);
+
+    /* Down to the minimum: 112 -> 104 -> ... -> 24 -> 20, then nothing more. */
+    int last = 112;
+    int steps = 0;
+    while (sc_engine_volume(&e, -1, &out) == 1) {
+        CHECK(out.msgs[0].d2 < last && out.msgs[0].d2 >= 20);
+        last = out.msgs[0].d2;
+        CHECK(++steps < 100);
+    }
+    CHECK(last == 20 && e.volume == 20);
+    CHECK(sc_engine_volume(&e, -1, &out) == 0);
+    CHECK(sc_engine_volume(&e, +1, &out) == 1 && out.msgs[0].d2 == 28);
+
+    /* The value sent on link up is inside the range too. */
+    CHECK(sc_engine_link(&e, true, &out) == 3 && out.msgs[2].d2 == 28);
+}
+
+static void test_volume_limits_validation_and_init_clamp(void)
+{
+    sc_engine_t e;
+    sc_engine_config_t cfg = sc_engine_default_config();
+    cfg.volume_min = 50;
+    cfg.volume_max = 40; /* min above max */
+    CHECK(sc_engine_init(&e, &cfg) == SC_ERR_INVALID_ARG);
+    cfg = sc_engine_default_config();
+    cfg.volume_max = 128;
+    CHECK(sc_engine_init(&e, &cfg) == SC_ERR_INVALID_ARG);
+
+    /* A start-up volume outside the range is brought inside it. */
+    cfg = sc_engine_default_config();
+    cfg.volume_min = 10;
+    cfg.volume_max = 90;
+    cfg.volume_init = 100;
+    CHECK(sc_engine_init(&e, &cfg) == SC_OK && e.volume == 90);
+    cfg.volume_init = 0;
+    CHECK(sc_engine_init(&e, &cfg) == SC_OK && e.volume == 10);
+}
+
 int main(void)
 {
     test_init_validation();
@@ -584,6 +891,16 @@ int main(void)
     test_link_down_and_reconnect();
     test_link_flap_with_notes_in_both_modes();
     test_invalid_inputs();
+    test_initial_mode_and_validation();
+    test_direction_picks_the_chord_variation();
+    test_stick_already_pushed_when_the_key_is_pressed();
+    test_note_mode_dry_note_and_accidentals();
+    test_strum_mode_uses_only_the_x_axis();
+    test_joy_click_modes_and_positions();
+    test_toggle_still_switches_strum_and_button();
+    test_variation_is_natural_after_a_mode_change();
+    test_volume_min_max_limits();
+    test_volume_limits_validation_and_init_clamp();
     test_random_storm_leaves_no_stuck_notes();
     test_congested_transport_never_sticks_notes();
     test_stalled_transport_keeps_every_off_and_stays_bounded();

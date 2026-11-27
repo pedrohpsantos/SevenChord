@@ -146,6 +146,70 @@ static void test_chord_frequencies(void)
     CHECK_NEAR(sc_midi_note_freq_hz(c_strings[3]), 523.2511, 0.02);
 }
 
+static void test_strings_ex(void)
+{
+    uint8_t n[SC_CHORD_STRING_COUNT];
+    uint8_t ref[SC_CHORD_STRING_COUNT];
+
+    /* Major without shift is exactly the original six strings. */
+    for (int c = 0; c < SC_CHORD_COUNT; c++) {
+        CHECK(sc_chord_strings_ex((sc_chord_t)c, SC_QUALITY_MAJOR, 0, n) == SC_OK);
+        CHECK(sc_chord_strings((sc_chord_t)c, ref) == SC_OK);
+        for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+            CHECK(n[i] == ref[i]);
+        }
+    }
+
+    /* C minor: root, minor third, fifth, then the same an octave up. */
+    const uint8_t c_minor[SC_CHORD_STRING_COUNT] = {60, 63, 67, 72, 75, 79};
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MINOR, 0, n) == SC_OK);
+    for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        CHECK(n[i] == c_minor[i]);
+    }
+
+    /* Flat lowers every string by one semitone, sharp raises it. */
+    const uint8_t c_flat[SC_CHORD_STRING_COUNT] = {59, 63, 66, 71, 75, 78};
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MAJOR, -1, n) == SC_OK);
+    for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        CHECK(n[i] == c_flat[i]);
+    }
+    const uint8_t cm_sharp[SC_CHORD_STRING_COUNT] = {61, 64, 68, 73, 76, 80};
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MINOR, 1, n) == SC_OK);
+    for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        CHECK(n[i] == cm_sharp[i]);
+    }
+
+    /* Every combination stays a valid MIDI note. */
+    for (int c = 0; c < SC_CHORD_COUNT; c++) {
+        for (int q = 0; q < SC_QUALITY_COUNT; q++) {
+            for (int sh = -SC_SHIFT_MAX; sh <= SC_SHIFT_MAX; sh++) {
+                CHECK(sc_chord_strings_ex((sc_chord_t)c, (sc_quality_t)q, sh, n) == SC_OK);
+                for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+                    CHECK(n[i] <= 127);
+                }
+            }
+        }
+    }
+}
+
+static void test_strings_ex_invalid(void)
+{
+    uint8_t n[SC_CHORD_STRING_COUNT];
+    for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        n[i] = 0xEE;
+    }
+    CHECK(sc_chord_strings_ex(SC_CHORD_COUNT, SC_QUALITY_MAJOR, 0, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex((sc_chord_t)-1, SC_QUALITY_MAJOR, 0, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_COUNT, 0, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, (sc_quality_t)-1, 0, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MAJOR, SC_SHIFT_MAX + 1, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MAJOR, -SC_SHIFT_MAX - 1, n) == SC_ERR_INVALID_ARG);
+    CHECK(sc_chord_strings_ex(SC_CHORD_C, SC_QUALITY_MAJOR, 0, NULL) == SC_ERR_INVALID_ARG);
+    for (int i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        CHECK(n[i] == 0xEE); /* left untouched on error */
+    }
+}
+
 int main(void)
 {
     test_seven_chords();
@@ -157,6 +221,8 @@ int main(void)
     test_names();
     test_strings();
     test_strings_invalid();
+    test_strings_ex();
+    test_strings_ex_invalid();
     test_note_frequency();
     test_chord_frequencies();
 
