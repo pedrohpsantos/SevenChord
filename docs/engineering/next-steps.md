@@ -21,7 +21,7 @@ Ficam registrados como **Não medido**, sem pendência:
 | Teste de 30 minutos contínuos, sem brown-out | usuário (2026-11-28) | alimentar a placa por carregador de parede ou power bank com cabo curto; `.\scripts\dev.ps1 log -Port COM3 -Seconds 1900 -Reset -LogFile teste30.log`; registrar a duração exata |
 | Branch padrão `main` no GitLab | Maintainer do projeto | a conta do usuário não tem permissão; `main` e `chore/setup-firmware` estão idênticas |
 | Alto-falante do PC futuro | grupo | o teto de volume (`SEVENCHORD_VOLUME_MAX`, 112) é ajustável quando as peças chegarem |
-| Primeira execução do CI no GitLab | quem tiver acesso à página de pipelines | o `.gitlab-ci.yml` foi escrito e os comandos foram validados localmente, mas o pipeline **ainda não foi visto rodando** em um runner; a job `simulation` está como `allow_failure` até ser vista verde |
+| Minutos de CI do GitLab | quem administra o grupo da disciplina | todos os 11 jobs falharam em 2026-11-27 com "no more compute minutes available"; o pipeline foi restrito a merge requests, tags e execução manual. O `.gitlab-ci.yml` foi aceito (os 11 jobs foram criados) e os comandos foram validados localmente, mas o pipeline **nunca foi visto rodando** em um runner; a job `simulation` está como `allow_failure` até ser vista verde |
 
 ## Limitações conhecidas
 - O QEMU da Espressif não emula Bluetooth, ADC nem LEDC; o simulador valida a lógica, as tarefas e o fluxo MIDI, não os periféricos.

@@ -11,13 +11,17 @@ stages:
   - test
   - firmware
 
-# One pipeline per push to a branch, or per merge request, never both.
+# When it runs. The course group ran out of shared-runner minutes on 2026-11-27 (every job failed with
+# "no more compute minutes available"), so a pipeline per push only painted the branches red. It runs on
+# merge requests, on tags and when started by hand (CI/CD > Pipelines > Run pipeline). While there are no
+# minutes, `.\scripts\dev.ps1 verify` runs the same checks locally. With minutes or a project runner,
+# add `- if: $CI_COMMIT_BRANCH` below to run on every push again.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
-      when: never
-    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"

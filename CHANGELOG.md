@@ -11,7 +11,7 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
   Python das ferramentas, incluindo o oráculo da simulação com controles negativos.
 - Qualidade: `.clang-format`, `.clang-tidy`, `ruff`, `.editorconfig`, hook de pré-commit e as tarefas `format`, `lint`,
   `test-san`, `coverage`, `test-tools` e `verify` no `scripts/dev.ps1`.
-- CI do GitLab (`.gitlab-ci.yml`): formatação e análise estática, testes de host, sanitizers, cobertura, testes das
+- CI do GitLab (`.gitlab-ci.yml`, só em merge requests, tags e execução manual porque a turma ficou sem minutos de CI): formatação e análise estática, testes de host, sanitizers, cobertura, testes das
   ferramentas, builds de todos os perfis do firmware e a simulação QEMU.
 - Governança: `CONTRIBUTING.md`, `SECURITY.md` e modelos de *merge request* e de *issues*.
 
