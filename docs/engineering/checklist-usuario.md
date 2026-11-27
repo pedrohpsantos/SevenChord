@@ -43,7 +43,7 @@ provável (hipótese) que ele esteja sem GND pelo mesmo motivo.
 
 **Pronto quando:** aparecem 3 apertos de `button 7` e 3 de `button 8`.
 
-## 3. Ouvir o buzzer
+## 3. Ouvir o buzzer (feito em 2026-11-27: toque de boot e palhetada aprovados pelo usuário; buzzer no GPIO 33)
 
 1. Com o firmware final gravado (`dev.ps1 flash -Port COM3`), aperte o botão **EN** (reset) da
    placa e **ouça**: ao ligar, o buzzer toca quatro notas subindo (dó, mi, sol, dó). Depois toca
@@ -54,7 +54,7 @@ provável (hipótese) que ele esteja sem GND pelo mesmo motivo.
 3. **Modo botão:** clique o joystick (aperto no eixo). Dois bipes iguais avisam o modo botão; nesse
    modo a tecla toca o acorde inteiro enquanto você a segura. Clique de novo para voltar.
 4. Se o toque de boot **não** soa, confira o buzzer: precisa ser **passivo** (sem eletrônica
-   interna), com o fio positivo (o do "+" marcado no corpo) no **GPIO 26** e o outro no GND.
+   interna), com o fio positivo (o do "+" marcado no corpo) no **GPIO 33** (D33) e o outro no GND.
    Um buzzer **ativo** só apita um tom fixo e não toca notas.
 
 **Pronto quando:** você ouve o toque de boot e, ao palhetar, ouve notas diferentes por corda.

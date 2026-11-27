@@ -116,6 +116,10 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 - Adicionados: toque de boot, buzzer uma oitava acima e espelho serial `~M` com `dev.ps1 pc-synth`. Verificados: testes de host (6/6, incluindo o da oitava), build sem avisos, QEMU PASS, boot limpo na placa, `pc-synth-test` abre o sintetizador do Windows e envia o acorde sem erro, `pc-synth` abre a COM3 sem reiniciar a placa.
 - **Não verificado:** ninguém ouviu o buzzer nem o sintetizador do PC; nenhuma linha `~M` real foi decodificada em hardware (precisa de palhetada); a folga de pilha da `midi_tx` com o espelho ligado **não foi medida** (tarefa só mede sob atividade). Tudo isso está no checklist.
 
+### Buzzer (2026-11-27, verificação de ouvido pelo usuário)
+- O buzzer não soava porque o fio estava no **GPIO 33**, não no 26. Descoberto com um teste de tom pino a pino (feito para isso, fora do repositório); o padrão do projeto passou a ser o GPIO 33.
+- A 50 % de duty o som estava alto demais; com `SEVENCHORD_BUZZER_DUTY_PERCENT=8` o usuário avaliou o volume como "perfeito", e a palhetada como "muito boa". É uma avaliação subjetiva, sem medida de nível sonoro.
+
 ### Defeitos de montagem achados
 1. O GND da protoboard não estava ligado ao GND da ESP32: botões e joystick sem referência (ADC preso em 4095). Corrigido na montagem.
 2. Os 7 botões de acorde estavam com as pernas no sentido errado da fileira (sempre fechados, pinos lendo 0 em repouso). Corrigido girando 90°.
@@ -140,7 +144,7 @@ apenas para reproduzir a validação do enlace descrita no `setup.md`.
 | Teclas Dó..Si (GPIO 13, 14, 4, 16, 17, 18, 19) | cada tecla liga o pino ao GND; solto = nível alto (pull-up interno) | ☐ |
 | Volume − / + (GPIO 23 / 27) e botão do joystick (GPIO 25) | idem | ☐ |
 | Joystick eixo Y (GPIO 35) e X (GPIO 34) | módulo alimentado em **3,3 V**; repouso perto de meia escala | ☐ |
-| Buzzer passivo (GPIO 26) | gera tom no bipe de inicialização | ☐ |
+| Buzzer passivo (GPIO 33; a proposta era o 26) | gera tom no bipe de inicialização | ☐ |
 | Sensor de impacto (GPIO 39), opcional | polaridade da saída (ver `SEVENCHORD_HIT_IMPACT_ACTIVE_LOW`) | ☐ |
 | MPU-6050 (GPIO 21/22), opcional | alimentado em 3,3 V, endereço 0x68 (AD0 em GND) | ☐ |
 

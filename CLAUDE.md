@@ -16,7 +16,7 @@ notificações, Note On/Off, CC 7, Program Change, CC 123), fila e motor sob rot
 de bancada, pilhas e latência **interna**. Montagem com teclas, joystick e buzzer feita depois: 7 teclas de acorde, botão e
 eixos do joystick OK (centro Y ≈ 1835 fixado no `sdkconfig.defaults`); **"−" e "+" (GPIO 23 e 27)
 não funcionam** (defeito de ligação) e o **PC (Windows) não conecta** (o celular sim).
-**Não validado/medido**: buzzer (som; há toque de boot e oitava +1 para conferir de ouvido), espelho serial tocando no PC (a ferramenta abre o sintetizador e a serial sem erro, mas ninguém ouviu), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
+Buzzer (GPIO 33, não 26; duty de 8 %, oitava +1): toque de boot e palhetada **ouvidos e aprovados pelo usuário** em 2026-11-27. **Não validado/medido**: espelho serial tocando no PC (a ferramenta abre o sintetizador e a serial sem erro, mas ninguém ouviu), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
 sintetizador e PC/iOS/macOS. O teste de **30 min contínuos não foi atingido**: a
 placa reiniciou por brown-out na alimentação USB do notebook (maior trecho contínuo
 15,1 min); o detector de brown-out continua ligado. Resultados e lacunas em

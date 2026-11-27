@@ -158,7 +158,10 @@ menu "SevenChord"
             default 34
         config SEVENCHORD_PIN_BUZZER
             int "Passive buzzer (LEDC)"
-            default 26
+            default 33
+            help
+                The bench wiring has the buzzer on GPIO 33 (found with a one-pin-at-a-time tone
+                sweep on 2026-11-27); the first pin map proposed GPIO 26.
         config SEVENCHORD_PIN_IMPACT
             int "Impact sensor (input only, no internal pull-up)"
             default 39
@@ -264,6 +267,14 @@ menu "SevenChord"
             int "Buzzer arpeggio step (ms)"
             range 5 1000
             default 40
+
+        config SEVENCHORD_BUZZER_DUTY_PERCENT
+            int "Buzzer loudness: PWM duty cycle (%)"
+            range 1 50
+            default 8
+            help
+                Passive buzzers are loudest at 50 %. A smaller duty is quieter at the same
+                pitch. 8 % was chosen after the bench buzzer was reported too loud at 50 %.
 
         config SEVENCHORD_BUZZER_OCTAVE_SHIFT
             int "Buzzer transposition (octaves; only the buzzer, the MIDI notes are unchanged)"

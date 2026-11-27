@@ -25,7 +25,8 @@ static float s_applied_hz = -1.0f; /* last music frequency actually driven; -1 =
 #define BUZZER_TIMER LEDC_TIMER_0
 #define BUZZER_CHANNEL LEDC_CHANNEL_0
 #define BUZZER_DUTY_BITS LEDC_TIMER_10_BIT
-#define BUZZER_DUTY_50 (1u << (10 - 1))
+/* A passive buzzer is loudest at 50 % duty; a smaller duty is quieter at the same pitch. */
+#define BUZZER_DUTY ((((1u << 10) - 1u) * CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT) / 100u)
 
 static esp_err_t hw_init(void)
 {
@@ -63,7 +64,7 @@ static void hw_play(uint32_t hz)
 {
     esp_err_t err = ledc_set_freq(BUZZER_MODE, BUZZER_TIMER, hz);
     if (err == ESP_OK) {
-        err = ledc_set_duty(BUZZER_MODE, BUZZER_CHANNEL, BUZZER_DUTY_50);
+        err = ledc_set_duty(BUZZER_MODE, BUZZER_CHANNEL, BUZZER_DUTY);
     }
     if (err == ESP_OK) {
         err = ledc_update_duty(BUZZER_MODE, BUZZER_CHANNEL);
