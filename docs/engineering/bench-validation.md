@@ -116,6 +116,9 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 - Adicionados: toque de boot, buzzer uma oitava acima e espelho serial `~M` com `dev.ps1 pc-synth`. Verificados: testes de host (6/6, incluindo o da oitava), build sem avisos, QEMU PASS, boot limpo na placa, `pc-synth-test` abre o sintetizador do Windows e envia o acorde sem erro, `pc-synth` abre a COM3 sem reiniciar a placa.
 - **Não verificado:** ninguém ouviu o buzzer nem o sintetizador do PC; nenhuma linha `~M` real foi decodificada em hardware (precisa de palhetada); a folga de pilha da `midi_tx` com o espelho ligado **não foi medida** (tarefa só mede sob atividade). Tudo isso está no checklist.
 
+### Volume "−" e "+" (2026-11-27)
+Depois de o usuário corrigir a ligação do lado direito da protoboard, o log de entrada registrou 3 apertos limpos de `button 7` ("−") e 3 de `button 8` ("+") no firmware de teste (`hw-flash`). A mudança no volume MIDI (CC 7) **não foi observada** nesta captura, por falta de host conectado.
+
 ### Buzzer (2026-11-27, verificação de ouvido pelo usuário)
 - O buzzer não soava porque o fio estava no **GPIO 33**, não no 26. Descoberto com um teste de tom pino a pino (feito para isso, fora do repositório); o padrão do projeto passou a ser o GPIO 33.
 - A 50 % de duty o som estava alto demais; com `SEVENCHORD_BUZZER_DUTY_PERCENT=8` o usuário avaliou o volume como "perfeito", e a palhetada como "muito boa". É uma avaliação subjetiva, sem medida de nível sonoro.

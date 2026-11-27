@@ -10,7 +10,7 @@ os comandos são para o PowerShell 7, na pasta do repositório.
 
 ---
 
-## 1. Consertar o GND da metade direita da protoboard (essencial)
+## 1. Consertar o GND da metade direita da protoboard (FEITO em 2026-11-27: "−" e "+" registraram 3 apertos cada)
 
 **Por quê.** Na bancada, "−" (GPIO 23) e "+" (GPIO 27) nunca geraram um aperto, embora os pinos
 funcionem. O defeito é o lado GND desses dois botões. O buzzer fica nessa mesma metade, então é
@@ -32,7 +32,7 @@ provável (hipótese) que ele esteja sem GND pelo mesmo motivo.
 **Pronto quando:** você aperta "−" e "+" e a captura mostra `button 7 pressed` e `button 8 pressed`
 (passo 2 abaixo), e o buzzer toca o toque de boot (passo 3).
 
-## 2. Testar os botões de volume com o log de entrada
+## 2. Testar os botões de volume com o log de entrada (FEITO em 2026-11-27)
 
 1. Reconecte o USB. Grave o perfil de teste: `.\scripts\dev.ps1 hw-flash -Port COM3`
 2. Capture 60 s: `.\scripts\dev.ps1 log -Port COM3 -Seconds 60 -Reset`
