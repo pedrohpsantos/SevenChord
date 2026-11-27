@@ -22,6 +22,8 @@
       hw-flash   Flash the hardware-diagnostic build. Requires -Port.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
+      pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
+      pc-synth-test  Play a C major chord on the PC's Windows synthesizer (checks the PC's sound).
       sim-check  Re-check a saved simulation log (-LogFile), e.g. build-qemu/sim-run.log.
       all        check, test and build.
 
@@ -36,7 +38,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'log', 'midi-monitor', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -351,6 +353,38 @@ function Invoke-SerialLog {
     if ($LogFile) { python -I @cmd 2>&1 | Tee-Object -FilePath $LogFile } else { python -I @cmd }
 }
 
+# Virtual environment for the PC-side tools (pinned versions; build-tools\ is git-ignored by build-*/).
+function Get-ToolsPython {
+    $venv = Join-Path $Root 'build-tools\venv'
+    $py = Join-Path $venv 'Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $py)) {
+        Write-Host "creating $venv"
+        Invoke-Native python @('-m', 'venv', $venv) | Out-Host
+    }
+    & $py -c 'import serial, winrt.windows.devices.midi' 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $v = '4!10.0.28000.2957'
+        Invoke-Native $py @('-m', 'pip', 'install', '--disable-pip-version-check', 'pyserial==3.5', 'winrt-runtime==4.2.1',
+            "winrt-Windows.Devices.Midi==$v", "winrt-Windows.Devices.Enumeration==$v", "winrt-Windows.Foundation==$v",
+            "winrt-Windows.Foundation.Collections==$v", "winrt-Windows.Storage.Streams==$v") | Out-Host
+    }
+    return $py
+}
+
+# Instrument on the PC without Bluetooth: the firmware mirrors every MIDI message on the USB serial
+# port; this plays them on the Windows synthesizer. Always time-limited.
+function Invoke-PcSynth {
+    Assert-Port
+    $py = Get-ToolsPython
+    Invoke-Native $py @((Join-Path $Root 'tools\serial_midi_synth.py'), '--port', $Port, '--seconds', "$Seconds")
+}
+
+function Invoke-PcSynthTest {
+    $py = Get-ToolsPython
+    Invoke-Native $py @((Join-Path $Root 'tools\serial_midi_synth.py'), '--selftest')
+    Invoke-Native $py @((Join-Path $Root 'tools\serial_midi_synth.py'), '--test-chord')
+}
+
 # PC-side BLE MIDI monitor (needs bleak; see DEVELOPMENT.md). The phone must be disconnected.
 function Invoke-MidiMonitor {
     $py = if ($env:SEVENCHORD_BLE_PYTHON) { $env:SEVENCHORD_BLE_PYTHON } else { 'python' }
@@ -373,6 +407,8 @@ switch ($Task) {
     'hw-flash'  { Invoke-HwFlash }
     'log'       { Invoke-SerialLog }
     'midi-monitor' { Invoke-MidiMonitor }
+    'pc-synth'  { Invoke-PcSynth }
+    'pc-synth-test' { Invoke-PcSynthTest }
     'sim'       { Invoke-Sim }
     'sim-check' {
         if (-not $LogFile) { throw 'sim-check requires -LogFile.' }
