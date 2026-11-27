@@ -77,7 +77,7 @@ toca no sintetizador do Windows.
 **Pronto quando:** você ouve as cordas no PC, trocar de tecla troca o acorde e parar de palhetar
 silencia as notas (nenhuma nota fica presa).
 
-## 5. Som no celular por BLE MIDI (a arquitetura principal)
+## 5. Som no celular por BLE MIDI (a arquitetura principal) (PARCIAL em 2026-11-27: a placa envia o MIDI ao celular via MIDI BLE Connect, mas o app sintetizador testado não tocou; falta achar um app que receba MIDI de entrada)
 
 O nRF Connect já mostrou as mensagens chegando. Para **ouvir**, o celular precisa de um app
 sintetizador que aceite BLE MIDI. Procure na Play Store um app de sintetizador MIDI com
