@@ -1,6 +1,7 @@
 #include "sc_midi_tx.h"
 
 #include <stdint.h>
+#include <stdio.h>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -183,6 +184,35 @@ static void record_latency(bool sent)
 }
 #endif
 
+#if CONFIG_SEVENCHORD_SERIAL_MIDI
+/* Mirror of the MIDI stream on the USB serial port, one "~M xx xx [xx]" line per message (hex),
+ * read by tools/serial_midi_synth.py. It runs after the BLE send, so it never delays it, and it
+ * does not depend on the link: a PC without Bluetooth can still play the instrument. */
+static void mirror_serial(const sc_midi_msg_t *batch, size_t n)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    for (size_t i = 0; i < n; i++) {
+        uint8_t b[3] = {0, 0, 0};
+        const size_t len = sc_midi_encode(&batch[i], b);
+        if (len < 2 || len > 3) {
+            continue;
+        }
+        /* Hand-formatted: printf would cost about a kilobyte of this task's stack. */
+        char line[16];
+        size_t k = 0;
+        line[k++] = '~';
+        line[k++] = 'M';
+        for (size_t j = 0; j < len; j++) {
+            line[k++] = ' ';
+            line[k++] = hex[b[j] >> 4];
+            line[k++] = hex[b[j] & 0x0F];
+        }
+        line[k++] = '\n';
+        (void)fwrite(line, 1, k, stdout);
+    }
+}
+#endif
+
 #if CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
 /* Simulation only: log what the link-down state kept from reaching the host, so the host-side
  * check can account for every message instead of assuming it vanished. */
@@ -249,6 +279,9 @@ static void midi_tx_task(void *arg)
                 (void)sent;
 #endif
             }
+#if CONFIG_SEVENCHORD_SERIAL_MIDI
+            mirror_serial(batch, n);
+#endif
 #if CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
             else {
                 sim_skip(batch, n);
@@ -278,6 +311,9 @@ esp_err_t sc_midi_tx_start(void)
 {
     sc_txq_init(&s_q);
     sc_arp_init(&s_arp, CONFIG_SEVENCHORD_ARP_STEP_MS);
+    if (!sc_arp_set_octave_shift(&s_arp, CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT)) {
+        ESP_LOGW(TAG, "invalid buzzer octave shift %d, using 0", CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT);
+    }
     s_lock = xSemaphoreCreateMutex();
     if (s_lock == NULL) {
         return ESP_ERR_NO_MEM;

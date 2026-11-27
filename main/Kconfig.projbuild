@@ -97,6 +97,25 @@ menu "SevenChord"
                 While active, the key/joystick/hit drivers are NOT started (a floating ADC
                 pin would produce phantom strums). Never enable it in the delivered firmware.
 
+        config SEVENCHORD_SERIAL_MIDI
+            bool "Mirror every MIDI message to the USB serial port (PC synth over the cable)"
+            depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
+            default y
+            help
+                Prints one line "~M <status> <data1> <data2>" (hex) per MIDI message, after the
+                BLE send and whether or not a BLE host is connected. tools/serial_midi_synth.py
+                (dev.ps1 pc-synth) turns those lines into sound on a PC without Bluetooth.
+                Note Off and All Notes Off are mirrored like every other message. Cost: about
+                1 ms of UART time per message at 115200 baud, inside the transmit task.
+
+        config SEVENCHORD_BUZZER_BOOT_JINGLE
+            bool "Play a short jingle on the buzzer at boot"
+            depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
+            default y
+            help
+                C5-E5-G5-C6 right after start-up, so the buzzer wiring can be checked by ear
+                without a host connected.
+
     endmenu
 
     menu "Pins (ESP32 DevKit V1, 30 pins)"
@@ -245,6 +264,14 @@ menu "SevenChord"
             int "Buzzer arpeggio step (ms)"
             range 5 1000
             default 40
+
+        config SEVENCHORD_BUZZER_OCTAVE_SHIFT
+            int "Buzzer transposition (octaves; only the buzzer, the MIDI notes are unchanged)"
+            range -2 2
+            default 1
+            help
+                A passive buzzer is weak below about 500 Hz; the chord notes are 262 to 988 Hz.
+                +1 plays them one octave higher (523 to 1976 Hz).
 
         config SEVENCHORD_HIT_REFRACTORY_MS
             int "Hit refractory period (ms)"

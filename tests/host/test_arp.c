@@ -161,9 +161,37 @@ static void test_frequencies_match_midi_table(void)
     }
 }
 
+static void test_octave_shift(void)
+{
+    sc_arp_t a;
+    sc_arp_init(&a, 40);
+    sc_arp_note_on(&a, 60);
+    CHECK_NEAR(sc_arp_tick(&a, 0), sc_midi_note_freq_hz(60), 0.001); /* default: no shift */
+
+    CHECK(sc_arp_set_octave_shift(&a, 1));
+    CHECK_NEAR(sc_arp_tick(&a, 0), 2.0 * sc_midi_note_freq_hz(60), 0.001);
+    CHECK_NEAR(sc_arp_tick(&a, 0), 523.2511, 0.01); /* C5 */
+    CHECK(sc_arp_current_note(&a) == 60);           /* the MIDI note itself does not change */
+
+    CHECK(sc_arp_set_octave_shift(&a, -2));
+    CHECK_NEAR(sc_arp_tick(&a, 0), 0.25 * sc_midi_note_freq_hz(60), 0.001);
+
+    /* Out-of-range shifts are refused and the previous value is kept. */
+    CHECK(!sc_arp_set_octave_shift(&a, 3));
+    CHECK(!sc_arp_set_octave_shift(&a, -3));
+    CHECK_NEAR(sc_arp_tick(&a, 0), 0.25 * sc_midi_note_freq_hz(60), 0.001);
+    CHECK(!sc_arp_set_octave_shift(NULL, 1));
+
+    /* A silent arpeggiator stays silent whatever the shift. */
+    sc_arp_clear(&a);
+    CHECK(sc_arp_set_octave_shift(&a, 2));
+    CHECK(sc_arp_tick(&a, 100) == 0.0f);
+}
+
 int main(void)
 {
     test_empty_is_silent();
+    test_octave_shift();
     test_single_note_sounds_continuously();
     test_chord_cycles_in_press_order();
     test_step_boundaries();

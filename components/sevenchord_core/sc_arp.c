@@ -9,8 +9,18 @@ void sc_arp_init(sc_arp_t *a, uint16_t step_ms)
     }
     a->count = 0;
     a->index = 0;
+    a->octave_shift = 0;
     a->phase_ms = 0;
     a->step_ms = (step_ms == 0) ? SC_ARP_DEFAULT_STEP_MS : step_ms;
+}
+
+bool sc_arp_set_octave_shift(sc_arp_t *a, int octaves)
+{
+    if (a == NULL || octaves < -SC_ARP_MAX_OCTAVE_SHIFT || octaves > SC_ARP_MAX_OCTAVE_SHIFT) {
+        return false;
+    }
+    a->octave_shift = (int8_t)octaves;
+    return true;
 }
 
 void sc_arp_clear(sc_arp_t *a)
@@ -85,7 +95,14 @@ float sc_arp_tick(sc_arp_t *a, uint32_t dt_ms)
         a->phase_ms -= steps * a->step_ms;
         a->index = (uint8_t)((a->index + steps) % a->count);
     }
-    return sc_midi_note_freq_hz(a->notes[a->index]);
+    float hz = sc_midi_note_freq_hz(a->notes[a->index]);
+    for (int8_t s = a->octave_shift; s > 0; s--) {
+        hz *= 2.0f;
+    }
+    for (int8_t s = a->octave_shift; s < 0; s++) {
+        hz *= 0.5f;
+    }
+    return hz;
 }
 
 uint8_t sc_arp_current_note(const sc_arp_t *a)
