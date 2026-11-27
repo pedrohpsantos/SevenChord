@@ -102,6 +102,9 @@ CONFIG_SEVENCHORD_BLE_SELFTEST=y
 idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;$($env:TEMP -replace '\','/')/sdkconfig.allfeatures" build
 ```
 
+## Perfil de hardware
+`.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
+
 ## Modo de bancada e ferramentas de PC
 Para validar o BLE MIDI e o motor com a placa nua (sem teclas, joystick nem buzzer):
 ```powershell

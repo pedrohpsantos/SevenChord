@@ -98,6 +98,28 @@ a porta MIDI (a ferramenta ganhou timeout). A causa não foi confirmada. As duas
 no repositório como código, validadas apenas pelo decodificador (pacotes reais do celular), não em
 uso real contra a placa.
 
+## Resultados com os componentes montados (2026-11-26, segunda sessão)
+Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixos do joystick, buzzer passivo e a ESP32. Perfil `sdkconfig.hw` (`dev.ps1 hw-build` e `hw-flash`): drivers reais com o log de entrada. Medições por captura serial com limite de tempo e por um programa temporário de leitura crua dos GPIOs (fora do repositório).
+
+| Item | Resultado |
+|---|---|
+| 7 teclas de acorde (GPIO 13, 14, 4, 16, 17, 18, 19) | OK: cada aperto e soltura registrado, na ordem certa |
+| Botão do joystick (GPIO 25) | OK |
+| Joystick, eixos X (GPIO 34) e Y (GPIO 35) | OK: cada eixo vai de 0 a 4095; repouso medido em X ≈ 1870 e Y ≈ 1835, sem erros de ADC |
+| "−" (GPIO 23) e "+" (GPIO 27) | **NÃO FUNCIONAM**: nenhum evento em capturas completas de 60 s e 90 s. Os pinos funcionam (responderam a um fio ligado ao GND); o defeito está na ligação dos dois botões (lado GND) |
+| Buzzer (som) | **Não medido**: não houve confirmação auditiva nesta sessão |
+| Latência externa, ruído do ADC em número, teste de 30 min | **Não medido** |
+| BLE MIDI com o celular (nRF Connect) | OK, confirmado pelo usuário com este firmware |
+| BLE MIDI com o PC (Windows) | **NÃO FUNCIONOU**: o Windows lista a placa, mas a conexão não se completa (o log da placa não registra tentativa de conexão); o monitor travou ao abrir a porta MIDI; o cliente BLE direto teve timeout. Adaptador: MediaTek MT7921. O celular funciona com a mesma placa, o que aponta para o lado do PC (hipótese, não comprovada) |
+
+### Defeitos de montagem achados
+1. O GND da protoboard não estava ligado ao GND da ESP32: botões e joystick sem referência (ADC preso em 4095). Corrigido na montagem.
+2. Os 7 botões de acorde estavam com as pernas no sentido errado da fileira (sempre fechados, pinos lendo 0 em repouso). Corrigido girando 90°.
+3. "−" e "+": ainda sem solução.
+
+### Calibração
+O centro do eixo Y medido (≈ 1835) difere do padrão (2048). `CONFIG_SEVENCHORD_STRUM_CENTER=1835` foi fixado em `sdkconfig.defaults`. Zona morta, histerese e velocidades **não foram alterados** (não houve medição que os justifique) e a palhetada completa (zonas e velocity) **não foi observada** em hardware nesta sessão.
+
 ## 0. Antes de gravar
 1. `.\scripts\dev.ps1 ports` — a ponte CP2102 deve aparecer em uma porta COM.
 2. `.\scripts\dev.ps1 chip-info -Port COMx` (somente leitura) — confirmar ESP32-D0WD-V3 e Flash de 4 MB. Em uma placa diferente, ajustar `CONFIG_ESPTOOLPY_FLASHSIZE_*`.

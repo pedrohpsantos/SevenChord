@@ -13,9 +13,10 @@ Firmware do instrumento implementado e verificado em PC (testes de host) e no
 simulador QEMU. **Validado em placa parcialmente** (sessão de 2026-11-26, placa nua
 e celular Android com nRF Connect): boot, anúncio BLE, enlace BLE MIDI (Read,
 notificações, Note On/Off, CC 7, Program Change, CC 123), fila e motor sob roteiro
-de bancada, pilhas e latência **interna**. **Não validado/medido** (componentes ou
-instrumentos ausentes): ADC, ISR de GPIO, teclas, buzzer (som), calibração do
-joystick, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
+de bancada, pilhas e latência **interna**. Montagem com teclas, joystick e buzzer feita depois: 7 teclas de acorde, botão e
+eixos do joystick OK (centro Y ≈ 1835 fixado no `sdkconfig.defaults`); **"−" e "+" (GPIO 23 e 27)
+não funcionam** (defeito de ligação) e o **PC (Windows) não conecta** (o celular sim).
+**Não validado/medido**: buzzer (som), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
 sintetizador e PC/iOS/macOS. O teste de **30 min contínuos não foi atingido**: a
 placa reiniciou por brown-out na alimentação USB do notebook (maior trecho contínuo
 15,1 min); o detector de brown-out continua ligado. Resultados e lacunas em
