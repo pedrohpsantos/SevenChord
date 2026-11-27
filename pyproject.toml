@@ -1,0 +1,15 @@
+# Configuration of the Python helper tools in tools/ and their tests in tests/tools/.
+# The firmware itself is C (ESP-IDF); nothing here is part of the firmware.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import order, pyupgrade, bugbear
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/tools"]
+# A repository-local base directory: the default one (the user temp folder) can be locked on Windows.
+addopts = "-q --basetemp=build-pytest"

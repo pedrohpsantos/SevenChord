@@ -16,6 +16,7 @@ Enumeration and Storage.Streams bindings that bleak already pulls in).
 Example:
     python tools/win_midi_monitor.py --seconds 120 --quiet --log bench.log
 """
+
 from __future__ import annotations
 
 import argparse
@@ -81,15 +82,17 @@ async def run(args: argparse.Namespace) -> int:
 
     try:  # opening makes Windows connect to the board; never wait forever for it
         port = await asyncio.wait_for(MidiInPort.from_id_async(dev_id), timeout=args.open_timeout)
-    except asyncio.TimeoutError:
-        out(f"FAIL: Windows did not open the port within {args.open_timeout:.0f} s. A stale pairing is the usual "
-            "cause: remove the device in Windows Settings > Bluetooth & devices and pair it again.")
+    except TimeoutError:
+        out(
+            f"FAIL: Windows did not open the port within {args.open_timeout:.0f} s. A stale pairing is the usual "
+            "cause: remove the device in Windows Settings > Bluetooth & devices and pair it again."
+        )
         return 4
     if port is None:
         out("FAIL: Windows could not open the port (is MIDIberry or another app using it?)")
         return 3
 
-    events: "queue.Queue[tuple[float, bytes]]" = queue.Queue()
+    events: queue.Queue[tuple[float, bytes]] = queue.Queue()
     t0 = time.monotonic()
 
     def on_message(_sender, margs) -> None:  # called on a Windows thread: only queue the data
@@ -122,8 +125,10 @@ async def run(args: argparse.Namespace) -> int:
     c = model.counts
     out("--- summary ---")
     out(f"monitored for {elapsed:.1f} s; messages delivered by Windows: {c['notifications']}")
-    out(f"note_on={c['note_on']} note_off={c['note_off']} cc={c['cc']} program={c['program']} "
-        f"all_notes_off={c['all_notes_off']} orphan_off={c['orphan_off']} closed_by_cc123={c['closed_by_cc123']}")
+    out(
+        f"note_on={c['note_on']} note_off={c['note_off']} cc={c['cc']} program={c['program']} "
+        f"all_notes_off={c['all_notes_off']} orphan_off={c['orphan_off']} closed_by_cc123={c['closed_by_cc123']}"
+    )
     out(f"last volume (CC 7)={model.volume} last program={model.program}")
     out(f"notes still sounding at the end: {model.active()}")
     rc = 0

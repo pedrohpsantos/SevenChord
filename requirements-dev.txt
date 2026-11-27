@@ -1,0 +1,8 @@
+# Python tools for the quality checks (dev.ps1 lint / coverage / test-tools and the CI pipeline).
+# Pinned: a new version is adopted on purpose, not by accident. The firmware does not use them.
+# clang-tidy is not here: its pip wheel has no C library headers on Windows (dev.ps1 uses the MSYS2 one);
+# the CI pipeline installs clang-tidy==23.1.4 itself.
+gcovr==8.8
+pytest==9.1.1
+ruff==0.16.7
+clang-format==23.1.5

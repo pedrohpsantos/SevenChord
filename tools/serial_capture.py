@@ -6,6 +6,7 @@ Usage: python tools/serial_capture.py COM3 60 [reset]
 Never blocks forever and never fails on undecodable bytes (shown as <hex>). With "reset" it
 pulses EN through RTS first so the boot log (and the reset reason) is captured from the start.
 """
+
 import sys
 import time
 
@@ -38,7 +39,7 @@ try:
         try:
             text = raw.decode("ascii").rstrip()
         except UnicodeDecodeError:
-            text = "<non-ascii %d bytes: %s>" % (len(raw), raw[:24].hex())
+            text = f"<non-ascii {len(raw)} bytes: {raw[:24].hex()}>"
         print(text, flush=True)
 finally:
     ser.close()

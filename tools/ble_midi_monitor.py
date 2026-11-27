@@ -13,6 +13,7 @@ Examples:
     python tools/ble_midi_monitor.py --seconds 60
     python tools/ble_midi_monitor.py --seconds 1800 --quiet --log bench.log
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,7 +21,6 @@ import asyncio
 import sys
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 from bleak import BleakClient, BleakScanner
 
@@ -51,7 +51,7 @@ def decode_packet(data: bytes) -> list[tuple[int, Message]]:
         return out
     ts_high = data[0] & 0x3F
     i = 1
-    running: Optional[int] = None
+    running: int | None = None
     while i < len(data):
         if not data[i] & 0x80:  # stray data byte: cannot be placed, stop
             break
@@ -103,11 +103,22 @@ class HostModel:
     """What a synthesizer would be sounding (pessimistic: nothing is silenced by a link loss)."""
 
     sounding: dict[tuple[int, int], int] = field(default_factory=dict)
-    counts: dict[str, int] = field(default_factory=lambda: {
-        "note_on": 0, "note_off": 0, "cc": 0, "program": 0, "pitch_bend": 0, "other": 0,
-        "all_notes_off": 0, "orphan_off": 0, "closed_by_cc123": 0, "notifications": 0})
-    volume: Optional[int] = None
-    program: Optional[int] = None
+    counts: dict[str, int] = field(
+        default_factory=lambda: {
+            "note_on": 0,
+            "note_off": 0,
+            "cc": 0,
+            "program": 0,
+            "pitch_bend": 0,
+            "other": 0,
+            "all_notes_off": 0,
+            "orphan_off": 0,
+            "closed_by_cc123": 0,
+            "notifications": 0,
+        }
+    )
+    volume: int | None = None
+    program: int | None = None
 
     def apply(self, m: Message) -> None:
         self.counts[m.kind] += 1
@@ -147,7 +158,7 @@ def describe(m: Message) -> str:
 
 async def find_device(name: str, timeout: float):
     def match(device, adv):
-        local = (adv.local_name or device.name or "")
+        local = adv.local_name or device.name or ""
         return local == name or SERVICE_UUID in [u.lower() for u in (adv.service_uuids or [])]
 
     return await BleakScanner.find_device_by_filter(match, timeout=timeout)
@@ -186,8 +197,9 @@ async def run(args: argparse.Namespace) -> int:
         disconnected.set()
 
     # Windows caches the GATT database of devices it has seen; ask for a fresh discovery.
-    async with BleakClient(device, disconnected_callback=on_disconnect,
-                           winrt=dict(use_cached_services=False)) as client:
+    async with BleakClient(
+        device, disconnected_callback=on_disconnect, winrt=dict(use_cached_services=False)
+    ) as client:
         out(f"connected (MTU {client.mtu_size}); services: " + ", ".join(s.uuid for s in client.services))
         if client.services.get_characteristic(CHAR_UUID) is None:
             out("FAIL: the BLE-MIDI characteristic is not exposed by this device")
@@ -198,7 +210,7 @@ async def run(args: argparse.Namespace) -> int:
         out(f"monitoring for {args.seconds:.0f} s")
         try:
             await asyncio.wait_for(disconnected.wait(), timeout=args.seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
         elapsed = time.monotonic() - t_start
         if client.is_connected:
@@ -210,8 +222,10 @@ async def run(args: argparse.Namespace) -> int:
     c = model.counts
     out("--- summary ---")
     out(f"monitored for {elapsed:.1f} s; notifications received: {c['notifications']}")
-    out(f"note_on={c['note_on']} note_off={c['note_off']} cc={c['cc']} program={c['program']} "
-        f"all_notes_off={c['all_notes_off']} orphan_off={c['orphan_off']} closed_by_cc123={c['closed_by_cc123']}")
+    out(
+        f"note_on={c['note_on']} note_off={c['note_off']} cc={c['cc']} program={c['program']} "
+        f"all_notes_off={c['all_notes_off']} orphan_off={c['orphan_off']} closed_by_cc123={c['closed_by_cc123']}"
+    )
     out(f"last volume (CC 7)={model.volume} last program={model.program}")
     out(f"notes still sounding at the end: {model.active()}")
     rc = 0

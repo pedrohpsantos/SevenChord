@@ -13,6 +13,7 @@ Examples:
     python tools/serial_midi_synth.py --test-chord      # plays C major, to check the PC's sound
     python tools/serial_midi_synth.py --selftest        # decoder tests, no hardware needed
 """
+
 from __future__ import annotations
 
 import argparse
