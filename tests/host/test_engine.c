@@ -42,9 +42,7 @@ static void host_apply(host_t *h, const sc_midi_msg_t *m)
             memset(h->sounding, 0, sizeof(h->sounding));
         }
         break;
-    case SC_MIDI_PROGRAM:
-        h->program = m->d1;
-        break;
+    case SC_MIDI_PROGRAM: h->program = m->d1; break;
     }
 }
 
@@ -434,29 +432,15 @@ static void random_event(sc_engine_t *e, uint32_t *rng, uint32_t now, sc_engine_
     const uint32_t r = rng_next(rng);
     switch (r % 12) {
     case 0:
-    case 1:
-        sc_engine_key(e, (sc_chord_t)((r >> 8) % SC_CHORD_COUNT), ((r >> 16) & 1) != 0, now, out);
-        break;
-    case 2:
-        sc_engine_mode_toggle(e, out);
-        break;
-    case 3:
-        sc_engine_volume(e, ((r >> 8) & 1) ? 1 : -1, out);
-        break;
+    case 1: sc_engine_key(e, (sc_chord_t)((r >> 8) % SC_CHORD_COUNT), ((r >> 16) & 1) != 0, now, out); break;
+    case 2: sc_engine_mode_toggle(e, out); break;
+    case 3: sc_engine_volume(e, ((r >> 8) & 1) ? 1 : -1, out); break;
     case 4:
-    case 5:
-        sc_engine_strum(e, (uint8_t)((r >> 8) % 8), (uint8_t)(r >> 16), now, out);
-        break;
-    case 6:
-        sc_engine_tick(e, now, out);
-        break;
-    case 8:
-        sc_engine_joy_click(e, ((r >> 8) & 3u) == 0, out);
-        break;
+    case 5: sc_engine_strum(e, (uint8_t)((r >> 8) % 8), (uint8_t)(r >> 16), now, out); break;
+    case 6: sc_engine_tick(e, now, out); break;
+    case 8: sc_engine_joy_click(e, ((r >> 8) & 3u) == 0, out); break;
     case 9:
-    case 10:
-        sc_engine_direction(e, (sc_dir_t)((r >> 8) % SC_DIR_COUNT), now, out);
-        break;
+    case 10: sc_engine_direction(e, (sc_dir_t)((r >> 8) % SC_DIR_COUNT), now, out); break;
     default:
         /* Link changes are rare in practice (seconds apart), so most of these slots just tick. */
         if (((r >> 8) % 32) == 0) {
@@ -793,6 +777,11 @@ static void test_joy_click_modes_and_positions(void)
     CHECK(sc_engine_joy_click(NULL, false, &out) == 0 && sc_engine_joy_click(&e, false, NULL) == 0);
 }
 
+static void test_mode_position_of_a_null_engine(void)
+{
+    CHECK(sc_engine_mode_position(NULL) == 0);
+}
+
 static void test_toggle_still_switches_strum_and_button(void)
 {
     sc_engine_t e = make_engine();
@@ -813,7 +802,7 @@ static void test_variation_is_natural_after_a_mode_change(void)
     sc_engine_out_t out;
     sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
     sc_engine_direction(&e, SC_DIR_DOWN, 10, &out); /* minor, key held */
-    sc_engine_joy_click(&e, true, &out);             /* to STRUM: all off, the stick (down) means natural */
+    sc_engine_joy_click(&e, true, &out);            /* to STRUM: all off, the stick (down) means natural */
     CHECK(e.mode == SC_MODE_STRUM && e.quality == SC_QUALITY_MAJOR && e.shift == 0);
     sc_engine_direction(&e, SC_DIR_LEFT, 20, &out);
     sc_engine_joy_click(&e, true, &out); /* back to BUTTON: natural whatever the stick does */
@@ -897,6 +886,7 @@ int main(void)
     test_note_mode_dry_note_and_accidentals();
     test_strum_mode_uses_only_the_x_axis();
     test_joy_click_modes_and_positions();
+    test_mode_position_of_a_null_engine();
     test_toggle_still_switches_strum_and_button();
     test_variation_is_natural_after_a_mode_change();
     test_volume_min_max_limits();

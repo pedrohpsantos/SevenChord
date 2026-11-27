@@ -1,0 +1,37 @@
+#!/bin/sh
+# Pre-commit hook (enable with: git config core.hooksPath .githooks).
+# Refuses a commit when a staged C file or Python tool is not formatted. Fast: it only looks at what is staged.
+# Skip once, on purpose, with: git commit --no-verify
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+staged_c=$(git diff --cached --name-only --diff-filter=ACM -- 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h')
+staged_py=$(git diff --cached --name-only --diff-filter=ACM -- 'tools/*.py' 'tests/tools/*.py')
+
+# The pinned tools live in the virtual environment that dev.ps1 creates.
+venv_bin="build-tools/venv/Scripts"
+[ -d "$venv_bin" ] || venv_bin="build-tools/venv/bin"
+
+if [ -z "$staged_c$staged_py" ]; then
+    exit 0
+fi
+if [ ! -x "$venv_bin/clang-format" ] && [ ! -x "$venv_bin/clang-format.exe" ]; then
+    echo "pre-commit: the formatting tools are not installed. Run: .\scripts\dev.ps1 format-check (it installs them)" >&2
+    exit 1
+fi
+
+status=0
+if [ -n "$staged_c" ]; then
+    # shellcheck disable=SC2086
+    "$venv_bin/clang-format" --dry-run --Werror $staged_c || status=1
+fi
+if [ -n "$staged_py" ]; then
+    # shellcheck disable=SC2086
+    "$venv_bin/python" -m ruff format --check $staged_py || status=1
+fi
+if [ "$status" -ne 0 ]; then
+    echo "pre-commit: formatting differs. Run: .\scripts\dev.ps1 format  and stage the result." >&2
+fi
+exit "$status"

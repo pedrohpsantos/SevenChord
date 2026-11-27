@@ -116,6 +116,22 @@ static void test_capacity_drops_oldest(void)
     CHECK(sc_arp_count(&a) == SC_ARP_MAX_NOTES);
 }
 
+static void test_capacity_drop_keeps_the_cycle_position(void)
+{
+    sc_arp_t a;
+    sc_arp_init(&a, 10);
+    for (uint8_t n = 0; n < SC_ARP_MAX_NOTES; n++) {
+        sc_arp_note_on(&a, (uint8_t)(60 + n));
+    }
+    sc_arp_tick(&a, 10);
+    sc_arp_tick(&a, 10);
+    sc_arp_tick(&a, 10); /* the cycle is now on the fourth note (63) */
+    CHECK(sc_arp_current_note(&a) == 63);
+    sc_arp_note_on(&a, 100); /* full: the oldest (60) is dropped and the cycle must not skip a note */
+    CHECK(sc_arp_count(&a) == SC_ARP_MAX_NOTES);
+    CHECK(sc_arp_current_note(&a) == 63);
+}
+
 static void test_clear_and_defaults(void)
 {
     sc_arp_t a;
@@ -198,6 +214,7 @@ int main(void)
     test_release_while_playing();
     test_duplicates_unknown_and_invalid();
     test_capacity_drops_oldest();
+    test_capacity_drop_keeps_the_cycle_position();
     test_clear_and_defaults();
     test_null_arguments();
     test_frequencies_match_midi_table();

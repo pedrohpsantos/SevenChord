@@ -342,6 +342,20 @@ static void test_startup_outside_dead_zone_is_silent(void)
     CHECK(r.count == 1 && r.events[0].string == 0);
 }
 
+static void test_startup_inside_the_dead_zone_and_repeated_timestamp(void)
+{
+    const sc_strum_config_t cfg = test_config();
+    rig_t r;
+    rig_init(&r, &cfg, 2048 + 40); /* powered up slightly off the centre, still inside the dead zone */
+    CHECK(r.count == 0);
+    /* Two samples with the same timestamp: the elapsed time is treated as 1 ms, never 0. */
+    sc_strum_event_t ev[SC_STRUM_MAX_EVENTS];
+    CHECK(sc_strum_update(&r.st, 2048 + 41, 1000, ev) == 0);
+    CHECK(sc_strum_update(&r.st, 2048 + 42, 1000, ev) == 0);
+    sweep(&r, 2048 + 42, 2048 + 500, 20, 1);
+    CHECK(r.count == 1 && r.events[0].string == 0);
+}
+
 int main(void)
 {
     test_config_validation();
@@ -359,6 +373,7 @@ int main(void)
     test_input_edge_cases();
     test_clock_wraparound();
     test_startup_outside_dead_zone_is_silent();
+    test_startup_inside_the_dead_zone_and_repeated_timestamp();
 
     TEST_FINISH();
 }

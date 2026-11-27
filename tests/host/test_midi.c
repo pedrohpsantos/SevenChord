@@ -277,6 +277,26 @@ static void test_evicted_note_on_absorbs_its_off(void)
     CHECK(sc_txq_count(&q) == before && q.cancelled == 1);
 }
 
+static void test_refusal_bitmap_ignores_out_of_range_messages(void)
+{
+    /* A saturated queue refuses Note On and records it in a bitmap indexed by channel and note.
+     * Messages with an invalid channel or note must not write outside that bitmap (AddressSanitizer
+     * aborts the test if they do). */
+    sc_txq_t q;
+    sc_txq_init(&q);
+    for (int i = 0; i < SC_TXQ_CAPACITY; i++) {
+        const sc_midi_msg_t on = sc_midi_note_on(0, (uint8_t)(i & 127), 100);
+        (void)sc_txq_push(&q, &on);
+    }
+    sc_midi_msg_t bad_note = sc_midi_note_on(0, 5, 100);
+    bad_note.d1 = 200;
+    sc_midi_msg_t bad_channel = sc_midi_note_on(0, 5, 100);
+    bad_channel.channel = 20;
+    CHECK(sc_txq_push(&q, &bad_note) == SC_ERR_FULL);
+    CHECK(sc_txq_push(&q, &bad_channel) == SC_ERR_FULL);
+    CHECK(q.dropped >= 2);
+}
+
 static void test_queue_null_arguments(void)
 {
     sc_txq_t q;
@@ -304,6 +324,7 @@ int main(void)
     test_note_off_cancels_pending_note_on();
     test_refused_note_on_absorbs_its_off();
     test_evicted_note_on_absorbs_its_off();
+    test_refusal_bitmap_ignores_out_of_range_messages();
     test_queue_null_arguments();
 
     TEST_FINISH();

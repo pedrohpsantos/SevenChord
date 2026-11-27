@@ -5,7 +5,6 @@
 #include "sevenchord_core.h"
 #include "test_util.h"
 
-
 static const uint8_t k_expected_roots[SC_CHORD_COUNT] = {60, 62, 64, 65, 67, 69, 71};
 static const uint8_t k_expected_intervals[SC_CHORD_TRIAD_SIZE] = {0, 4, 7};
 static const char *const k_expected_names[SC_CHORD_COUNT] = {"C", "D", "E", "F", "G", "A", "B"};

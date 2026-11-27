@@ -53,8 +53,8 @@ static void test_debounce_press_release_sequence(void)
     sc_debounce_t d;
     sc_debounce_init(&d, true, 3);
     int presses = 0, releases = 0;
-    const bool script[] = {true, false, true, false, false, false, false, true, false, true,
-                           true,  true,  true,  true,  false, true,  true,  true};
+    const bool script[] = {true, false, true, false, false, false, false, true, false,
+                           true, true,  true, true,  true,  false, true,  true, true};
     for (size_t i = 0; i < sizeof(script) / sizeof(script[0]); i++) {
         if (sc_debounce_update(&d, script[i])) {
             if (d.stable) {
