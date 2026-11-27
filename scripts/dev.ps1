@@ -18,6 +18,8 @@
       sim        Run the simulation in QEMU and check the MIDI stream for stuck notes.
       bench-build  Build the bench profile (build-bench, sdkconfig.bench): scripted input + diagnostics.
       bench-flash  Flash the bench build. Requires -Port.
+      hw-build   Build the hardware-diagnostic profile (build-hw, sdkconfig.hw): real drivers + input log.
+      hw-flash   Flash the hardware-diagnostic build. Requires -Port.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       sim-check  Re-check a saved simulation log (-LogFile), e.g. build-qemu/sim-run.log.
@@ -34,7 +36,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'log', 'midi-monitor', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'log', 'midi-monitor', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -312,6 +314,23 @@ function Get-BenchIdfArgs {
              '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bench')
 }
 
+function Get-HwIdfArgs {
+    return @('-B', 'build-hw', '-D', 'SDKCONFIG=build-hw/sdkconfig',
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw')
+}
+
+function Invoke-HwBuild {
+    . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('build')) } finally { Pop-Location }
+}
+
+function Invoke-HwFlash {
+    Assert-Port; . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
+}
+
 function Invoke-BenchBuild {
     . Initialize-Idf
     Push-Location $Root
@@ -350,6 +369,8 @@ switch ($Task) {
     'sim-build' { Invoke-SimBuild }
     'bench-build' { Invoke-BenchBuild }
     'bench-flash' { Invoke-BenchFlash }
+    'hw-build'  { Invoke-HwBuild }
+    'hw-flash'  { Invoke-HwFlash }
     'log'       { Invoke-SerialLog }
     'midi-monitor' { Invoke-MidiMonitor }
     'sim'       { Invoke-Sim }

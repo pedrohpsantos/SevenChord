@@ -1,0 +1,5 @@
+# Hardware-diagnostic profile: the real drivers (keys, joystick, buzzer) with the input log on
+# (button events, raw/filtered joystick ADC every 200 ms). Layered on sdkconfig.defaults by
+# scripts/dev.ps1 (hw-build) into build-hw\. For bench calibration only; flash the default
+# build (dev.ps1 flash) as the delivered firmware.
+CONFIG_SEVENCHORD_DIAG_INPUT_LOG=y

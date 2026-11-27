@@ -21,3 +21,7 @@ CONFIG_BLE_MIDI_PROFILE=y
 CONFIG_ESP_BROWNOUT_DET=y
 CONFIG_ESP_TASK_WDT_INIT=y
 CONFIG_ESP_INT_WDT=y
+
+# Joystick calibration measured on the bench (2026-11-26): the Y axis rests at ~1835 (12-bit
+# code, 12 dB attenuation) and reaches 0 and 4095 at the ends. Default center was 2048.
+CONFIG_SEVENCHORD_STRUM_CENTER=1835
