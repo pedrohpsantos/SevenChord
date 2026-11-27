@@ -56,8 +56,7 @@ sc_err_t sc_chord_strings(sc_chord_t chord, uint8_t out_notes[SC_CHORD_STRING_CO
     }
     const uint8_t root = (uint8_t)(SC_ROOT_BASE + k_root_offsets[chord]);
     for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
-        out_notes[i] = (uint8_t)(root + k_triad_intervals[i % SC_CHORD_TRIAD_SIZE] +
-                                 12 * (i / SC_CHORD_TRIAD_SIZE));
+        out_notes[i] = (uint8_t)(root + k_triad_intervals[i % SC_CHORD_TRIAD_SIZE] + 12 * (i / SC_CHORD_TRIAD_SIZE));
     }
     return SC_OK;
 }

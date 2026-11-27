@@ -32,8 +32,8 @@ static void log_chord_table(void)
             ESP_LOGE(TAG, "chord table: invalid chord index %d", c);
             continue;
         }
-        ESP_LOGI(TAG, "chord %s: MIDI notes %u %u %u", sc_chord_name((sc_chord_t)c),
-                 (unsigned)triad[0], (unsigned)triad[1], (unsigned)triad[2]);
+        ESP_LOGI(TAG, "chord %s: MIDI notes %u %u %u", sc_chord_name((sc_chord_t)c), (unsigned)triad[0],
+                 (unsigned)triad[1], (unsigned)triad[2]);
     }
 }
 

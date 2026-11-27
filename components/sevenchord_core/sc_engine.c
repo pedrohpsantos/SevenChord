@@ -37,7 +37,8 @@ static bool config_valid(const sc_engine_config_t *cfg)
     return cfg != NULL && cfg->channel <= 15 && cfg->volume_step >= 1 && cfg->volume_step <= 127 &&
            cfg->volume_init <= 127 && cfg->volume_max <= 127 && cfg->volume_min <= cfg->volume_max &&
            cfg->program <= 127 && cfg->button_velocity >= 1 && cfg->button_velocity <= 127 &&
-           cfg->note_timeout_ms >= 1 && cfg->strum_sustain_ms >= 1 && (unsigned)cfg->initial_mode <= (unsigned)SC_MODE_NOTE;
+           cfg->note_timeout_ms >= 1 && cfg->strum_sustain_ms >= 1 &&
+           (unsigned)cfg->initial_mode <= (unsigned)SC_MODE_NOTE;
 }
 
 sc_err_t sc_engine_init(sc_engine_t *e, const sc_engine_config_t *cfg)
@@ -77,8 +78,8 @@ static void all_off(sc_engine_t *e, sc_engine_out_t *out)
     }
 }
 
-static void note_on(sc_engine_t *e, size_t string, uint8_t note, uint8_t velocity, uint32_t now_ms,
-                    uint32_t hold_ms, sc_engine_out_t *out)
+static void note_on(sc_engine_t *e, size_t string, uint8_t note, uint8_t velocity, uint32_t now_ms, uint32_t hold_ms,
+                    sc_engine_out_t *out)
 {
     if (e->str[string].active) {
         out_push(out, sc_midi_note_off(e->cfg.channel, e->str[string].note));
@@ -99,25 +100,18 @@ static bool variation_for(sc_mode_t mode, sc_dir_t dir, sc_quality_t *quality, i
 {
     *quality = SC_QUALITY_MAJOR;
     if (mode == SC_MODE_STRUM) { /* the Y axis strums: only the X axis picks an accidental */
-        *shift = (dir == SC_DIR_LEFT) ? 1 : (dir == SC_DIR_RIGHT) ? -1 : 0;
+        *shift = (int8_t)((dir == SC_DIR_LEFT) ? 1 : (dir == SC_DIR_RIGHT) ? -1 : 0);
         return true;
     }
     switch (dir) {
-    case SC_DIR_UP:
-        *shift = 0;
-        return true;
+    case SC_DIR_UP: *shift = 0; return true;
     case SC_DIR_DOWN:
         *quality = SC_QUALITY_MINOR;
         *shift = 0;
         return true;
-    case SC_DIR_LEFT:
-        *shift = 1;
-        return true;
-    case SC_DIR_RIGHT:
-        *shift = -1;
-        return true;
-    default:
-        return false; /* the centre keeps what was chosen */
+    case SC_DIR_LEFT: *shift = 1; return true;
+    case SC_DIR_RIGHT: *shift = -1; return true;
+    default: return false; /* the centre keeps what was chosen */
     }
 }
 
@@ -141,8 +135,7 @@ static void sound_held(sc_engine_t *e, uint32_t now_ms, sc_engine_out_t *out)
     }
 }
 
-size_t sc_engine_key(sc_engine_t *e, sc_chord_t chord, bool pressed, uint32_t now_ms,
-                     sc_engine_out_t *out)
+size_t sc_engine_key(sc_engine_t *e, sc_chord_t chord, bool pressed, uint32_t now_ms, sc_engine_out_t *out)
 {
     if (out == NULL) {
         return 0;
@@ -258,12 +251,9 @@ int sc_engine_mode_position(const sc_engine_t *e)
         return 0;
     }
     switch (e->mode) {
-    case SC_MODE_NOTE:
-        return 1;
-    case SC_MODE_STRUM:
-        return 2;
-    default:
-        return 0;
+    case SC_MODE_NOTE: return 1;
+    case SC_MODE_STRUM: return 2;
+    default: return 0;
     }
 }
 
@@ -290,8 +280,7 @@ size_t sc_engine_volume(sc_engine_t *e, int delta, sc_engine_out_t *out)
     return out->count;
 }
 
-size_t sc_engine_strum(sc_engine_t *e, uint8_t string, uint8_t velocity, uint32_t now_ms,
-                       sc_engine_out_t *out)
+size_t sc_engine_strum(sc_engine_t *e, uint8_t string, uint8_t velocity, uint32_t now_ms, sc_engine_out_t *out)
 {
     if (out == NULL) {
         return 0;

@@ -42,18 +42,18 @@ typedef struct {
 
 /** One fired string. */
 typedef struct {
-    uint8_t string;        /**< 0..SC_CHORD_STRING_COUNT-1. */
+    uint8_t string; /**< 0..SC_CHORD_STRING_COUNT-1. */
     sc_strum_dir_t dir;
-    uint8_t velocity;      /**< 1..127. */
+    uint8_t velocity; /**< 1..127. */
 } sc_strum_event_t;
 
 typedef struct {
     sc_strum_config_t cfg;
-    int32_t y16;     /**< Filtered value, scaled by 16. */
-    float speed;     /**< Smoothed speed in codes/ms. */
+    int32_t y16; /**< Filtered value, scaled by 16. */
+    float speed; /**< Smoothed speed in codes/ms. */
     uint32_t last_ms;
-    int8_t zone;     /**< -1 = dead zone, 0..5 = committed zone. */
-    int8_t side;     /**< +1 = down (raw above center), -1 = up, 0 = none. */
+    int8_t zone; /**< -1 = dead zone, 0..5 = committed zone. */
+    int8_t side; /**< +1 = down (raw above center), -1 = up, 0 = none. */
     uint8_t primed;
 } sc_strum_t;
 
@@ -74,8 +74,7 @@ sc_err_t sc_strum_init(sc_strum_t *st, const sc_strum_config_t *cfg);
  * @param out     Receives up to SC_STRUM_MAX_EVENTS events in firing order.
  * @return Number of events written to @p out.
  */
-size_t sc_strum_update(sc_strum_t *st, uint16_t raw, uint32_t now_ms,
-                       sc_strum_event_t out[SC_STRUM_MAX_EVENTS]);
+size_t sc_strum_update(sc_strum_t *st, uint16_t raw, uint32_t now_ms, sc_strum_event_t out[SC_STRUM_MAX_EVENTS]);
 
 /** Map a crossing speed to MIDI velocity, linearly and saturated to [vel_min, vel_max]. */
 uint8_t sc_strum_velocity(const sc_strum_config_t *cfg, float speed_codes_per_ms);

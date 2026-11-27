@@ -67,9 +67,9 @@ typedef struct {
     sc_midi_msg_t items[SC_TXQ_CAPACITY];
     size_t head;
     size_t count;
-    uint32_t dropped;   /**< Note On messages that were refused or evicted (they never sound). */
-    uint32_t cancelled; /**< Note Off messages absorbed because their Note On never reached the host. */
-    uint32_t overflow;  /**< Non-droppable messages that found the queue full (must stay 0). */
+    uint32_t dropped;        /**< Note On messages that were refused or evicted (they never sound). */
+    uint32_t cancelled;      /**< Note Off messages absorbed because their Note On never reached the host. */
+    uint32_t overflow;       /**< Non-droppable messages that found the queue full (must stay 0). */
     uint8_t refused[16][16]; /**< Bitmap per channel of notes whose last Note On did not reach the host. */
 } sc_txq_t;
 

@@ -105,8 +105,7 @@ static void handle_button(const button_event_t *b, uint32_t now)
         forward(&out, b->t_us);
         announce_volume(out.count > 0, SC_EVT_VOL_UP);
         break;
-    default:
-        break;
+    default: break;
     }
 }
 

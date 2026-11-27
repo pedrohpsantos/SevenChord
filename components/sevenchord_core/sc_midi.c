@@ -37,21 +37,14 @@ size_t sc_midi_encode(const sc_midi_msg_t *msg, uint8_t out[3])
         return 0;
     }
     switch (msg->type) {
-    case SC_MIDI_NOTE_OFF:
-        out[0] = (uint8_t)(0x80 | msg->channel);
-        break;
-    case SC_MIDI_NOTE_ON:
-        out[0] = (uint8_t)(0x90 | msg->channel);
-        break;
-    case SC_MIDI_CC:
-        out[0] = (uint8_t)(0xB0 | msg->channel);
-        break;
+    case SC_MIDI_NOTE_OFF: out[0] = (uint8_t)(0x80 | msg->channel); break;
+    case SC_MIDI_NOTE_ON: out[0] = (uint8_t)(0x90 | msg->channel); break;
+    case SC_MIDI_CC: out[0] = (uint8_t)(0xB0 | msg->channel); break;
     case SC_MIDI_PROGRAM:
         out[0] = (uint8_t)(0xC0 | msg->channel);
         out[1] = msg->d1;
         return 2;
-    default:
-        return 0;
+    default: return 0;
     }
     out[1] = msg->d1;
     out[2] = msg->d2;
@@ -104,8 +97,8 @@ static bool coalesce(sc_txq_t *q, const sc_midi_msg_t *msg)
     }
     for (size_t i = q->count; i > 0; i--) {
         sc_midi_msg_t *p = slot(q, i - 1);
-        const bool same = p->type == msg->type && p->channel == msg->channel &&
-                          (msg->type == SC_MIDI_PROGRAM || p->d1 == msg->d1);
+        const bool same =
+            p->type == msg->type && p->channel == msg->channel && (msg->type == SC_MIDI_PROGRAM || p->d1 == msg->d1);
         if (same) {
             *p = *msg;
             return true;
@@ -197,9 +190,7 @@ sc_err_t sc_txq_push(sc_txq_t *q, const sc_midi_msg_t *msg)
             return SC_ERR_FULL;
         }
         refused_set(q, msg, false);
-    } else if (msg->type == SC_MIDI_NOTE_OFF && cancel_with_pending_on(q, msg)) {
-        return SC_OK;
-    } else if (coalesce(q, msg)) {
+    } else if ((msg->type == SC_MIDI_NOTE_OFF && cancel_with_pending_on(q, msg)) || coalesce(q, msg)) {
         return SC_OK;
     } else if (q->count >= SC_TXQ_CAPACITY) {
         /* Completely full. A pending Note On never sounded, so dropping it is harmless;

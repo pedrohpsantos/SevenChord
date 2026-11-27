@@ -84,7 +84,6 @@ void sc_app_register_task(TaskHandle_t task, const char *name)
 void sc_app_log_stacks(void)
 {
     for (int i = 0; i < s_task_count; i++) {
-        ESP_LOGI(TAG, "stack_free %-14s %u B", s_tasks[i].name,
-                 (unsigned)uxTaskGetStackHighWaterMark(s_tasks[i].task));
+        ESP_LOGI(TAG, "stack_free %-14s %u B", s_tasks[i].name, (unsigned)uxTaskGetStackHighWaterMark(s_tasks[i].task));
     }
 }

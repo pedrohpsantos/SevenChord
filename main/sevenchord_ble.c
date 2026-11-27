@@ -24,8 +24,8 @@ static const char *TAG = "sevenchord_ble";
  * value, as the BLE-MIDI specification requires; ble_conn_mgr copes with a
  * NULL buffer of length zero.
  */
-static esp_err_t midi_io_cb(const uint8_t *inbuf, uint16_t inlen, uint8_t **outbuf,
-                            uint16_t *outlen, void *priv_data, uint8_t *att_status)
+static esp_err_t midi_io_cb(const uint8_t *inbuf, uint16_t inlen, uint8_t **outbuf, uint16_t *outlen, void *priv_data,
+                            uint8_t *att_status)
 {
     (void)priv_data;
 
@@ -68,11 +68,10 @@ static void selftest_note_off(void *arg)
 {
     (void)arg;
     for (int i = 0; i < SC_CHORD_TRIAD_SIZE; i++) {
-        esp_err_t err = esp_ble_midi_send_note_off(SELFTEST_CHANNEL, s_selftest_notes[i], 0,
-                                                   esp_ble_midi_get_timestamp_ms());
+        esp_err_t err =
+            esp_ble_midi_send_note_off(SELFTEST_CHANNEL, s_selftest_notes[i], 0, esp_ble_midi_get_timestamp_ms());
         if (err != ESP_OK) {
-            ESP_LOGW(TAG, "selftest: note off %u failed: %s", (unsigned)s_selftest_notes[i],
-                     esp_err_to_name(err));
+            ESP_LOGW(TAG, "selftest: note off %u failed: %s", (unsigned)s_selftest_notes[i], esp_err_to_name(err));
         }
     }
     ESP_LOGI(TAG, "selftest: note off sent");
@@ -101,8 +100,7 @@ static void selftest_send_chord(void)
         esp_err_t err = esp_ble_midi_send_note_on(SELFTEST_CHANNEL, s_selftest_notes[i], SELFTEST_VELOCITY,
                                                   esp_ble_midi_get_timestamp_ms());
         if (err != ESP_OK) {
-            ESP_LOGE(TAG, "selftest: note on %u failed: %s", (unsigned)s_selftest_notes[i],
-                     esp_err_to_name(err));
+            ESP_LOGE(TAG, "selftest: note on %u failed: %s", (unsigned)s_selftest_notes[i], esp_err_to_name(err));
             return;
         }
     }
@@ -114,16 +112,16 @@ static void selftest_send_chord(void)
     }
 }
 
-static void selftest_midi_event(uint16_t timestamp_ms, esp_ble_midi_event_type_t event_type,
-                                const uint8_t *msg, uint16_t msg_len)
+static void selftest_midi_event(uint16_t timestamp_ms, esp_ble_midi_event_type_t event_type, const uint8_t *msg,
+                                uint16_t msg_len)
 {
     if (event_type != ESP_BLE_MIDI_EVENT_NORMAL || msg == NULL || msg_len == 0) {
         ESP_LOGW(TAG, "selftest: host midi event type %d without a message", (int)event_type);
         return;
     }
-    ESP_LOGI(TAG, "selftest: host midi ts=%u len=%u status=0x%02x data1=%u data2=%u",
-             (unsigned)timestamp_ms, (unsigned)msg_len, (unsigned)msg[0],
-             (unsigned)(msg_len > 1 ? msg[1] : 0), (unsigned)(msg_len > 2 ? msg[2] : 0));
+    ESP_LOGI(TAG, "selftest: host midi ts=%u len=%u status=0x%02x data1=%u data2=%u", (unsigned)timestamp_ms,
+             (unsigned)msg_len, (unsigned)msg[0], (unsigned)(msg_len > 1 ? msg[1] : 0),
+             (unsigned)(msg_len > 2 ? msg[2] : 0));
 }
 #endif /* CONFIG_SEVENCHORD_BLE_SELFTEST */
 
@@ -133,9 +131,7 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
     (void)base;
 
     switch (id) {
-    case ESP_BLE_CONN_EVENT_STARTED:
-        ESP_LOGI(TAG, "advertising as %s", SC_BLE_DEVICE_NAME);
-        break;
+    case ESP_BLE_CONN_EVENT_STARTED: ESP_LOGI(TAG, "advertising as %s", SC_BLE_DEVICE_NAME); break;
     case ESP_BLE_CONN_EVENT_CONNECTED:
         ESP_LOGI(TAG, "host connected");
         sc_app_set_connected(true);
@@ -167,8 +163,7 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
         }
         break;
     }
-    default:
-        break;
+    default: break;
     }
 }
 
@@ -189,7 +184,9 @@ static void apply_tx_power(void)
     const int dbm = -12;
 #endif
     static const esp_ble_power_type_t types[] = {
-        ESP_BLE_PWR_TYPE_DEFAULT, ESP_BLE_PWR_TYPE_ADV, ESP_BLE_PWR_TYPE_SCAN,
+        ESP_BLE_PWR_TYPE_DEFAULT,
+        ESP_BLE_PWR_TYPE_ADV,
+        ESP_BLE_PWR_TYPE_SCAN,
     };
     for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
         const esp_err_t err = esp_ble_tx_power_set(types[i], level);

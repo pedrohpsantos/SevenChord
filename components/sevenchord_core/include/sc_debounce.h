@@ -14,9 +14,9 @@ extern "C" {
 #endif
 
 typedef struct {
-    bool stable;     /**< Debounced level. */
-    bool candidate;  /**< Level currently being confirmed. */
-    uint8_t count;   /**< Consecutive samples equal to candidate while it differs from stable. */
+    bool stable;    /**< Debounced level. */
+    bool candidate; /**< Level currently being confirmed. */
+    uint8_t count;  /**< Consecutive samples equal to candidate while it differs from stable. */
     uint8_t threshold;
 } sc_debounce_t;
 

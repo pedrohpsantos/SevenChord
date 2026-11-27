@@ -46,7 +46,8 @@ static void feedback_task(void *arg)
             }
         }
         if ((woke & SC_EVT_MODE_CHANGED) != 0) {
-            const unsigned pos = ((state & SC_EVT_MODE_POS0) != 0 ? 1u : 0u) | ((state & SC_EVT_MODE_POS1) != 0 ? 2u : 0u);
+            const unsigned pos =
+                ((state & SC_EVT_MODE_POS0) != 0 ? 1u : 0u) | ((state & SC_EVT_MODE_POS1) != 0 ? 2u : 0u);
             sc_buzzer_status(k_mode, pos + 1u); /* pos + 1 beeps */
         }
         if ((woke & SC_EVT_VOL_LIMIT) != 0) {

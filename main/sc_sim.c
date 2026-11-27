@@ -34,13 +34,15 @@ static void click(sc_button_id_t id)
 
 static void strum(uint8_t string, uint8_t velocity)
 {
-    const gesture_event_t g = {.type = SC_GESTURE_STRUM, .string = string, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
+    const gesture_event_t g = {
+        .type = SC_GESTURE_STRUM, .string = string, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
     (void)xQueueSend(g_q_gesture, &g, 0);
 }
 
 static void hit(uint8_t velocity)
 {
-    const gesture_event_t g = {.type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
+    const gesture_event_t g = {
+        .type = SC_GESTURE_HIT, .string = 0, .velocity = velocity, .ms = sc_now_ms(), .t_us = sc_now_us()};
     (void)xQueueSend(g_q_gesture, &g, 0);
 }
 

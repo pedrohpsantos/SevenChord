@@ -122,8 +122,7 @@ static void emit(int side, int zone, uint8_t velocity, sc_strum_event_t *ev)
     ev->velocity = velocity;
 }
 
-size_t sc_strum_update(sc_strum_t *st, uint16_t raw, uint32_t now_ms,
-                       sc_strum_event_t out[SC_STRUM_MAX_EVENTS])
+size_t sc_strum_update(sc_strum_t *st, uint16_t raw, uint32_t now_ms, sc_strum_event_t out[SC_STRUM_MAX_EVENTS])
 {
     if (st == NULL || out == NULL) {
         return 0;

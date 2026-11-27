@@ -24,8 +24,12 @@ static inline esp_err_t sc_dbg_latency_init(void)
 {
     return ESP_OK;
 }
-static inline void sc_dbg_latency_rise(void) {}
-static inline void sc_dbg_latency_fall(void) {}
+static inline void sc_dbg_latency_rise(void)
+{
+}
+static inline void sc_dbg_latency_fall(void)
+{
+}
 #endif
 
 #ifdef __cplusplus

@@ -21,7 +21,7 @@
 static const char *TAG = "sc_midi_tx";
 
 #define TX_BATCH 16
-#define TICK_MS 5          /* buzzer/arpeggio update period and idle wake-up */
+#define TICK_MS 5 /* buzzer/arpeggio update period and idle wake-up */
 #define LOCK_TIMEOUT_MS 50
 #define LOG_MASK 0x3F
 
@@ -94,19 +94,14 @@ static size_t drain(sc_midi_msg_t *out, size_t max)
 static void update_arp(const sc_midi_msg_t *m)
 {
     switch (m->type) {
-    case SC_MIDI_NOTE_ON:
-        sc_arp_note_on(&s_arp, m->d1);
-        break;
-    case SC_MIDI_NOTE_OFF:
-        sc_arp_note_off(&s_arp, m->d1);
-        break;
+    case SC_MIDI_NOTE_ON: sc_arp_note_on(&s_arp, m->d1); break;
+    case SC_MIDI_NOTE_OFF: sc_arp_note_off(&s_arp, m->d1); break;
     case SC_MIDI_CC:
         if (m->d1 == SC_MIDI_CC_ALL_NOTES_OFF) {
             sc_arp_clear(&s_arp);
         }
         break;
-    default:
-        break;
+    default: break;
     }
 }
 
@@ -243,11 +238,12 @@ static void diag_report(void)
         xSemaphoreGive(s_lock);
     }
     ESP_LOGI(TAG, "diag txq depth=%u dropped=%u cancelled=%u overflow=%u send_errors=%u stack_free=%u B",
-             (unsigned)depth, (unsigned)dropped, (unsigned)cancelled, (unsigned)overflow,
-             (unsigned)s_send_errors, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+             (unsigned)depth, (unsigned)dropped, (unsigned)cancelled, (unsigned)overflow, (unsigned)s_send_errors,
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
     if (s_lat.n > 0) {
-        ESP_LOGI(TAG, "diag latency_us n=%u min=%u avg=%u max=%u (input event -> BLE call returned; no ISR, "
-                      "debounce or connection interval)",
+        ESP_LOGI(TAG,
+                 "diag latency_us n=%u min=%u avg=%u max=%u (input event -> BLE call returned; no ISR, "
+                 "debounce or connection interval)",
                  (unsigned)s_lat.n, (unsigned)s_lat.min, (unsigned)(s_lat.sum / s_lat.n), (unsigned)s_lat.max);
     }
     sc_app_log_stacks();
@@ -283,7 +279,8 @@ static void midi_tx_task(void *arg)
             mirror_serial(batch, n);
 #endif
 #if CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
-            else {
+            else
+            {
                 sim_skip(batch, n);
             }
 #endif

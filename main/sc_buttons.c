@@ -29,8 +29,8 @@ static const char *TAG = "sc_buttons";
 #define PUBLISH_TIMEOUT_MS 20
 
 static const int k_pins[SC_BTN_COUNT] = {
-    SC_PIN_KEY_C, SC_PIN_KEY_D, SC_PIN_KEY_E, SC_PIN_KEY_F, SC_PIN_KEY_G, SC_PIN_KEY_A, SC_PIN_KEY_B,
-    SC_PIN_VOL_DOWN, SC_PIN_VOL_UP, SC_PIN_JOY_BUTTON,
+    SC_PIN_KEY_C, SC_PIN_KEY_D, SC_PIN_KEY_E,    SC_PIN_KEY_F,  SC_PIN_KEY_G,
+    SC_PIN_KEY_A, SC_PIN_KEY_B, SC_PIN_VOL_DOWN, SC_PIN_VOL_UP, SC_PIN_JOY_BUTTON,
 };
 
 static sc_debounce_t s_db[SC_BTN_COUNT];

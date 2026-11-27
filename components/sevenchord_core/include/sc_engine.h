@@ -64,10 +64,10 @@ typedef struct {
     sc_engine_config_t cfg;
     sc_mode_t mode;
     bool link_up;
-    int8_t chord;          /**< Selected chord, or -1. */
-    sc_dir_t dir;          /**< Last joystick direction reported. */
-    sc_quality_t quality;  /**< Variation: major or minor. */
-    int8_t shift;          /**< Variation: -1 flat, 0 natural, +1 sharp. */
+    int8_t chord;         /**< Selected chord, or -1. */
+    sc_dir_t dir;         /**< Last joystick direction reported. */
+    sc_quality_t quality; /**< Variation: major or minor. */
+    int8_t shift;         /**< Variation: -1 flat, 0 natural, +1 sharp. */
     uint8_t volume;
     bool key_held[SC_CHORD_COUNT];
     struct {
@@ -86,8 +86,7 @@ sc_engine_config_t sc_engine_default_config(void);
 sc_err_t sc_engine_init(sc_engine_t *e, const sc_engine_config_t *cfg);
 
 /** Chord key edge. Invalid chords are ignored. */
-size_t sc_engine_key(sc_engine_t *e, sc_chord_t chord, bool pressed, uint32_t now_ms,
-                     sc_engine_out_t *out);
+size_t sc_engine_key(sc_engine_t *e, sc_chord_t chord, bool pressed, uint32_t now_ms, sc_engine_out_t *out);
 
 /**
  * Joystick direction changed (already debounced by the caller).
@@ -119,8 +118,7 @@ int sc_engine_mode_position(const sc_engine_t *e);
 size_t sc_engine_volume(sc_engine_t *e, int delta, sc_engine_out_t *out);
 
 /** Strum event (STRUM mode, chord selected). velocity is clamped to 1..127. */
-size_t sc_engine_strum(sc_engine_t *e, uint8_t string, uint8_t velocity, uint32_t now_ms,
-                       sc_engine_out_t *out);
+size_t sc_engine_strum(sc_engine_t *e, uint8_t string, uint8_t velocity, uint32_t now_ms, sc_engine_out_t *out);
 
 /** Periodic call: ends notes whose deadline has passed. */
 size_t sc_engine_tick(sc_engine_t *e, uint32_t now_ms, sc_engine_out_t *out);

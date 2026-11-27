@@ -1,0 +1,22 @@
+# Style of the C code in this repository (components/, main/, tests/host/), matched to the code as
+# written: 4 spaces, K&R braces with the function brace on its own line, 120 columns.
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Linux
+PointerAlignment: Right
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AlignAfterOpenBracket: Align
+AlignConsecutiveMacros: None
+# Include order matters for ESP-IDF (sdkconfig.h, FreeRTOS headers): never reorder it.
+SortIncludes: Never
+IndentCaseLabels: false
+SpaceAfterCStyleCast: false
+ReflowComments: false
+AllowShortEnumsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: true
+AlignEscapedNewlines: Left

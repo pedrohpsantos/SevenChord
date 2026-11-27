@@ -95,8 +95,7 @@ static void strum_task(void *arg)
         if (err != ESP_OK) {
             read_errors++;
             if ((read_errors & ERROR_LOG_MASK) == 1) {
-                ESP_LOGW(TAG, "ADC read failed (%s), %u error(s) so far", esp_err_to_name(err),
-                         (unsigned)read_errors);
+                ESP_LOGW(TAG, "ADC read failed (%s), %u error(s) so far", esp_err_to_name(err), (unsigned)read_errors);
             }
             continue;
         }
@@ -111,9 +110,11 @@ static void strum_task(void *arg)
             sc_dbg_latency_rise();
         }
         for (size_t i = 0; i < n; i++) {
-            const gesture_event_t g = {
-                .type = SC_GESTURE_STRUM, .string = events[i].string, .velocity = events[i].velocity, .ms = now,
-                .t_us = sample_us};
+            const gesture_event_t g = {.type = SC_GESTURE_STRUM,
+                                       .string = events[i].string,
+                                       .velocity = events[i].velocity,
+                                       .ms = now,
+                                       .t_us = sample_us};
             if (xQueueSend(g_q_gesture, &g, 0) != pdTRUE) {
                 dropped++;
                 if ((dropped & ERROR_LOG_MASK) == 1) {
@@ -159,8 +160,9 @@ esp_err_t sc_strum_task_start(void)
 {
     s_cfg = calibration_from_kconfig();
     if (sc_strum_config_validate(&s_cfg) != SC_OK) {
-        ESP_LOGE(TAG, "invalid strum calibration (center=%u dead_zone=%u hysteresis=%u): the hysteresis must "
-                      "fit inside the dead zone and one zone, and six zones must fit on each side",
+        ESP_LOGE(TAG,
+                 "invalid strum calibration (center=%u dead_zone=%u hysteresis=%u): the hysteresis must "
+                 "fit inside the dead zone and one zone, and six zones must fit on each side",
                  (unsigned)s_cfg.center, (unsigned)s_cfg.dead_zone, (unsigned)s_cfg.hysteresis);
         return ESP_ERR_INVALID_ARG;
     }
@@ -199,8 +201,9 @@ esp_err_t sc_strum_task_start(void)
     adc_unit_t unit_x = ADC_UNIT_1;
     s_xsel_enabled = false;
     if (sc_xsel_config_validate(&s_xcfg) != SC_OK || sc_xsel_config_validate(&s_ycfg) != SC_OK) {
-        ESP_LOGW(TAG, "invalid direction calibration (X center=%u threshold=%u, Y center=%u threshold=%u): "
-                      "no direction selection",
+        ESP_LOGW(TAG,
+                 "invalid direction calibration (X center=%u threshold=%u, Y center=%u threshold=%u): "
+                 "no direction selection",
                  (unsigned)s_xcfg.center, (unsigned)s_xcfg.threshold, (unsigned)s_ycfg.center,
                  (unsigned)s_ycfg.threshold);
     } else if (adc_oneshot_io_to_channel(SC_PIN_JOY_X, &unit_x, &s_chan_x) != ESP_OK || unit_x != ADC_UNIT_1 ||
