@@ -111,3 +111,18 @@ Todos os valores de calibração são **iniciais**, não medidos.
 - **Oitava do buzzer** (`SEVENCHORD_BUZZER_OCTAVE_SHIFT`, padrão +1): só a frequência do buzzer sobe (`sc_arp_set_octave_shift`); as notas MIDI enviadas não mudam.
 - **Toque de boot** (`SEVENCHORD_BUZZER_BOOT_JINGLE`, padrão ligado): dó-mi-sol-dó pela `feedback`, via `sc_buzzer_status`, para conferir o buzzer de ouvido.
 - **Buzzer mudo com host BLE conectado** (`SEVENCHORD_BUZZER_MUTE_WHEN_LINKED`, padrão ligado): a `midi_tx` zera a frequência do buzzer enquanto o link MIDI está ativo; o arpejo continua contando e os bipes de status não mudam. Sem host BLE (inclusive tocando pelo espelho serial) o buzzer continua tocando. Pedido do usuário depois de ouvir o buzzer junto com o som do PC.
+
+## Modos de jogo, joystick e volume (2026-11-27)
+Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variação do acorde pela direção do joystick.
+
+| Modo (bipes) | Como se toca |
+|---|---|
+| **BUTTON** (1 bipe, modo inicial) | Segurar uma tecla soa o acorde inteiro. Com a tecla segurada, a **direção do joystick** escolhe a variação: cima = normal, baixo = menor, esquerda = sustenido, direita = bemol. Mudar de direção re-soa o acorde. O centro mantém a variação; soltar a tecla volta ao natural. |
+| **NOTE** (2 bipes) | Igual, mas só a nota-raiz soa (nota seca); esquerda/direita sobem/descem meio tom (menor não muda uma nota só). |
+| **STRUM** (3 bipes) | Palhetada: o eixo Y toca as seis cordas (descendo = grave para aguda); o eixo X dá sustenido (esquerda) e bemol (direita). |
+
+- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
+- Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
+- `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
+- **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.
+- **Perfil só-cabo** (`sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e arpejo do buzzer desligado; o PC toca pelo espelho serial. O firmware padrão continua com BLE.

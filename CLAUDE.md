@@ -22,6 +22,8 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 `docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
 **nunca preencha medições que não foram feitas**.
 
+**Modos de jogo (2026-11-27, o usuário relatou "funcionando muito bem"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
+
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
 - C11, CMake, FreeRTOS (SMP), NimBLE.
@@ -29,7 +31,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - Testes de host: CMake + CTest, sem frameworks externos. Simulação: QEMU da Espressif (`qemu-xtensa`).
 
 ## Estrutura
-- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
+- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
 - `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
@@ -68,6 +70,8 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 .\scripts\dev.ps1 chip-info -Port COM3   # somente leitura
 .\scripts\dev.ps1 flash -Port COM3       # grava (sem apagar a Flash inteira)
 .\scripts\dev.ps1 bench-build / bench-flash -Port COM3   # perfil de bancada (regrave a produção ao terminar)
+.\scripts\dev.ps1 cable-build / cable-flash -Port COM3   # só-cabo: sem BLE, o PC toca por .\scripts\dev.ps1 pc-synth -Port COM3
+.\scripts\dev.ps1 hw-build / hw-flash -Port COM3         # drivers reais com o log de entrada (calibração)
 .\scripts\dev.ps1 log -Port COM3 -Seconds 120 [-Reset]   # captura serial com limite de tempo
 ```
 Mais detalhes e problemas comuns: `DEVELOPMENT.md`. O `dev.ps1` precisa ser chamado pelo PowerShell (não pelo Git Bash).

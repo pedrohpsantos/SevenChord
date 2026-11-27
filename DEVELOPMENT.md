@@ -105,6 +105,9 @@ idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAUL
 ## Som no PC sem Bluetooth
 O firmware espelha cada mensagem MIDI na serial USB (`~M ...`). `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows. Não use junto com outro programa na mesma COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
 
+## Perfil só-cabo
+`.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`sdkconfig.cable`, `build-cable\`), com o arpejo do buzzer desligado (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
+
 ## Perfil de hardware
 `.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
 
