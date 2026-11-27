@@ -1,0 +1,188 @@
+# CI pipeline of SevenChord (GitLab).
+#
+# The jobs run the same commands as `.\scripts\dev.ps1 verify` and the firmware builds on a PC, so a green
+# pipeline means the same thing as a green local run. Tool versions are pinned (requirements-dev.txt, the
+# ESP-IDF image tag, clang-tidy below): an update is a commit, not a surprise.
+#
+# Not covered here, on purpose: flashing and anything that needs the board (see docs/engineering/).
+
+stages:
+  - quality
+  - test
+  - firmware
+
+# One pipeline per push to a branch, or per merge request, never both.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  CLANG_TIDY_VERSION: "23.1.4"
+  IDF_IMAGE: "espressif/idf:v5.5.6"
+  GIT_DEPTH: "50"
+
+default:
+  interruptible: true
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - scheduler_failure
+  cache:
+    key: pip-$CI_JOB_IMAGE
+    paths:
+      - .cache/pip
+
+# The full Python image carries gcc and the C library headers that clang-tidy needs.
+.python-host:
+  image: python:3.12-bookworm
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends cmake ninja-build > /dev/null
+    - pip install -r requirements-dev.txt
+
+# ---------------------------------------------------------------------------------------------- quality
+
+format-and-lint:
+  extends: .python-host
+  stage: quality
+  timeout: 10m
+  script:
+    - C_FILES=$(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h')
+    - clang-format --dry-run --Werror $C_FILES
+    - ruff format --check tools tests/tools
+    - ruff check tools tests/tools
+    - pip install "clang-tidy==$CLANG_TIDY_VERSION"
+    - clang-tidy components/sevenchord_core/*.c -- -std=c11 -Icomponents/sevenchord_core/include
+
+# ------------------------------------------------------------------------------------------------- test
+
+host-tests:
+  extends: .python-host
+  stage: test
+  timeout: 10m
+  script:
+    - cmake -S tests/host -B build-host -G Ninja
+    - cmake --build build-host
+    - ctest --test-dir build-host --output-on-failure
+
+host-sanitizers:
+  extends: .python-host
+  stage: test
+  timeout: 15m
+  variables:
+    ASAN_OPTIONS: "detect_leaks=0" # LeakSanitizer needs ptrace, which most runners do not allow
+  script:
+    - cmake -S tests/host -B build-san -G Ninja -DSC_SANITIZE=ON
+    - cmake --build build-san
+    - ctest --test-dir build-san --output-on-failure
+
+host-coverage:
+  extends: .python-host
+  stage: test
+  timeout: 15m
+  script:
+    - cmake -S tests/host -B build-cov -G Ninja -DSC_COVERAGE=ON
+    - cmake --build build-cov
+    - ctest --test-dir build-cov --output-on-failure
+    # Fails below 98 % of the lines or 95 % of the branches of components/sevenchord_core.
+    - >
+      gcovr -r . --object-directory build-cov --filter '.*sevenchord_core/.*\.c' --exclude-throw-branches
+      --print-summary --fail-under-line 98 --fail-under-branch 95
+      --cobertura coverage.xml --html-details coverage.html
+  coverage: '/^lines:\s+(\d+\.\d+)%/'
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - coverage.html
+      - coverage*.html
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+tools-tests:
+  image: python:3.12-bookworm
+  stage: test
+  timeout: 10m
+  before_script:
+    - pip install -r requirements-dev.txt
+  script:
+    - python -m pytest --junitxml=tools-tests.xml
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: tools-tests.xml
+
+# --------------------------------------------------------------------------------------------- firmware
+
+# Every build profile of the firmware must keep compiling with no warning-as-error. The default and the
+# cable profiles are kept as artifacts (flashable images).
+.idf:
+  image: $IDF_IMAGE
+  stage: firmware
+  timeout: 30m
+  before_script:
+    - git config --global --add safe.directory '*'
+    - . $IDF_PATH/export.sh > /dev/null
+
+firmware-default:
+  extends: .idf
+  script:
+    - idf.py build
+    - idf.py size
+  artifacts:
+    expire_in: 2 weeks
+    paths:
+      - build/sevenchord.bin
+      - build/bootloader/bootloader.bin
+      - build/partition_table/partition-table.bin
+      - build/flash_args
+
+# A profile is an sdkconfig fragment layered on sdkconfig.defaults, as scripts/dev.ps1 does.
+firmware-profile:
+  extends: .idf
+  parallel:
+    matrix:
+      - PROFILE: [cable, hw, bench, qemu]
+  script:
+    - >
+      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$PROFILE" build
+    - idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig size
+  artifacts:
+    expire_in: 2 weeks
+    paths:
+      - build-$PROFILE/sevenchord.bin
+
+# The QEMU run: the firmware plays its scripted input and tools/sim_check.py checks that no note is left
+# stuck and nothing crashed. The guest never exits, hence the timeout. This job needs the QEMU download
+# from Espressif; it was written without a runner to try it on, so a failure here does not block the
+# pipeline until it has been seen green once (then remove allow_failure).
+simulation:
+  extends: .idf
+  allow_failure: true
+  timeout: 20m
+  script:
+    - python $IDF_PATH/tools/idf_tools.py install qemu-xtensa
+    - . $IDF_PATH/export.sh > /dev/null
+    - >
+      idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" build
+    - >
+      timeout --kill-after=10 120 idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" qemu > build-qemu/sim-run.log 2>&1 || true
+    - pkill qemu-system-xtensa || true
+    - python tools/sim_check.py build-qemu/sim-run.log --seconds 120
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-qemu/sim-run.log
