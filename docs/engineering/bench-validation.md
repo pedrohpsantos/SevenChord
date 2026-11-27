@@ -116,6 +116,9 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 - Adicionados: toque de boot, buzzer uma oitava acima e espelho serial `~M` com `dev.ps1 pc-synth`. Verificados: testes de host (6/6, incluindo o da oitava), build sem avisos, QEMU PASS, boot limpo na placa, `pc-synth-test` abre o sintetizador do Windows e envia o acorde sem erro, `pc-synth` abre a COM3 sem reiniciar a placa.
 - **Não verificado:** ninguém ouviu o buzzer nem o sintetizador do PC; nenhuma linha `~M` real foi decodificada em hardware (precisa de palhetada); a folga de pilha da `midi_tx` com o espelho ligado **não foi medida** (tarefa só mede sob atividade). Tudo isso está no checklist.
 
+### Instrumento no PC pelo cabo (2026-11-27)
+`dev.ps1 pc-synth -Port COM3 -Seconds 120` com o firmware final: 560 mensagens MIDI espelhadas na serial e tocadas no Microsoft GS Wavetable Synth, 0 linhas malformadas. O usuário ouviu as cordas "muito bem, tudo certo" (acorde de teste e instrumento) e **não relatou nota presa**. É verificação de ouvido, sem medida de latência. A folga de pilha da `midi_tx` com o espelho ligado continua **não medida**.
+
 ### Volume "−" e "+" (2026-11-27)
 Depois de o usuário corrigir a ligação do lado direito da protoboard, o log de entrada registrou 3 apertos limpos de `button 7` ("−") e 3 de `button 8` ("+") no firmware de teste (`hw-flash`). A mudança no volume MIDI (CC 7) **não foi observada** nesta captura, por falta de host conectado.
 

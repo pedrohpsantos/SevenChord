@@ -61,7 +61,7 @@ provável (hipótese) que ele esteja sem GND pelo mesmo motivo.
 Se soar fraco, aproxime o ouvido e diga se o volume é aceitável; outra oitava pode ser ajustada
 (`CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT`).
 
-## 4. Ouvir o instrumento tocando pelo PC (sem Bluetooth)
+## 4. Ouvir o instrumento tocando pelo PC (sem Bluetooth) (FEITO em 2026-11-27)
 
 O firmware envia cada mensagem MIDI também pelo cabo USB (linhas `~M ...`), e um programa do PC
 toca no sintetizador do Windows.

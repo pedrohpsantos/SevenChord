@@ -15,7 +15,7 @@ e celular Android com nRF Connect): boot, anúncio BLE, enlace BLE MIDI (Read,
 notificações, Note On/Off, CC 7, Program Change, CC 123), fila e motor sob roteiro
 de bancada, pilhas e latência **interna**. Montagem com teclas, joystick e buzzer feita depois: 7 teclas de acorde, botão e
 eixos do joystick OK (centro Y ≈ 1835 fixado no `sdkconfig.defaults`); "−" e "+" (GPIO 23 e 27) funcionam depois que o usuário corrigiu a ligação (3 apertos limpos de cada, 2026-11-27); o **PC (Windows) não conecta por Bluetooth** (o celular sim).
-Buzzer (GPIO 33, não 26; duty de 8 %, oitava +1): toque de boot e palhetada **ouvidos e aprovados pelo usuário** em 2026-11-27. **Não validado/medido**: espelho serial tocando no PC (a ferramenta abre o sintetizador e a serial sem erro, mas ninguém ouviu), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
+Buzzer (GPIO 33, não 26; duty de 8 %, oitava +1): toque de boot e palhetada **ouvidos e aprovados pelo usuário** em 2026-11-27. Espelho serial + `dev.ps1 pc-synth`: **560 mensagens MIDI tocadas no sintetizador do Windows em 120 s, 0 linhas malformadas; o usuário ouviu as cordas "muito bem", sem nota presa** (2026-11-27). **Não validado/medido**: palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
 sintetizador e PC/iOS/macOS. O teste de **30 min contínuos não foi atingido**: a
 placa reiniciou por brown-out na alimentação USB do notebook (maior trecho contínuo
 15,1 min); o detector de brown-out continua ligado. Resultados e lacunas em
