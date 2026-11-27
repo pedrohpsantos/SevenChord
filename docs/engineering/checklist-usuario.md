@@ -78,7 +78,7 @@ toca no sintetizador do Windows.
 silencia as notas (nenhuma nota fica presa).
 
 ## 4b. Modos de jogo e direção do joystick (FEITO em 2026-11-27, relato do usuário)
-Acorde com a tecla segurada e direção (baixo = menor, esquerda = sustenido, direita = bemol, cima = normal), clique curto (acorde ↔ nota seca), clique longo (palhetada), volume com bipes. Só falta o usuário relatar o teste da palhetada.
+Acorde com a tecla segurada e direção (baixo = menor, esquerda = sustenido, direita = bemol, cima = normal), clique curto (acorde ↔ nota seca), clique longo (palhetada), volume com bipes. A palhetada e os lados do sustenido/bemol também foram testados e aprovados pelo usuário. Pendente: teste de 30 min (o usuário fará), latência externa e folga de pilha.
 
 ## 5. Som no celular por BLE MIDI (a arquitetura principal) (PARCIAL em 2026-11-27: a placa envia o MIDI ao celular via MIDI BLE Connect, mas o app sintetizador testado não tocou; falta achar um app que receba MIDI de entrada)
 

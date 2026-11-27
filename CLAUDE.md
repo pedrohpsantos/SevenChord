@@ -22,7 +22,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 `docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
 **nunca preencha medições que não foram feitas**.
 
-**Modos de jogo (2026-11-27, o usuário relatou "funcionando muito bem"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
+**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
 
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).

@@ -118,7 +118,7 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 
 ### Modos, direção do joystick, volume e som no PC (2026-11-27)
 - **Calibração dos eixos (log do firmware de teste):** repouso X ≈ 1870 e Y ≈ 1835; empurrando até o fim, X vai a ~0 (esquerda) e ~4095 (direita), Y a ~0 (cima) e ~4095 (baixo). As direções saíram como esperado (`dir=` 3 e 4 em X, 1 e 2 em Y). A ordem física que o usuário empurrou não foi confirmada por ele; a conferência dos lados foi pedida de ouvido.
-- **Relato do usuário (avaliação de ouvido, sem medidas):** o buzzer "muito bom" (bipes de modo e de volume); os modos de direção (acorde normal, menor, bemol, sustenido), o clique curto (acorde ↔ nota seca) e o volume "funcionando muito bem" no som do PC pelo cabo. A palhetada foi explicada ao usuário; **não há relato de um teste dela** nesta sessão.
+- **Relato do usuário (avaliação de ouvido, sem medidas):** o buzzer "muito bom" (bipes de modo e de volume); os modos de direção (acorde normal, menor, bemol, sustenido), o clique curto (acorde ↔ nota seca) e o volume "funcionando muito bem" no som do PC pelo cabo. O usuário depois testou a **palhetada** e a conferência de **sustenido/bemol** de ouvido e relatou que estão "funcionando perfeitamente, da forma correta" (2026-11-27; avaliação de ouvido, sem medidas).
 - **Verificado por software:** testes de host 8/8 (incluindo a tempestade aleatória com direções e cliques), build com 0 avisos nos perfis padrão, hardware, bancada e só-cabo, e QEMU PASS com os novos modos (variações menor, bemol e sustenido conferidas nas notas da simulação).
 - **Não medido:** latência da direção ao som, a folga de pilha das tarefas com os novos eventos, e o tempo ideal do clique longo (700 ms é um valor inicial).
 
