@@ -268,6 +268,14 @@ menu "SevenChord"
             range 5 1000
             default 40
 
+        config SEVENCHORD_BUZZER_MUTE_WHEN_LINKED
+            bool "Silence the buzzer notes while a BLE MIDI host is connected"
+            default y
+            help
+                With a synthesizer playing the real sound, the buzzer arpeggio only gets in the
+                way. Status beeps (connect, disconnect, mode change) are not affected. Without a
+                BLE host (including playing through the serial mirror) the buzzer still plays.
+
         config SEVENCHORD_BUZZER_DUTY_PERCENT
             int "Buzzer loudness: PWM duty cycle (%)"
             range 1 50

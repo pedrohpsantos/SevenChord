@@ -296,7 +296,13 @@ static void midi_tx_task(void *arg)
 #endif
 
         const uint32_t now = sc_now_ms();
-        sc_buzzer_music(sc_arp_tick(&s_arp, now - last_ms));
+        float hz = sc_arp_tick(&s_arp, now - last_ms); /* keep the arpeggio clock running */
+#if CONFIG_SEVENCHORD_BUZZER_MUTE_WHEN_LINKED
+        if (s_link_up) {
+            hz = 0.0f; /* a host is playing the real sound: the buzzer would only add noise */
+        }
+#endif
+        sc_buzzer_music(hz);
         last_ms = now;
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
         if (now - last_diag_ms >= DIAG_PERIOD_MS) {
