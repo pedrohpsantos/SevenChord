@@ -44,6 +44,20 @@ static void hit(uint8_t velocity)
     (void)xQueueSend(g_q_gesture, &g, 0);
 }
 
+static void direction(sc_dir_t dir)
+{
+    const gesture_event_t g = {.type = SC_GESTURE_DIR, .dir = (int8_t)dir, .ms = sc_now_ms(), .t_us = 0};
+    (void)xQueueSend(g_q_gesture, &g, 0);
+}
+
+/* Press and hold the joystick button past the long-press threshold, then release. */
+static void long_click(sc_button_id_t id)
+{
+    key(id, true);
+    wait_ms(CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS + 100);
+    key(id, false);
+}
+
 static void link(bool up)
 {
     sc_app_set_connected(up);
@@ -58,6 +72,10 @@ static void sim_task(void *arg)
     ESP_LOGI(TAG, "step 1: link up (expect CC123, Program Change, CC7=100)");
     link(true);
     wait_ms(300);
+
+    ESP_LOGI(TAG, "step 1b: the engine starts in BUTTON mode; a long press of the joystick button -> STRUM");
+    long_click(SC_BTN_MODE);
+    wait_ms(100);
 
     ESP_LOGI(TAG, "step 2: STRUM mode, chord C, strum down the six strings");
     key(SC_BTN_KEY_FIRST + SC_CHORD_C, true);
@@ -84,7 +102,54 @@ static void sim_task(void *arg)
     click(SC_BTN_VOL_DOWN);
     wait_ms(100);
 
-    ESP_LOGI(TAG, "step 5: mode -> BUTTON, chord E held, chord F pressed while E is held, both released");
+    ESP_LOGI(TAG, "step 5a: STRUM mode, chord C, strum with the X axis left (sharp) then right (flat)");
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, true);
+    wait_ms(20);
+    strum(0, 100);
+    direction(SC_DIR_LEFT);
+    wait_ms(20);
+    strum(1, 100);
+    direction(SC_DIR_RIGHT);
+    wait_ms(20);
+    strum(2, 100);
+    direction(SC_DIR_CENTER);
+    wait_ms(20);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, false);
+    wait_ms(CONFIG_SEVENCHORD_STRUM_SUSTAIN_MS + 200);
+
+    ESP_LOGI(TAG, "step 5b: long press -> BUTTON, chord C held while the stick goes down, right, left, up, centre");
+    long_click(SC_BTN_MODE);
+    wait_ms(100);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, true);
+    wait_ms(100);
+    direction(SC_DIR_DOWN); /* minor */
+    wait_ms(100);
+    direction(SC_DIR_RIGHT); /* flat */
+    wait_ms(100);
+    direction(SC_DIR_LEFT); /* sharp */
+    wait_ms(100);
+    direction(SC_DIR_UP); /* natural */
+    wait_ms(100);
+    direction(SC_DIR_CENTER);
+    wait_ms(50);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, false);
+    wait_ms(100);
+
+    ESP_LOGI(TAG, "step 5c: short click -> NOTE, one dry note per key, with an accidental changing while held");
+    click(SC_BTN_MODE);
+    wait_ms(100);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_D, true);
+    wait_ms(100);
+    direction(SC_DIR_LEFT); /* the held note moves up a semitone */
+    wait_ms(50);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_E, true); /* replaces D */
+    wait_ms(100);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_D, false);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_E, false);
+    direction(SC_DIR_CENTER);
+    wait_ms(100);
+
+    ESP_LOGI(TAG, "step 5d: short click -> BUTTON, chord E held, chord F pressed while E is held, both released");
     click(SC_BTN_MODE);
     wait_ms(100);
     key(SC_BTN_KEY_FIRST + SC_CHORD_E, true);
@@ -110,8 +175,8 @@ static void sim_task(void *arg)
     link(true);
     wait_ms(300);
 
-    ESP_LOGI(TAG, "step 8: back to STRUM mode, Hit plays the selected chord");
-    click(SC_BTN_MODE);
+    ESP_LOGI(TAG, "step 8: back to STRUM mode (long press), Hit plays the selected chord");
+    long_click(SC_BTN_MODE);
     wait_ms(100);
     key(SC_BTN_KEY_FIRST + SC_CHORD_B, true);
     wait_ms(20);

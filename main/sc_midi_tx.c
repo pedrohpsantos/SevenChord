@@ -297,6 +297,9 @@ static void midi_tx_task(void *arg)
 
         const uint32_t now = sc_now_ms();
         float hz = sc_arp_tick(&s_arp, now - last_ms); /* keep the arpeggio clock running */
+#if !CONFIG_SEVENCHORD_BUZZER_ARPEGGIO
+        hz = 0.0f; /* status beeps only */
+#endif
 #if CONFIG_SEVENCHORD_BUZZER_MUTE_WHEN_LINKED
         if (s_link_up) {
             hz = 0.0f; /* a host is playing the real sound: the buzzer would only add noise */

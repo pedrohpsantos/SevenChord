@@ -20,6 +20,8 @@
       bench-flash  Flash the bench build. Requires -Port.
       hw-build   Build the hardware-diagnostic profile (build-hw, sdkconfig.hw): real drivers + input log.
       hw-flash   Flash the hardware-diagnostic build. Requires -Port.
+      cable-build  Build the cable profile (build-cable, sdkconfig.cable): no Bluetooth, PC plays through the cable.
+      cable-flash  Flash the cable build. Requires -Port.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
@@ -38,7 +40,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -333,6 +335,23 @@ function Invoke-HwFlash {
     try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
 }
 
+function Get-CableIdfArgs {
+    return @('-B', 'build-cable', '-D', 'SDKCONFIG=build-cable/sdkconfig',
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.cable')
+}
+
+function Invoke-CableBuild {
+    . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-CableIdfArgs) + @('build')) } finally { Pop-Location }
+}
+
+function Invoke-CableFlash {
+    Assert-Port; . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-CableIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
+}
+
 function Invoke-BenchBuild {
     . Initialize-Idf
     Push-Location $Root
@@ -405,6 +424,8 @@ switch ($Task) {
     'bench-flash' { Invoke-BenchFlash }
     'hw-build'  { Invoke-HwBuild }
     'hw-flash'  { Invoke-HwFlash }
+    'cable-build' { Invoke-CableBuild }
+    'cable-flash' { Invoke-CableFlash }
     'log'       { Invoke-SerialLog }
     'midi-monitor' { Invoke-MidiMonitor }
     'pc-synth'  { Invoke-PcSynth }

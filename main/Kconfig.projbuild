@@ -223,6 +223,60 @@ menu "SevenChord"
             range 1 127
             default 127
 
+        config SEVENCHORD_XSEL_CENTER
+            int "Joystick X rest value (raw 12-bit code)"
+            range 0 4095
+            default 1870
+            help
+                Left selects the sharp and right the flat. 1870 is the rest value measured on the
+                bench joystick.
+
+        config SEVENCHORD_XSEL_THRESHOLD
+            int "Joystick X distance from rest that selects flat or sharp (codes)"
+            range 1 2000
+            default 1000
+
+        config SEVENCHORD_XSEL_HYSTERESIS
+            int "Joystick X hysteresis (codes, smaller than the threshold)"
+            range 0 1999
+            default 200
+
+        config SEVENCHORD_XSEL_CONFIRM
+            int "Joystick X samples in a row (5 ms each) to change the selection"
+            range 1 50
+            default 3
+
+        config SEVENCHORD_XSEL_INVERT
+            bool "Swap the left and right sides of the joystick X axis"
+            default n
+            help
+                Default: a low ADC reading is LEFT (sharp) and a high one is RIGHT (flat). Turn this
+                on if the joystick is mounted the other way round.
+
+        config SEVENCHORD_YSEL_THRESHOLD
+            int "Joystick Y distance from rest that selects up or down (codes)"
+            range 1 2000
+            default 1000
+            help
+                Up / down select the minor chord (down) or natural chord (up) while a key is held.
+                The rest value is the strum centre. A high ADC reading is "down".
+
+        config SEVENCHORD_YSEL_HYSTERESIS
+            int "Joystick Y hysteresis (codes, smaller than the threshold)"
+            range 0 1999
+            default 200
+
+        config SEVENCHORD_YSEL_INVERT
+            bool "Swap the up and down sides of the joystick Y axis"
+            default n
+
+        config SEVENCHORD_JOY_LONG_PRESS_MS
+            int "Joystick button: hold at least this long for a long press (ms)"
+            range 200 5000
+            default 700
+            help
+                A short click switches chord <-> single note; a long press switches the strum mode.
+
         config SEVENCHORD_DEBOUNCE_SAMPLES
             int "Button debounce: stable 1 ms samples required"
             range 1 50
@@ -242,6 +296,19 @@ menu "SevenChord"
             int "Initial volume (CC 7)"
             range 0 127
             default 100
+
+        config SEVENCHORD_VOLUME_MIN
+            int "Lowest volume the buttons can reach (CC 7)"
+            range 0 127
+            default 0
+
+        config SEVENCHORD_VOLUME_MAX
+            int "Highest volume the buttons can reach (CC 7)"
+            range 0 127
+            default 112
+            help
+                A ceiling for the speaker that will be added to the PC. It must not be below the
+                lowest volume. The initial volume is brought inside the range.
 
         config SEVENCHORD_VOLUME_STEP
             int "Volume step per button press"
@@ -267,6 +334,13 @@ menu "SevenChord"
             int "Buzzer arpeggio step (ms)"
             range 5 1000
             default 40
+
+        config SEVENCHORD_BUZZER_ARPEGGIO
+            bool "Buzzer plays the notes (arpeggio)"
+            default y
+            help
+                Off: the buzzer keeps only the status beeps (boot, connect, mode) and stays
+                silent while you play. Useful when a PC or a phone makes the real sound.
 
         config SEVENCHORD_BUZZER_MUTE_WHEN_LINKED
             bool "Silence the buzzer notes while a BLE MIDI host is connected"

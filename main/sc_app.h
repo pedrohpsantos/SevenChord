@@ -16,6 +16,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+#include "sc_dir.h"
 #include "sc_strum.h"
 #include "sevenchord_core.h"
 
@@ -30,6 +31,13 @@ extern "C" {
 #define SC_EVT_LINK_CHANGED (1u << 2)
 #define SC_EVT_MODE_CHANGED (1u << 3)
 #define SC_EVT_MIDI_LINK (1u << 4) /* state: a host can receive MIDI (connected and notifications on) */
+/* State: position of the mode, 0..2 (BUTTON, NOTE, STRUM); the feedback task beeps position + 1 times. */
+#define SC_EVT_MODE_POS0 (1u << 5)
+#define SC_EVT_MODE_POS1 (1u << 6)
+/* One-shot: a volume button was pressed (the beep tells which, or that the limit was reached). */
+#define SC_EVT_VOL_UP (1u << 7)
+#define SC_EVT_VOL_DOWN (1u << 8)
+#define SC_EVT_VOL_LIMIT (1u << 9)
 
 /* Buttons 0..6 are the chord keys (C..B), in sc_chord_t order. */
 typedef enum {
@@ -50,12 +58,14 @@ typedef struct {
 
 typedef enum {
     SC_GESTURE_STRUM = 0, /**< One string of the current chord. */
-    SC_GESTURE_HIT        /**< The whole chord, strummed quickly. */
+    SC_GESTURE_HIT,       /**< The whole chord, strummed quickly. */
+    SC_GESTURE_DIR        /**< Joystick direction changed (sc_dir_t in `dir`). */
 } sc_gesture_type_t;
 
 typedef struct {
     sc_gesture_type_t type;
     uint8_t string;   /**< STRUM only. */
+    int8_t dir;       /**< DIR only: an sc_dir_t. */
     uint8_t velocity; /**< 1..127. */
     uint32_t ms;
     uint32_t t_us; /**< Creation time (esp_timer, low 32 bits) for the internal latency measurement; 0 = unknown. */

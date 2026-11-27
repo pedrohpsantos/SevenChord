@@ -51,9 +51,35 @@ static void click(sc_button_id_t id)
     key(id, false);
 }
 
-static bool in_button_mode(void)
+static unsigned mode_position(void)
 {
-    return (xEventGroupGetBits(g_sc_events) & SC_EVT_MODE_BUTTON) != 0;
+    const EventBits_t b = xEventGroupGetBits(g_sc_events);
+    return ((b & SC_EVT_MODE_POS0) != 0 ? 1u : 0u) | ((b & SC_EVT_MODE_POS1) != 0 ? 2u : 0u);
+}
+
+static void direction(sc_dir_t dir)
+{
+    const gesture_event_t g = {.type = SC_GESTURE_DIR, .dir = (int8_t)dir, .ms = sc_now_ms(), .t_us = 0};
+    (void)xQueueSend(g_q_gesture, &g, 0);
+}
+
+/* Reach a mode with the joystick button (position 0 BUTTON, 1 NOTE, 2 STRUM): a short click goes
+ * BUTTON <-> NOTE, a long press goes between STRUM and the others. */
+static bool go_to_mode(unsigned position)
+{
+    for (int i = 0; i < 3 && mode_position() != position; i++) {
+        const bool long_press = (position == 2) || (mode_position() == 2);
+        key(SC_BTN_MODE, true);
+        if (!wait_ms(long_press ? CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS + 100 : 20)) {
+            key(SC_BTN_MODE, false);
+            return false;
+        }
+        key(SC_BTN_MODE, false);
+        if (!wait_ms(150)) {
+            return false;
+        }
+    }
+    return mode_position() == position;
 }
 
 static bool play_strum_part(void)
@@ -85,21 +111,41 @@ static bool play_strum_part(void)
 
 static bool play_button_part(void)
 {
-    click(SC_BTN_MODE); /* -> BUTTON */
-    if (!wait_ms(150)) {
+    if (!go_to_mode(0)) { /* BUTTON */
         return false;
     }
     for (int chord = 0; chord < SC_CHORD_COUNT; chord++) {
         key((sc_button_id_t)(SC_BTN_KEY_FIRST + chord), true);
-        if (!wait_ms(400)) {
+        if (!wait_ms(200)) {
             return false;
+        }
+        /* The joystick direction changes the variation of the held chord: minor, flat, sharp, natural. */
+        static const sc_dir_t k_dirs[] = {SC_DIR_DOWN, SC_DIR_RIGHT, SC_DIR_LEFT, SC_DIR_UP, SC_DIR_CENTER};
+        for (size_t d = 0; d < sizeof(k_dirs) / sizeof(k_dirs[0]); d++) {
+            direction(k_dirs[d]);
+            if (!wait_ms(120)) {
+                return false;
+            }
         }
         key((sc_button_id_t)(SC_BTN_KEY_FIRST + chord), false);
         if (!wait_ms(150)) {
             return false;
         }
     }
-    return true;
+    if (!go_to_mode(1)) { /* NOTE: one dry note */
+        return false;
+    }
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, true);
+    if (!wait_ms(150)) {
+        return false;
+    }
+    direction(SC_DIR_LEFT);
+    if (!wait_ms(150)) {
+        return false;
+    }
+    direction(SC_DIR_CENTER);
+    key(SC_BTN_KEY_FIRST + SC_CHORD_C, false);
+    return wait_ms(150);
 }
 
 static bool play_volume_part(void)
@@ -148,15 +194,9 @@ static void bench_task(void *arg)
         s_cycle++;
         ESP_LOGI(TAG, "cycle %u start (link up)", s_cycle);
 
-        if (in_button_mode()) { /* a previous cycle was cut short */
-            click(SC_BTN_MODE);
-            vTaskDelay(pdMS_TO_TICKS(150));
-        }
+        (void)go_to_mode(2); /* STRUM: a previous cycle may have been cut short in another mode */
         bool ok = play_strum_part() && play_button_part() && play_volume_part();
-        if (in_button_mode()) {
-            click(SC_BTN_MODE); /* back to STRUM */
-            ok = ok && wait_ms(150);
-        }
+        ok = go_to_mode(2) && ok; /* back to STRUM */
         if (ok && (s_cycle % BURST_EVERY_N_CYCLES) == 0) {
             ESP_LOGI(TAG, "cycle %u burst", s_cycle);
             ok = play_burst();

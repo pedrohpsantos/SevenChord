@@ -13,8 +13,12 @@ static TaskHandle_t s_task;
 
 static const sc_beep_t k_link_up[] = {{1760, 120, 0}};
 static const sc_beep_t k_link_down[] = {{220, 300, 0}};
-static const sc_beep_t k_mode_strum[] = {{880, 100, 0}};
-static const sc_beep_t k_mode_button[] = {{880, 80, 80}, {880, 80, 0}};
+/* Volume buttons: a short high beep for "+", a short low one for "-", two low beeps at the limit. */
+static const sc_beep_t k_vol_up[] = {{1320, 40, 0}};
+static const sc_beep_t k_vol_down[] = {{660, 40, 0}};
+static const sc_beep_t k_vol_limit[] = {{330, 60, 50}, {330, 60, 0}};
+/* One beep per position in the mode cycle: 1 STRUM, 2 STRUM minor, 3 single NOTE, 4 BUTTON (held chord). */
+static const sc_beep_t k_mode[4] = {{880, 80, 80}, {880, 80, 80}, {880, 80, 80}, {880, 80, 0}};
 
 #if CONFIG_SEVENCHORD_BUZZER_BOOT_JINGLE
 /* C5 E5 G5 C6: lets the buzzer wiring be checked by ear with no host connected. */
@@ -30,8 +34,9 @@ static void feedback_task(void *arg)
     sc_buzzer_status(k_boot, ARRAY_LEN(k_boot));
 #endif
     for (;;) {
-        const EventBits_t woke = xEventGroupWaitBits(g_sc_events, SC_EVT_LINK_CHANGED | SC_EVT_MODE_CHANGED,
-                                                     pdTRUE, pdFALSE, portMAX_DELAY);
+        const EventBits_t woke = xEventGroupWaitBits(
+            g_sc_events, SC_EVT_LINK_CHANGED | SC_EVT_MODE_CHANGED | SC_EVT_VOL_UP | SC_EVT_VOL_DOWN | SC_EVT_VOL_LIMIT,
+            pdTRUE, pdFALSE, portMAX_DELAY);
         const EventBits_t state = xEventGroupGetBits(g_sc_events);
         if ((woke & SC_EVT_LINK_CHANGED) != 0) {
             if ((state & SC_EVT_BLE_CONNECTED) != 0) {
@@ -41,11 +46,15 @@ static void feedback_task(void *arg)
             }
         }
         if ((woke & SC_EVT_MODE_CHANGED) != 0) {
-            if ((state & SC_EVT_MODE_BUTTON) != 0) {
-                sc_buzzer_status(k_mode_button, ARRAY_LEN(k_mode_button));
-            } else {
-                sc_buzzer_status(k_mode_strum, ARRAY_LEN(k_mode_strum));
-            }
+            const unsigned pos = ((state & SC_EVT_MODE_POS0) != 0 ? 1u : 0u) | ((state & SC_EVT_MODE_POS1) != 0 ? 2u : 0u);
+            sc_buzzer_status(k_mode, pos + 1u); /* pos + 1 beeps */
+        }
+        if ((woke & SC_EVT_VOL_LIMIT) != 0) {
+            sc_buzzer_status(k_vol_limit, ARRAY_LEN(k_vol_limit));
+        } else if ((woke & SC_EVT_VOL_UP) != 0) {
+            sc_buzzer_status(k_vol_up, ARRAY_LEN(k_vol_up));
+        } else if ((woke & SC_EVT_VOL_DOWN) != 0) {
+            sc_buzzer_status(k_vol_down, ARRAY_LEN(k_vol_down));
         }
     }
 }

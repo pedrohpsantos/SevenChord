@@ -1,0 +1,8 @@
+# Cable profile: the instrument plays on the PC through the USB serial MIDI mirror
+# (dev.ps1 pc-synth), with no Bluetooth. Layered on sdkconfig.defaults by scripts/dev.ps1
+# (cable-build) into build-cable\. The BLE stack is not started, so the radio current peaks
+# that caused brown-outs on USB power are out of the picture. The buzzer keeps its status
+# beeps (boot, mode) but not the note arpeggio; turn CONFIG_SEVENCHORD_BUZZER_ARPEGGIO back on
+# to hear the strums on the buzzer.
+CONFIG_SEVENCHORD_BLE=n
+CONFIG_SEVENCHORD_BUZZER_ARPEGGIO=n

@@ -35,12 +35,48 @@ static void forward(const sc_engine_out_t *out, uint32_t t_us)
 
 static void announce_mode(void)
 {
+    const int pos = sc_engine_mode_position(&s_engine); /* 0..3: the feedback task beeps pos + 1 times */
+    EventBits_t set = SC_EVT_MODE_CHANGED;
+    EventBits_t clear = SC_EVT_MODE_BUTTON | SC_EVT_MODE_POS0 | SC_EVT_MODE_POS1;
     if (s_engine.mode == SC_MODE_BUTTON) {
-        xEventGroupSetBits(g_sc_events, SC_EVT_MODE_BUTTON | SC_EVT_MODE_CHANGED);
-    } else {
-        xEventGroupClearBits(g_sc_events, SC_EVT_MODE_BUTTON);
-        xEventGroupSetBits(g_sc_events, SC_EVT_MODE_CHANGED);
+        set |= SC_EVT_MODE_BUTTON;
     }
+    if ((pos & 1) != 0) {
+        set |= SC_EVT_MODE_POS0;
+    }
+    if ((pos & 2) != 0) {
+        set |= SC_EVT_MODE_POS1;
+    }
+    clear &= ~set;
+    xEventGroupClearBits(g_sc_events, clear);
+    xEventGroupSetBits(g_sc_events, set);
+}
+
+/* No message means the volume is at its limit: the feedback task beeps differently. */
+static void announce_volume(bool changed, EventBits_t direction)
+{
+    xEventGroupSetBits(g_sc_events, changed ? direction : SC_EVT_VOL_LIMIT);
+}
+
+/* Joystick button: acts on the release, so the duration of the press tells short from long. */
+static void handle_joy_button(const button_event_t *b)
+{
+    static bool s_down;
+    static uint32_t s_down_ms;
+    if (b->pressed) {
+        s_down = true;
+        s_down_ms = b->ms;
+        return;
+    }
+    if (!s_down) {
+        return; /* a release without a press (the press was lost in a full queue) */
+    }
+    s_down = false;
+    sc_engine_out_t out;
+    const bool long_press = (uint32_t)(b->ms - s_down_ms) >= (uint32_t)CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS;
+    sc_engine_joy_click(&s_engine, long_press, &out);
+    forward(&out, b->t_us);
+    announce_mode();
 }
 
 static void handle_button(const button_event_t *b, uint32_t now)
@@ -51,22 +87,23 @@ static void handle_button(const button_event_t *b, uint32_t now)
         forward(&out, b->t_us);
         return;
     }
-    if (!b->pressed) { /* volume and mode act on the press only */
+    if (b->id == SC_BTN_MODE) {
+        handle_joy_button(b);
+        return;
+    }
+    if (!b->pressed) { /* the volume buttons act on the press only */
         return;
     }
     switch (b->id) {
     case SC_BTN_VOL_DOWN:
         sc_engine_volume(&s_engine, -1, &out);
         forward(&out, b->t_us);
+        announce_volume(out.count > 0, SC_EVT_VOL_DOWN);
         break;
     case SC_BTN_VOL_UP:
         sc_engine_volume(&s_engine, +1, &out);
         forward(&out, b->t_us);
-        break;
-    case SC_BTN_MODE:
-        sc_engine_mode_toggle(&s_engine, &out);
-        forward(&out, b->t_us);
-        announce_mode();
+        announce_volume(out.count > 0, SC_EVT_VOL_UP);
         break;
     default:
         break;
@@ -76,6 +113,11 @@ static void handle_button(const button_event_t *b, uint32_t now)
 static void handle_gesture(const gesture_event_t *g, uint32_t now)
 {
     sc_engine_out_t out;
+    if (g->type == SC_GESTURE_DIR) { /* joystick direction: the variation of the held chord */
+        sc_engine_direction(&s_engine, (sc_dir_t)g->dir, now, &out);
+        forward(&out, g->t_us);
+        return;
+    }
     if (g->type == SC_GESTURE_STRUM) {
         sc_engine_strum(&s_engine, g->string, g->velocity, now, &out);
         forward(&out, g->t_us);
@@ -139,6 +181,9 @@ esp_err_t sc_engine_task_start(void)
         .channel = CONFIG_SEVENCHORD_MIDI_CHANNEL,
         .volume_step = CONFIG_SEVENCHORD_VOLUME_STEP,
         .volume_init = CONFIG_SEVENCHORD_VOLUME_INIT,
+        .volume_min = CONFIG_SEVENCHORD_VOLUME_MIN,
+        .volume_max = CONFIG_SEVENCHORD_VOLUME_MAX,
+        .initial_mode = SC_MODE_BUTTON, /* hold a key and push the joystick: the chord appears at once */
         .program = CONFIG_SEVENCHORD_PROGRAM,
         .button_velocity = CONFIG_SEVENCHORD_BUTTON_VELOCITY,
         .note_timeout_ms = CONFIG_SEVENCHORD_NOTE_TIMEOUT_MS,
