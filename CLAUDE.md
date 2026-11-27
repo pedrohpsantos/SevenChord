@@ -22,7 +22,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 `docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
 **nunca preencha medições que não foram feitas**.
 
-**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
+**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. **Projeto concluído para o escopo combinado (2026-11-27); o estado e o que sobra estão em `docs/engineering/next-steps.md`.** O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
 
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
@@ -35,6 +35,8 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
 - `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
+- `tests/tools/` — testes em Python das ferramentas e do oráculo da simulação (`tools/sim_check.py`).
+- `.gitlab-ci.yml` (CI), `.clang-format`, `.clang-tidy`, `pyproject.toml` (ruff e pytest), `requirements-dev.txt` (ferramentas fixadas), `.githooks/` (pré-commit), `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
 - `tools/` — captura serial com limite de tempo, monitores BLE MIDI e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/checklist-usuario.md`.
 - `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
@@ -72,6 +74,8 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 .\scripts\dev.ps1 bench-build / bench-flash -Port COM3   # perfil de bancada (regrave a produção ao terminar)
 .\scripts\dev.ps1 cable-build / cable-flash -Port COM3   # só-cabo: sem BLE, o PC toca por .\scripts\dev.ps1 pc-synth -Port COM3
 .\scripts\dev.ps1 hw-build / hw-flash -Port COM3         # drivers reais com o log de entrada (calibração)
+.\scripts\dev.ps1 verify                                  # testes de host, sanitizers, cobertura, lint e testes das ferramentas (o que o CI roda)
+.\scripts\dev.ps1 format                                  # corrige a formatação (clang-format e ruff)
 .\scripts\dev.ps1 log -Port COM3 -Seconds 120 [-Reset]   # captura serial com limite de tempo
 ```
 Mais detalhes e problemas comuns: `DEVELOPMENT.md`. O `dev.ps1` precisa ser chamado pelo PowerShell (não pelo Git Bash).
@@ -80,5 +84,5 @@ Mais detalhes e problemas comuns: `DEVELOPMENT.md`. O `dev.ps1` precisa ser cham
 1. Lógica sem dependência de hardware entra em `sevenchord_core` **com teste de host primeiro** (e, se for regra de segurança, com um teste que falhe sem ela).
 2. Driver ou tarefa só depois de a lógica estar testada; manter o `chord_engine` como único escritor do estado musical e o `sc_buzzer` como único dono do LEDC.
 3. Valores de prioridade, pilha, fila e calibração são iniciais; mude-os só com medição e registre em `docs/engineering/`.
-4. Validar sempre: `dev.ps1 test`, `dev.ps1 build` (0 avisos), `dev.ps1 sim-build` + `sim`, e revisão do diff.
+4. Validar sempre: `dev.ps1 verify`, `dev.ps1 build` (0 avisos), `dev.ps1 sim-build` + `sim`, e revisão do diff. O núcleo mantém cobertura ≥ 98 % das linhas e ≥ 95 % dos ramos; um teste novo de regra de segurança precisa falhar sem a regra.
 5. Commits pequenos e atômicos (Conventional Commits em português); nunca commitar `build*/`, `managed_components/` ou `sdkconfig`.

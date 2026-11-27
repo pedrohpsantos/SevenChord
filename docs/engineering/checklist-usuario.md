@@ -122,7 +122,7 @@ A placa já reiniciou por **brown-out** (a tensão cai nos picos do rádio) com 
 **Pronto quando:** 30 minutos seguidos sem `Brownout`, sem reinício e sem nota presa. Registre a
 duração exata em `docs/engineering/bench-validation.md`.
 
-## 8. Latência externa (opcional, exige instrumento)
+## 8. Latência externa (DISPENSADO pelo grupo em 2026-11-27; opcional, exige instrumento)
 
 Precisa de analisador lógico ou osciloscópio. O pino de depuração é o GPIO 32 (ligue
 `CONFIG_SEVENCHORD_DEBUG_LATENCY_PIN`); a medida é do aperto até o pino mudar. Meta do trabalho:

@@ -1,53 +1,50 @@
-# Próximos passos
+# Estado do projeto e o que sobra
 
-O firmware do instrumento está implementado e verificado em PC e no simulador
-(ver `setup.md`). O que resta depende da placa e dos componentes físicos e tem
-procedimento e tabelas em `bench-validation.md`. Ordem por dependência.
+**Projeto concluído em 2026-11-27 para o escopo combinado com o grupo:** o instrumento toca na bancada (teclas, direção do
+joystick, palhetada, volume, buzzer e som no PC pelo cabo), o firmware compila sem avisos em todos os perfis, e o núcleo
+tem testes de host, sanitizers, cobertura e análise estática, com CI configurado. A validação de ouvido foi feita pelo
+usuário; o que não foi medido está dito como tal em [`bench-validation.md`](bench-validation.md).
 
-**Sessão de bancada de 2026-11-26** (placa nua, Android com nRF Connect): boot, anúncio e
-enlace BLE MIDI com o celular, fila e motor sob roteiro automático, pilhas e latência interna
-foram medidos. **Não houve** teste de 30 min contínuos (resets por brown-out na alimentação USB do
-notebook; maior trecho contínuo 15,1 min) e **não foi possível** o teste no PC. Os itens 1, 3, 4, 6
-e 10 continuam **não medidos** por falta de componentes e instrumentos. Antes de repetir o item 7,
-resolva a alimentação (carregador de parede ou power bank, hub alimentado, cabo curto, capacitor
-de 100 a 470 µF entre 3V3 e GND).
+## Fora do escopo por decisão do grupo (2026-11-27)
+Ficam registrados como **Não medido**, sem pendência:
+- **Latência externa** (meta de 30 ms do trabalho): exige analisador lógico ou osciloscópio, que o grupo não tem. Existe a
+  opção `SEVENCHORD_DEBUG_LATENCY_PIN` (GPIO 32) para quem tiver o instrumento; a latência **interna** medida foi ~3 ms.
+- **Folga de pilha das tarefas com os eventos novos**: o grupo considerou desnecessária (nenhum reinício por estouro de
+  pilha apareceu nos testes). Medir com `dev.ps1 hw-flash` e o log de diagnóstico se algum reinício inexplicado aparecer.
+- **Som no celular por BLE MIDI**: o MIDI BLE Connect conecta e a placa envia o MIDI, mas não foi achado um app sintetizador
+  que o receba. O caminho do PC pelo cabo cobre o uso.
+- **Opcionais** (sensor de impacto e MPU-6050): componentes ausentes; continuam desligados por padrão.
 
-| # | Item | Depende de | Critério de conclusão |
-|---|---|---|---|
-| 1 | Conferir as ligações (teclas, volume, botão do joystick, joystick, buzzer) | kit montado | tabela de ligações da §1 do roteiro preenchida; cada botão aparece no log com `SEVENCHORD_DIAG_INPUT_LOG` |
-| 2 | Gravar o firmware padrão e conferir o boot | 1 | `instrument ready`, anúncio BLE e tom de "desconectado" no buzzer |
-| 3 | Calibrar o joystick | 2 | parâmetros ajustados registrados na §2; as seis cordas disparam nos dois sentidos |
-| 4 | Medir o ruído do ADC | 2 | tabela da §3 preenchida |
-| 5 | Instrumento completo com o celular (nRF Connect e app sintetizador BLE-MIDI) | 2, 3 | acordes e palhetada soam no host, volume muda, bipes corretos |
-| 6 | Medir a latência (GPIO de depuração + analisador) | 5 | tabela da §4 preenchida e comparada à meta de 30 ms; se não couber, ajustar filtro, intervalo de conexão e prioridades |
-| 7 | Teste de 30 minutos sem nota presa, com desconexões (**não atingido**: brown-outs, ver acima) | 5 | tabela da §5; `overflow` = 0 |
-| 8 | Ajustar prioridades, afinidade, pilhas e filas com a folga medida | 7 | tabela da §7 preenchida e `sc_config.h` atualizado |
-| 9 | Outros hosts (PC, iOS/macOS), segurança e pareamento | 5 | comportamento por host registrado; decidir se há exigência de pareamento |
-| 10 | Opcionais: sensor de impacto e MPU-6050 | componentes disponíveis | tabela da §9; o driver do MPU-6050 ainda **não foi validado** em hardware |
-| 11 | Revisar o autoteste BLE e o log de diagnóstico | 9 | decidir se `SEVENCHORD_BLE_SELFTEST` continua no repositório |
-
-## Decisões que dependem do grupo
-- Abrir merge request no GitLab da turma e decidir como publicar o `main` (hoje só o branch `chore/setup-firmware` está no remoto).
-- Modelo exato do IMU do kit (o código assume MPU-6050) e se o sensor de impacto existe.
-- Manter ou remover o autoteste BLE depois da validação na bancada.
+## Pendências de pessoas
+| Item | Quem | Situação |
+|---|---|---|
+| Teste de 30 minutos contínuos, sem brown-out | usuário (2026-11-28) | alimentar a placa por carregador de parede ou power bank com cabo curto; `.\scripts\dev.ps1 log -Port COM3 -Seconds 1900 -Reset -LogFile teste30.log`; registrar a duração exata |
+| Branch padrão `main` no GitLab | Maintainer do projeto | a conta do usuário não tem permissão; `main` e `chore/setup-firmware` estão idênticas |
+| Alto-falante do PC futuro | grupo | o teto de volume (`SEVENCHORD_VOLUME_MAX`, 112) é ajustável quando as peças chegarem |
+| Primeira execução do CI no GitLab | quem tiver acesso à página de pipelines | o `.gitlab-ci.yml` foi escrito e os comandos foram validados localmente, mas o pipeline **ainda não foi visto rodando** em um runner; a job `simulation` está como `allow_failure` até ser vista verde |
 
 ## Limitações conhecidas
 - O QEMU da Espressif não emula Bluetooth, ADC nem LEDC; o simulador valida a lógica, as tarefas e o fluxo MIDI, não os periféricos.
 - O `ble_midi` 0.1.0~2 é pré-1.0 e não registra o serviço GATT sozinho (o projeto o registra).
-- Valores de calibração, prioridades, pilhas e filas são iniciais. As pilhas de `midi_tx`, `chord_engine`, `feedback` e `bench` tiveram a folga medida; `strum`, `scan_buttons` e `hit` não.
-- Brown-outs na alimentação USB do notebook impediram o teste contínuo de 30 min.
-- As ferramentas de PC em `tools/` (`ble_midi_monitor.py`, `win_midi_monitor.py`) não foram usadas com sucesso contra a placa; o Windows tinha um pareamento antigo do SevenChord.
+- Valores de calibração, prioridades, pilhas e filas são iniciais, ajustados só pelo que foi medido (centro dos eixos do joystick).
+- Brown-outs na alimentação USB do notebook impediram o teste contínuo de 30 min; o perfil só-cabo desliga o rádio e pode ajudar (hipótese, não testada).
+- O enlace BLE MIDI não exige pareamento (ver `SECURITY.md`).
+- O Bluetooth do PC de desenvolvimento (MediaTek MT7921) não completou a conexão com a placa; o celular conecta.
+- O clique longo do botão do joystick (700 ms) para entrar na palhetada foi escolha do desenvolvimento.
 
 ## Revisão do `trabalho.md`
-O `trabalho.md` descreve o Trabalho 2 (estudo e proposta). Conferido em 2026-11-26:
+O `trabalho.md` descreve o Trabalho 2 (estudo e proposta). Conferido em 2026-11-27:
 
 | Item | Situação |
 |---|---|
 | Nome completo e matrícula dos integrantes | presentes no `README.md` |
-| Fotos e imagens | as 6 imagens referenciadas existem em `imagens/` |
+| Descrição do produto, fotos e diagramas (§3.1) | presentes; as 6 imagens referenciadas existem em `imagens/` |
+| Características com fonte (§3.2) e tecnologias críticas | presentes, com referência por item |
+| Proposta de reprodução com ESP32 (§3.3) | presente, e **implementada** neste repositório e **validada na bancada** (em parte por avaliação de ouvido) |
+| 4 artigos sobre as tecnologias e 4 sobre a aplicação (§3.4) | presentes (A1–A4 e B1–B4), com resumo e link; nenhum PDF versionado |
+| 5 produtos similares com tabela comparativa (§3.5) | presentes |
 | Referências | as 45 referências do `README.md` têm definição e uso; nenhuma órfã |
-| PDFs de artigos no repositório | nenhum versionado (o trabalho proíbe) |
 | Arquivos em Markdown | sim; arquivo principal `README.md` |
-| Licença do projeto | **nenhuma definida**; o `trabalho.md` não exige. As dependências baixadas (`ble_midi`, `ble_conn_mgr`) são Apache-2.0 (ver `setup.md`). Se o código for publicado, o grupo precisa escolher uma |
-| Organização exigida (pasta com o nome do produto e merge request ao repositório da disciplina) | **a confirmar com o grupo**: a data de entrega (03/11/2026) já passou e este repositório mantém o `README.md` na raiz. O `README.md` acadêmico não foi alterado |
-| Commits e branches | histórico local atômico, em português, com coautoria dos quatro integrantes; o branch `chore/setup-firmware` ainda não foi integrado ao `main` remoto |
+| Licença do código | MIT (arquivo `LICENSE`); as dependências baixadas (`ble_midi`, `ble_conn_mgr`) são Apache-2.0 (ver `setup.md`) |
+| Organização exigida (pasta com o nome do produto e merge request ao repositório da disciplina) | **a decidir com o grupo**: a data de entrega (03/11/2026) já passou e este repositório mantém o `README.md` na raiz. O `README.md` acadêmico não foi alterado |
+| Commits e branches | histórico atômico, em português, com coautoria dos integrantes; `chore/setup-firmware` e `main` idênticas no remoto |
