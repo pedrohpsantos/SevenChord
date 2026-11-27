@@ -105,3 +105,8 @@ Todos os valores de calibração são **iniciais**, não medidos.
 - O motivo do último reset é registrado no boot (`reset reason`).
 - O buzzer fixa o relógio APB do LEDC. Com a seleção automática, o timer de 10 bits usava 1 MHz e não gerava notas acima de ~976 Hz (achado na bancada).
 - `SEVENCHORD_BLE_TX_POWER` só reduz a potência do rádio; seu efeito sobre os brown-outs observados na bancada não foi comprovado.
+
+## Divergências adicionadas depois da validação com o hardware
+- **Espelho serial do MIDI** (`SEVENCHORD_SERIAL_MIDI`, padrão ligado): a `midi_tx` imprime uma linha `~M <status> <d1> [<d2>]` (hex) por mensagem, depois do envio BLE e mesmo sem host BLE. `tools/serial_midi_synth.py` (`dev.ps1 pc-synth`) toca essas mensagens no sintetizador do Windows. Existe porque o Bluetooth do PC de desenvolvimento não conectou; a polifonia continua vindo de um sintetizador externo, não da placa. Custo: ~1 ms de UART por mensagem na `midi_tx`; a linha é formatada à mão (sem `printf`) para não gastar pilha.
+- **Oitava do buzzer** (`SEVENCHORD_BUZZER_OCTAVE_SHIFT`, padrão +1): só a frequência do buzzer sobe (`sc_arp_set_octave_shift`); as notas MIDI enviadas não mudam.
+- **Toque de boot** (`SEVENCHORD_BUZZER_BOOT_JINGLE`, padrão ligado): dó-mi-sol-dó pela `feedback`, via `sc_buzzer_status`, para conferir o buzzer de ouvido.

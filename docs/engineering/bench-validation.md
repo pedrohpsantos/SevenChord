@@ -112,6 +112,10 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 | BLE MIDI com o celular (nRF Connect) | OK, confirmado pelo usuário com este firmware |
 | BLE MIDI com o PC (Windows) | **NÃO FUNCIONOU**: o Windows lista a placa, mas a conexão não se completa (o log da placa não registra tentativa de conexão); o monitor travou ao abrir a porta MIDI; o cliente BLE direto teve timeout. Adaptador: MediaTek MT7921. O celular funciona com a mesma placa, o que aponta para o lado do PC (hipótese, não comprovada) |
 
+### Som (terceira sessão, só por software)
+- Adicionados: toque de boot, buzzer uma oitava acima e espelho serial `~M` com `dev.ps1 pc-synth`. Verificados: testes de host (6/6, incluindo o da oitava), build sem avisos, QEMU PASS, boot limpo na placa, `pc-synth-test` abre o sintetizador do Windows e envia o acorde sem erro, `pc-synth` abre a COM3 sem reiniciar a placa.
+- **Não verificado:** ninguém ouviu o buzzer nem o sintetizador do PC; nenhuma linha `~M` real foi decodificada em hardware (precisa de palhetada); a folga de pilha da `midi_tx` com o espelho ligado **não foi medida** (tarefa só mede sob atividade). Tudo isso está no checklist.
+
 ### Defeitos de montagem achados
 1. O GND da protoboard não estava ligado ao GND da ESP32: botões e joystick sem referência (ADC preso em 4095). Corrigido na montagem.
 2. Os 7 botões de acorde estavam com as pernas no sentido errado da fileira (sempre fechados, pinos lendo 0 em repouso). Corrigido girando 90°.

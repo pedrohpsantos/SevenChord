@@ -16,7 +16,7 @@ notificações, Note On/Off, CC 7, Program Change, CC 123), fila e motor sob rot
 de bancada, pilhas e latência **interna**. Montagem com teclas, joystick e buzzer feita depois: 7 teclas de acorde, botão e
 eixos do joystick OK (centro Y ≈ 1835 fixado no `sdkconfig.defaults`); **"−" e "+" (GPIO 23 e 27)
 não funcionam** (defeito de ligação) e o **PC (Windows) não conecta** (o celular sim).
-**Não validado/medido**: buzzer (som), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
+**Não validado/medido**: buzzer (som; há toque de boot e oitava +1 para conferir de ouvido), espelho serial tocando no PC (a ferramenta abre o sintetizador e a serial sem erro, mas ninguém ouviu), palhetada completa, latência externa, opcionais (sensor de impacto, MPU-6050), som em app
 sintetizador e PC/iOS/macOS. O teste de **30 min contínuos não foi atingido**: a
 placa reiniciou por brown-out na alimentação USB do notebook (maior trecho contínuo
 15,1 min); o detector de brown-out continua ligado. Resultados e lacunas em
@@ -34,11 +34,11 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
 - `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
-- `tools/` — captura serial com limite de tempo e monitores BLE MIDI para o PC (opcionais, exigem `bleak`).
+- `tools/` — captura serial com limite de tempo, monitores BLE MIDI e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/checklist-usuario.md`.
 - `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
 ## Restrições (não violar)
-- Sem sintetizador polifônico local: a polifonia vem do celular/PC via BLE MIDI.
+- Sem sintetizador polifônico local: a polifonia vem do celular/PC via BLE MIDI (ou, no PC, pelo espelho serial `~M` + `tools/serial_midi_synth.py`).
 - Sem display e sem LEDs na arquitetura principal; retorno ao usuário pelo buzzer passivo.
 - Sensor de impacto e IMU são opcionais, desligados por padrão e não validados; não presumir que existam. O IMU assumido é o MPU-6050 (escolha do grupo, não confirmada no kit).
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
