@@ -26,6 +26,13 @@
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
       pc-synth-test  Play a C major chord on the PC's Windows synthesizer (checks the PC's sound).
+      format       Format the C code (clang-format) and the Python tools (ruff) in place.
+      format-check Fail if any file is not formatted.
+      lint         format-check + clang-tidy on the core + ruff on the Python tools.
+      test-san     Host tests with AddressSanitizer and UndefinedBehaviorSanitizer (clang).
+      coverage     Host tests with coverage; fails below 98 % of lines or 95 % of branches.
+      test-tools   pytest on the Python tools (tests/tools).
+      verify       Everything above plus the plain host tests: what the CI pipeline runs.
       sim-check  Re-check a saved simulation log (-LogFile), e.g. build-qemu/sim-run.log.
       all        check, test and build.
 
@@ -40,7 +47,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -174,105 +181,11 @@ function Invoke-SimBuild {
     } finally { Pop-Location }
 }
 
-# Replay the MIDI the firmware "sent" (logged by the simulation transport) through a model of
-# a synthesizer and report anything that would leave a note stuck.
-function Test-SimMidiStream {
-    param([string[]]$Lines)
-
-    # Model of a synthesizer fed with the messages the firmware transmitted ("SIM tx") and told
-    # about the ones the link-down state kept back ("SIM skip"). Every Note On must end in exactly
-    # one of: a transmitted Note Off or an All Notes Off (CC 123); a Note Off that could not be
-    # sent. The model is pessimistic: a host is not assumed to silence its notes when the link drops, so notes
-    # held across a link loss must be closed by the All Notes Off (CC 123) the firmware sends on reconnection.
-    $sounding = @{}
-    $lost = @{}   # notes whose Note Off was held back by the link-down state
-    $stats = [ordered]@{
-        NoteOn = 0; NoteOff = 0; OrphanOff = 0; AllNotesOff = 0; ProgramChange = 0; Volume = 0
-        ClosedByNoteOff = 0; ClosedByCC123 = 0; OffLostToLinkDown = 0; SkippedOther = 0; ClosedLate = 0
-    }
-    foreach ($line in $Lines) {
-        if ($line -notmatch 'SIM (tx|skip) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})') { continue }
-        $skipped = $Matches[1] -eq 'skip'
-        $status = [Convert]::ToInt32($Matches[2], 16)
-        $d1 = [Convert]::ToInt32($Matches[3], 16)
-        $d2 = [Convert]::ToInt32($Matches[4], 16)
-        $type = $status -band 0xF0
-        $ch = $status -band 0x0F
-        $key = "$ch/$d1"
-        $isOn = ($type -eq 0x90 -and $d2 -gt 0)
-        $isOff = ($type -eq 0x80 -or ($type -eq 0x90 -and $d2 -eq 0))
-
-        if ($skipped) {
-            # Never reached the host. Pessimistic model: a Note Off lost to the link-down state does NOT silence the note;
-            # only a later Note Off or the All Notes Off sent on reconnection can.
-            if ($isOff -and [int]($sounding[$key]) -gt 0) { $stats.OffLostToLinkDown++; $lost[$key] = 1 + [int]($lost[$key]) } else { $stats.SkippedOther++ }
-            continue
-        }
-        if ($isOn) {
-            $stats.NoteOn++
-            $sounding[$key] = 1 + [int]($sounding[$key])
-        } elseif ($isOff) {
-            $stats.NoteOff++
-            if ([int]($sounding[$key]) -gt 0) { $sounding[$key]--; $stats.ClosedByNoteOff++ } else { $stats.OrphanOff++ }
-        } elseif ($type -eq 0xB0 -and $d1 -eq 123) {
-            $stats.AllNotesOff++
-            foreach ($k in @($sounding.Keys)) {
-                if ($k -like "$ch/*" -and $sounding[$k] -gt 0) {
-                    $stats.ClosedByCC123 += $sounding[$k]
-                    $excused = [Math]::Min([int]$lost[$k], [int]$sounding[$k])   # Offs lost to the link-down state
-                    $stats.ClosedLate += [int]$sounding[$k] - $excused                  # anything else would have stuck until now
-                    $sounding[$k] = 0; $lost[$k] = 0
-                }
-            }
-        } elseif ($type -eq 0xB0 -and $d1 -eq 7) {
-            $stats.Volume++
-        } elseif ($type -eq 0xC0) {
-            $stats.ProgramChange++
-        }
-    }
-    $stuck = @($sounding.GetEnumerator() | Where-Object { $_.Value -gt 0 })
-    $active = 0
-    foreach ($v in $sounding.Values) { $active += [int]$v }
-    return [pscustomobject]@{ Stats = $stats; Stuck = $stuck; Active = $active }
-}
-
-# Check a simulation log; throws when anything is wrong. Usable on any saved log (sim-check).
+# The simulation oracle (replays the MIDI the firmware "sent" through a synthesizer model and fails on a stuck
+# note, a crash or an error) lives in tools/sim_check.py, so the CI pipeline runs exactly the same check.
 function Assert-SimLog {
-    param([string[]]$Lines, [bool]$ScriptFinished, [int]$Seconds)
-
-    $failures = @()
-    if (-not $ScriptFinished) { $failures += "the script did not finish within $Seconds s ('SIM: script complete' missing)" }
-    foreach ($needle in 'instrument ready', 'MIDI link up', 'MIDI link down') {
-        if (-not ($Lines -match [regex]::Escape($needle))) { $failures += "expected log line missing: '$needle'" }
-    }
-    $crash = @($Lines | Where-Object { $_ -match 'Guru Meditation|abort\(\)|Backtrace:|assert failed|Task watchdog|stack overflow|Rebooting' })
-    if ($crash.Count -gt 0) { $failures += "crash or reboot markers found: $($crash[0])" }
-    $errors = @($Lines | Where-Object { $_ -match '^E \(' })
-    if ($errors.Count -gt 0) { $failures += "$($errors.Count) error log line(s), first: $($errors[0])" }
-
-    $result = Test-SimMidiStream -Lines $Lines
-    Write-Host ("MIDI stream: {0}" -f (($result.Stats.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
-    if ($result.Stats.NoteOn -eq 0) { $failures += 'no Note On was transmitted' }
-    if ($result.Stats.NoteOn -gt 0 -and $result.Stats.NoteOff -eq 0) { $failures += 'Note On without any Note Off' }
-    if ($result.Stats.AllNotesOff -lt 2) { $failures += 'expected All Notes Off (CC 123) on each reconnection' }
-    if ($result.Stats.ProgramChange -lt 2) { $failures += 'expected a Program Change on each reconnection' }
-    $s = $result.Stats
-    $closed = $s.ClosedByNoteOff + $s.ClosedByCC123
-    Write-Host ("Accounting: NoteOn={0} = closed by Note Off {1} + by CC 123 {2}; active at the end = {3} (Note Off lost to link-down: {4})" -f `
-        $s.NoteOn, $s.ClosedByNoteOff, $s.ClosedByCC123, $result.Active, $s.OffLostToLinkDown)
-    if ($s.NoteOn -ne $closed + $result.Active) { $failures += "accounting mismatch: $($s.NoteOn) Note On but $closed closed and $($result.Active) still active" }
-    if ($result.Active -ne 0) {
-        $failures += ("active notes at the end = $($result.Active): " + (($result.Stuck | ForEach-Object { $_.Key }) -join ', '))
-    }
-    if ($s.ClosedByCC123 -eq 0) { $failures += "the All Notes Off safety net was never exercised (no note held across a link loss was closed by CC 123)" }
-    if ($s.ClosedLate -ne 0) { $failures += "$($s.ClosedLate) note(s) stayed stuck while the link was up and were only closed later by CC 123" }
-    if ($s.OrphanOff -ne 0) { $failures += "$($s.OrphanOff) Note Off for a note that was not sounding" }
-
-    if ($failures.Count -gt 0) {
-        $failures | ForEach-Object { Write-Host "FAIL: $_" -ForegroundColor Red }
-        throw 'The simulation check failed.'
-    }
-    Write-Host 'PASS: boot, tasks, MIDI stream (no stuck notes), no crash, no error logs.' -ForegroundColor Green
+    param([Parameter(Mandatory)][string]$LogPath, [int]$Seconds = 0)
+    Invoke-Native python @('-I', (Join-Path $Root 'tools\sim_check.py'), $LogPath, '--seconds', "$Seconds")
 }
 
 function Invoke-Sim {
@@ -305,9 +218,8 @@ function Invoke-Sim {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
 
-    $lines = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
-    Write-Host "Simulation log: $log ($($lines.Count) lines)"
-    Assert-SimLog -Lines $lines -ScriptFinished $done -Seconds $SimSeconds
+    if (-not (Test-Path -LiteralPath $log)) { throw "The simulation produced no log ($log)." }
+    Assert-SimLog -LogPath $log -Seconds $SimSeconds
 }
 
 $BenchBuildDir = 'build-bench'
@@ -372,6 +284,141 @@ function Invoke-SerialLog {
     if ($LogFile) { python -I @cmd 2>&1 | Tee-Object -FilePath $LogFile } else { python -I @cmd }
 }
 
+# ---- Quality checks (no board needed) -------------------------------------------------------------
+# The same checks run in the CI pipeline (.gitlab-ci.yml). clang-format, clang-tidy, ruff, pytest and gcovr are
+# pinned in requirements-dev.txt (installed into build-tools\venv), so a formatting result is the same here and in
+# CI. Only the sanitizer build needs a clang compiler: SEVENCHORD_CLANG_DIR (default C:\msys64\clang64\bin).
+$ClangDir = if ($env:SEVENCHORD_CLANG_DIR) { $env:SEVENCHORD_CLANG_DIR } else { 'C:\msys64\clang64\bin' }
+
+function Get-ClangTool {
+    param([Parameter(Mandatory)][string]$Name)
+    $exe = Join-Path $ClangDir "$Name.exe"
+    if (-not (Test-Path -LiteralPath $exe)) { throw "$Name not found in '$ClangDir'. Install clang (MSYS2 clang64) or set SEVENCHORD_CLANG_DIR." }
+    return $exe
+}
+
+# Python from the tools virtual environment with the pinned developer packages installed.
+function Get-DevPython {
+    $venv = Join-Path $Root 'build-tools\venv'
+    $py = Join-Path $venv 'Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $py)) { Invoke-Native python @('-m', 'venv', $venv) | Out-Host }
+    & $py -c 'import pytest, ruff, gcovr' 2>$null | Out-Null
+    $missing = ($LASTEXITCODE -ne 0)
+    if (-not $missing) {
+        $have = (& $py -m pip freeze 2>$null) -join ' '
+        foreach ($line in (Get-Content (Join-Path $Root 'requirements-dev.txt') | Where-Object { $_ -match '^[^#]+==' })) {
+            if ($have -notmatch [regex]::Escape($line.Trim())) { $missing = $true }
+        }
+    }
+    if ($missing) {
+        Invoke-Native $py @('-m', 'pip', 'install', '--disable-pip-version-check', '-r', (Join-Path $Root 'requirements-dev.txt')) | Out-Host
+    }
+    return $py
+}
+
+# A command-line tool installed by a pinned package of requirements-dev.txt.
+function Get-DevTool {
+    param([Parameter(Mandatory)][string]$Name)
+    $py = Get-DevPython
+    $exe = Join-Path (Split-Path -Parent $py) "$Name.exe"
+    if (-not (Test-Path -LiteralPath $exe)) { throw "$Name not found next to $py. Run: $py -m pip install -r requirements-dev.txt" }
+    return $exe
+}
+
+function Get-CSources {
+    Push-Location $Root
+    try { return @(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h') } finally { Pop-Location }
+}
+
+function Initialize-HostToolchain {
+    . Initialize-Idf
+    $script:HostGcc = (Join-Path $HostGccDir 'gcc.exe') -replace '\\', '/'
+    if (-not (Test-Path -LiteralPath $script:HostGcc)) { throw "Host gcc not found in '$HostGccDir'. Set SEVENCHORD_HOST_GCC_DIR." }
+    $env:PATH = "$env:PATH;$HostGccDir"
+}
+
+function Invoke-FormatCheck {
+    $fmt = Get-DevTool 'clang-format'
+    $files = Get-CSources
+    Push-Location $Root
+    try {
+        Invoke-Native $fmt (@('--dry-run', '--Werror') + $files)
+        $py = Get-DevPython
+        Invoke-Native $py @('-m', 'ruff', 'format', '--check', 'tools', 'tests/tools')
+    } finally { Pop-Location }
+    Write-Host 'format: PASS'
+}
+
+function Invoke-Format {
+    $fmt = Get-DevTool 'clang-format'
+    $files = Get-CSources
+    Push-Location $Root
+    try {
+        Invoke-Native $fmt (@('-i') + $files)
+        $py = Get-DevPython
+        Invoke-Native $py @('-m', 'ruff', 'format', 'tools', 'tests/tools')
+    } finally { Pop-Location }
+}
+
+function Invoke-Lint {
+    Invoke-FormatCheck
+    # The pip wheel of clang-tidy has no C library headers on Windows; the MSYS2 one finds them. (CI, on
+    # Linux, installs the pinned wheel: see .gitlab-ci.yml.)
+    $tidy = Get-ClangTool 'clang-tidy'
+    Push-Location $Root
+    try {
+        $core = @(Get-ChildItem 'components/sevenchord_core' -Filter '*.c' | ForEach-Object { $_.FullName })
+        Invoke-Native $tidy ($core + @('--', '-std=c11', '-Icomponents/sevenchord_core/include'))
+        $py = Get-DevPython
+        Invoke-Native $py @('-m', 'ruff', 'check', 'tools', 'tests/tools')
+    } finally { Pop-Location }
+    Write-Host 'lint: PASS'
+}
+
+function Invoke-TestSanitizers {
+    . Initialize-Idf
+    $clang = (Get-ClangTool 'clang') -replace '\\', '/'
+    Push-Location $Root
+    try {
+        Invoke-Native cmake @('-S', 'tests/host', '-B', 'build-san', '-G', 'Ninja', "-DCMAKE_C_COMPILER=$clang", '-DSC_SANITIZE=ON')
+        Invoke-Native cmake @('--build', 'build-san')
+        Invoke-Native ctest @('--test-dir', 'build-san', '--output-on-failure')
+    } finally { Pop-Location }
+}
+
+function Invoke-Coverage {
+    Initialize-HostToolchain
+    $py = Get-DevPython
+    Push-Location $Root
+    try {
+        Remove-Item -Recurse -Force build-cov -ErrorAction SilentlyContinue
+        Invoke-Native cmake @('-S', 'tests/host', '-B', 'build-cov', '-G', 'Ninja', "-DCMAKE_C_COMPILER=$script:HostGcc", '-DSC_COVERAGE=ON')
+        Invoke-Native cmake @('--build', 'build-cov')
+        Invoke-Native ctest @('--test-dir', 'build-cov', '--output-on-failure')
+        $gcov = (Join-Path $HostGccDir 'gcov.exe') -replace '\\', '/'
+        # The thresholds are the same as in the CI pipeline; the uncovered lines are defensive branches.
+        Invoke-Native $py @('-m', 'gcovr', '-r', '.', '--object-directory', 'build-cov', '--gcov-executable', $gcov,
+            '--filter', '.*sevenchord_core/.*\.c', '--exclude-throw-branches', '--print-summary',
+            '--fail-under-line', '98', '--fail-under-branch', '95')
+    } finally { Pop-Location }
+}
+
+function Invoke-ToolTests {
+    $py = Get-DevPython
+    Push-Location $Root
+    try { Invoke-Native $py @('-m', 'pytest') } finally { Pop-Location }
+}
+
+# Everything that needs no board and no firmware build: the checks the pipeline runs on every push.
+function Invoke-Verify {
+    Invoke-HostTests
+    Invoke-TestSanitizers
+    Invoke-ToolTests
+    Invoke-Lint
+    Invoke-Coverage
+    Write-Host 'verify: all checks PASS'
+}
+
 # Virtual environment for the PC-side tools (pinned versions; build-tools\ is git-ignored by build-*/).
 function Get-ToolsPython {
     $venv = Join-Path $Root 'build-tools\venv'
@@ -430,12 +477,17 @@ switch ($Task) {
     'midi-monitor' { Invoke-MidiMonitor }
     'pc-synth'  { Invoke-PcSynth }
     'pc-synth-test' { Invoke-PcSynthTest }
+    'format'    { Invoke-Format }
+    'format-check' { Invoke-FormatCheck }
+    'lint'      { Invoke-Lint }
+    'test-san'  { Invoke-TestSanitizers }
+    'coverage'  { Invoke-Coverage }
+    'test-tools' { Invoke-ToolTests }
+    'verify'    { Invoke-Verify }
     'sim'       { Invoke-Sim }
     'sim-check' {
         if (-not $LogFile) { throw 'sim-check requires -LogFile.' }
-        $saved = @(Get-Content -LiteralPath $LogFile)
-        $finished = ($saved -match 'SIM: script complete').Count -gt 0
-        Assert-SimLog -Lines $saved -ScriptFinished $finished -Seconds 0
+        Assert-SimLog -LogPath $LogFile
     }
     'chip-info' { Invoke-ChipInfo }
     'flash'     {
