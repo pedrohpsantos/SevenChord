@@ -1,4 +1,4 @@
-> **SevenChord (ESP-IDF):** [**Abrir o visor ao vivo**](https://sevenchord-visor.vercel.app/) · [Entrega do Trabalho Final](docs/engineering/trabalho-final.md) · [Compilar, testar e gravar](DEVELOPMENT.md) · [Arquitetura](docs/engineering/architecture.md) · [Validação de bancada](docs/engineering/bench-validation.md)
+> **SevenChord (ESP-IDF):** [**Abrir o visor ao vivo**](https://sevenchord-visor.vercel.app/) · [Entrega do Trabalho Final](docs/engineering/trabalho-final.md) · [Engenharia](docs/engineering/README.md) · [Compilar, testar e gravar](DEVELOPMENT.md) · [Validação de bancada](docs/engineering/bench-validation.md)
 > O texto abaixo é o estudo acadêmico do Trabalho 2, mantido sem alterações. Licença do código: [MIT](LICENSE).
 
 # InstaChord+ IC-31 — estudo técnico e proposta SevenChord com ESP32

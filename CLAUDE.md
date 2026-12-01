@@ -31,9 +31,9 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - Testes de host: CMake + CTest, sem frameworks externos. Simulação: QEMU da Espressif (`qemu-xtensa`).
 
 ## Estrutura
-- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), jingles natalinos (`sc_jingle`), debounce (`sc_debounce`), hit (`sc_hit`).
+- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes, cordas e curva acústica do buzzer (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador com entonação justa e gate (`sc_arp`), jingle *Noite Feliz* e parser USB (`sc_jingle`), debounce (`sc_debounce`), hit (`sc_hit`).
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_live_view`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
-- `web/` — visor web ao vivo (`index.html`, `view.css`, `view.js`), compatível com Web Serial (`https://sevenchord-visor.vercel.app/`) e `tools/live_view.py` (`dev.ps1 live-view`).
+- `web/` — visor web ao vivo (`index.html`, `view.css`, `view.js`), compatível com Web Serial (`https://sevenchord-visor.vercel.app/`) e `tools/live_view.py` (`dev.ps1 live-view`), com visualização de Violão (Palhetada) e controle/loop de *Noite Feliz*.
 - `tests/host/` — testes do core executados no PC.
 - `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
 - `tests/tools/` — testes em Python das ferramentas e do oráculo da simulação (`tools/sim_check.py`).

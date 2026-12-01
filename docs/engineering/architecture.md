@@ -11,12 +11,12 @@ que depende da placa está marcado e detalhado em `bench-validation.md`.
 ### Núcleo puro
 | Módulo | Responsabilidade |
 |---|---|
-| `sevenchord_core` | 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência |
+| `sevenchord_core` | 7 acordes maiores/menores com acidentes (`60 + {0,2,4,5,7,9,11}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência e curva de duty compensada por frequência/volume para o buzzer (`sc_buzzer_duty_for_hz`) |
 | `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
 | `sc_engine` | modos STRUM/BUTTON/NOTE, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
 | `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
-| `sc_arp` | arpejador monofônico do buzzer |
-| `sc_jingle` | partituras natalinas (*Bate o Sino* e *Noite Feliz*) com tempo absoluto e pausa de articulação de 25 ms |
+| `sc_arp` | arpejador monofônico do buzzer com entonação harmônica justa em acordes (`5:4`, `6:5`, `3:2`) e micro-articulação (`gate_ms`) |
+| `sc_jingle` | partitura de *Noite Feliz* com tempo absoluto, pausa de articulação de 25 ms e parser estrito de comandos USB (`~J` / `~R`) |
 | `sc_debounce` | debounce por N amostras estáveis |
 | `sc_hit` | detecção de impacto: limiar, janela de pico, período refratário, velocity |
 
@@ -32,7 +32,7 @@ são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 | `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo no grupo de eventos |
 | `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi` (um lote por notificação); arpejador e buzzer |
 | `feedback` | livre | 2 | bits `LINK_CHANGED`/`MODE_CHANGED` do grupo de eventos | grupo de eventos | padrões de bipe |
-| `live_view` | livre | 1 | `xQueuePeek` + período mínimo de 20 ms / *heartbeat* de 500 ms | estado do motor e nota atual do arpejador | linhas `~V1` na serial USB para o visor web (`web/`) |
+| `live_view` | livre | 1 | `xQueuePeek` (20 ms) / *heartbeat* de 500 ms + leitura não-bloqueante de `STDIN` | estado do motor, nota do arpejador e comandos USB `~J`/`~R` | linhas `~V1` (14 campos) para o visor web (`web/`) e `sc_jingle_cmd_t` em `q_jingle` (4) |
 | host NimBLE | núcleo do Kconfig | — | criada pela pilha | eventos GATT | `CONNECTED`, `DISCONNECTED`, CCCD → grupo de eventos e `q_link` |
 | `sim_input` (só no QEMU) | livre | 5 | script | — | eventos nas filas reais |
 | `bench` (só no perfil de bancada) | livre | 5 | script em loop, só roda com o link MIDI ativo | — | eventos nas filas reais (substitui `scan_buttons`, `strum` e `hit`, que não são iniciadas) |
@@ -123,7 +123,7 @@ Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variaçã
 | **NOTE** (2 bipes) | Igual, mas só a nota-raiz soa (nota seca); esquerda/direita sobem/descem meio tom (menor não muda uma nota só). |
 | **STRUM** (3 bipes) | Palhetada: o eixo Y toca as seis cordas (descendo = grave para aguda); o eixo X dá sustenido (esquerda) e bemol (direita). |
 
-- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. **Segurar longo** (≥ `SEVENCHORD_JOY_JINGLE_HOLD_MS`, 3000 ms): inicia alternadamente os dois jingles natalinos (*Bate o Sino* e *Noite Feliz*, `sc_jingle`), emitindo `Note On`/`Note Off` reais pelo mesmo caminho de `midi_tx` (buzzer LEDC, BLE MIDI, `pc-synth` e visor web); qualquer tecla, clique, palhetada ou troca de enlace interrompe imediatamente com `Note Off`. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
+- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. **Segurar longo** (≥ `SEVENCHORD_JOY_JINGLE_HOLD_MS`, 3000 ms): inicia o jingle *Noite Feliz* (`sc_jingle`), que também pode ser escolhido, tocado, parado ou colocado em repetição contínua (`~J` / `~R`) diretamente pelo visor web; emite `Note On`/`Note Off` reais pelo mesmo caminho de `midi_tx` (buzzer LEDC, BLE MIDI, `pc-synth` e visor web), e qualquer tecla, clique, palhetada ou troca de enlace interrompe imediatamente com `Note Off`. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
 - Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
 - `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
 - **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.

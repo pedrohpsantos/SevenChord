@@ -14,7 +14,8 @@ como reproduzir. Não publique detalhes de uma falha antes de o grupo responder.
   desenvolvimento é compartilhada. O detector de brown-out e os watchdogs ficam **ligados**.
 - O enlace BLE MIDI **não exige pareamento**: qualquer dispositivo próximo pode se conectar e tocar notas. Isso é aceitável
   para um instrumento de bancada; uma versão para uso real precisaria de pareamento com ligação segura (LE Secure Connections).
-- O espelho serial (`~M ...`) expõe pela USB só mensagens MIDI.
+- O espelho serial (`~M ...`) e a telemetria do visor (`~V1 ...`) expõem pela USB apenas estado musical. Os comandos seriais recebidos pela USB (`~J` / `~R` para tocar, parar ou repetir o jingle) passam por parser estrito em `sc_jingle_parse_cmd`, com validação de comprimento e faixa, encaminhados à `chord_engine` sem bloqueio.
+- A ponte local opcional (`tools/live_view.py`) escuta apenas em `127.0.0.1` e valida o cabeçalho `Origin`, o tamanho do corpo (`<= 128` bytes) e o esquema JSON em `POST /jingle` para impedir acionamento *cross-origin* por sites externos.
 - Dependências externas: `espressif/ble_midi` (pré-1.0, versão fixada em `main/idf_component.yml` e `dependencies.lock`) e
   as ferramentas Python fixadas em `requirements-dev.txt`. Atualizar qualquer uma é um commit deliberado.
 
