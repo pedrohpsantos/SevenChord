@@ -11,6 +11,7 @@
 #define SC_Q_BUTTON_LEN 16
 #define SC_Q_GESTURE_LEN 32
 #define SC_Q_LINK_LEN 4
+#define SC_Q_JINGLE_LEN 4
 
 /* Priorities (higher = more urgent). Sensor tasks outrank the engine so that
  * input is never delayed by MIDI work. */

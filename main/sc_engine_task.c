@@ -27,6 +27,7 @@ static sc_engine_t s_engine;
 /* Only the engine task reads or modifies jingle playback. Any key, click, strum or link change
  * stops the jingle and emits its Note Off first so no note can ever stay stuck. */
 static bool s_jingle_playing;
+static bool s_jingle_repeat;
 static unsigned s_jingle_song;
 static unsigned s_jingle_next;
 static uint32_t s_jingle_start_ms;
@@ -80,10 +81,19 @@ static void jingle_step(uint32_t now, uint32_t t_us)
         return;
     }
     unsigned octave = 0;
-    const int key = sc_jingle_key_at(s_jingle_song, (uint32_t)(now - s_jingle_start_ms), &octave);
+    int key = sc_jingle_key_at(s_jingle_song, (uint32_t)(now - s_jingle_start_ms), &octave);
     if (key == SC_JINGLE_DONE) {
-        jingle_stop(t_us);
-        return;
+        if (!s_jingle_repeat) {
+            jingle_stop(t_us);
+            return;
+        }
+        jingle_set_note(-1, t_us);
+        s_jingle_start_ms = now;
+        key = sc_jingle_key_at(s_jingle_song, 0u, &octave);
+        if (key == SC_JINGLE_DONE) {
+            jingle_stop(t_us);
+            return;
+        }
     }
     if (key == SC_JINGLE_REST) {
         s_jingle_key = -1;
@@ -94,6 +104,42 @@ static void jingle_step(uint32_t now, uint32_t t_us)
     if (sc_chord_root_note((sc_chord_t)key, &root) == SC_OK) {
         s_jingle_key = key;
         jingle_set_note((int)(root + 12u * octave), t_us);
+    }
+}
+
+static void jingle_start(unsigned song, uint32_t now, uint32_t t_us)
+{
+    if (song >= SC_JINGLE_COUNT) {
+        return;
+    }
+    jingle_stop(t_us);
+    sc_engine_out_t out;
+    for (int c = 0; c < SC_CHORD_COUNT; c++) {
+        if (sc_engine_key(&s_engine, (sc_chord_t)c, false, now, &out) > 0) {
+            forward(&out, t_us);
+        }
+    }
+    s_jingle_song = song;
+    s_jingle_next = (song + 1u) % SC_JINGLE_COUNT;
+    s_jingle_start_ms = now;
+    s_jingle_playing = true;
+    ESP_LOGI(TAG, "jingle %u (%s) start (repeat=%u)", song + 1u, sc_jingle_name(song), (unsigned)s_jingle_repeat);
+    jingle_step(now, t_us);
+}
+
+static void handle_jingle_cmd(const sc_jingle_cmd_t *cmd, uint32_t now)
+{
+    switch (cmd->type) {
+    case SC_JINGLE_CMD_PLAY:
+        s_jingle_repeat = cmd->repeat;
+        jingle_start(cmd->song, now, 0);
+        break;
+    case SC_JINGLE_CMD_STOP:
+        s_jingle_repeat = cmd->repeat;
+        jingle_stop(0);
+        break;
+    case SC_JINGLE_CMD_SET_REPEAT: s_jingle_repeat = cmd->repeat; break;
+    default: break;
     }
 }
 
@@ -138,19 +184,7 @@ static void handle_joy_button(const button_event_t *b, uint32_t now)
     s_down = false;
     const uint32_t held_ms = (uint32_t)(b->ms - s_down_ms);
     if (held_ms >= (uint32_t)CONFIG_SEVENCHORD_JOY_JINGLE_HOLD_MS) {
-        jingle_stop(b->t_us);
-        sc_engine_out_t out;
-        for (int c = 0; c < SC_CHORD_COUNT; c++) {
-            if (sc_engine_key(&s_engine, (sc_chord_t)c, false, now, &out) > 0) {
-                forward(&out, b->t_us);
-            }
-        }
-        s_jingle_song = s_jingle_next;
-        s_jingle_next = (s_jingle_next + 1u) % SC_JINGLE_COUNT;
-        s_jingle_start_ms = now;
-        s_jingle_playing = true;
-        ESP_LOGI(TAG, "jingle %u start", s_jingle_song + 1u);
-        jingle_step(now, b->t_us);
+        jingle_start(s_jingle_next, now, b->t_us);
         return;
     }
     jingle_stop(b->t_us);
@@ -252,6 +286,11 @@ static void engine_task(void *arg)
             if (xQueueReceive(g_q_gesture, &g, 0) == pdTRUE) {
                 handle_gesture(&g, now);
             }
+        } else if (member == g_q_jingle) {
+            sc_jingle_cmd_t cmd;
+            if (xQueueReceive(g_q_jingle, &cmd, 0) == pdTRUE) {
+                handle_jingle_cmd(&cmd, now);
+            }
         }
 
         sc_engine_out_t out;
@@ -260,6 +299,7 @@ static void engine_task(void *arg)
         }
         jingle_step(now, 0);
 #if CONFIG_SEVENCHORD_LIVE_VIEW
+        const int active_jingle = s_jingle_playing ? (int)s_jingle_song : -1;
         if (s_jingle_playing) {
             sc_engine_t view = s_engine;
             view.mode = SC_MODE_NOTE;
@@ -273,9 +313,9 @@ static void engine_task(void *arg)
                 view.str[0].active = true;
                 view.str[0].note = (uint8_t)s_jingle_note;
             }
-            sc_live_view_engine(&view);
+            sc_live_view_engine(&view, active_jingle, s_jingle_repeat);
         } else {
-            sc_live_view_engine(&s_engine);
+            sc_live_view_engine(&s_engine, active_jingle, s_jingle_repeat);
         }
 #endif
     }
@@ -300,12 +340,12 @@ esp_err_t sc_engine_task_start(void)
         return ESP_ERR_INVALID_ARG;
     }
 
-    s_set = xQueueCreateSet(SC_Q_BUTTON_LEN + SC_Q_GESTURE_LEN + SC_Q_LINK_LEN);
+    s_set = xQueueCreateSet(SC_Q_BUTTON_LEN + SC_Q_GESTURE_LEN + SC_Q_LINK_LEN + SC_Q_JINGLE_LEN);
     if (s_set == NULL) {
         return ESP_ERR_NO_MEM;
     }
     if (xQueueAddToSet(g_q_button, s_set) != pdPASS || xQueueAddToSet(g_q_gesture, s_set) != pdPASS ||
-        xQueueAddToSet(g_q_link, s_set) != pdPASS) {
+        xQueueAddToSet(g_q_link, s_set) != pdPASS || xQueueAddToSet(g_q_jingle, s_set) != pdPASS) {
         ESP_LOGE(TAG, "cannot add the queues to the set (start the engine before the producers)");
         return ESP_FAIL;
     }

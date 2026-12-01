@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 
 #include "sc_dir.h"
+#include "sc_jingle.h"
 #include "sc_strum.h"
 #include "sevenchord_core.h"
 
@@ -74,6 +75,7 @@ typedef struct {
 extern QueueHandle_t g_q_button;
 extern QueueHandle_t g_q_gesture;
 extern QueueHandle_t g_q_link;
+extern QueueHandle_t g_q_jingle;
 extern EventGroupHandle_t g_sc_events;
 
 /** Create the queues and the event group. Call once, before any task. */
@@ -99,6 +101,9 @@ void sc_app_set_connected(bool connected);
  * Safe from any task; the engine applies it in order with the other events.
  */
 void sc_app_post_midi_link(bool up);
+
+/** Queue a validated jingle command from the USB live view (newest wins, never blocks). */
+void sc_app_post_jingle_cmd(const sc_jingle_cmd_t *cmd);
 
 #ifdef __cplusplus
 }
