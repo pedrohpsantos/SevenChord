@@ -95,7 +95,7 @@ void __wrap_app_main(void)
 {
     __real_app_main();
     pause_ms(1200);
-    ESP_LOGI(TAG, "begin");
+    ESP_LOGI(TAG, "begin score_v2");
     play_key(1);
     volume(SC_BTN_VOL_DOWN);
     play_key(2);
@@ -108,7 +108,7 @@ void __wrap_app_main(void)
         ESP_LOGI(TAG, "start %s", labels[stage]);
         click(SC_BTN_MODE, 3200);
         level(stage);
-        pause_ms(3500);
+        pause_ms(stage == 5 ? 12500 : 25000);
         ESP_LOGI(TAG, "end %s", labels[stage]);
     }
     level(7);

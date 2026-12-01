@@ -5,7 +5,16 @@ import sys
 from pathlib import Path
 
 # Consecutive equal pitches can share a viewer frame across a short articulation gap.
-PHRASES = {"bells": [76, 79, 72, 74, 76], "silent_night": [79, 81, 79, 76] * 2}
+OPENING_PHRASES = {"bells": [76, 79, 72, 74, 76], "silent_night": [79, 81, 79, 76] * 2}
+# Expected pitch changes on the live viewer (adjacent repeated notes collapse).
+BELLS_HALF = [76, 79, 72, 74, 76, 77, 76]
+FULL_PHRASES = {
+    "bells": BELLS_HALF + [74, 76, 74, 79] + BELLS_HALF + [79, 77, 74, 72],
+    "silent_night": [79, 81, 79, 76] * 2
+    + [86, 83, 84, 79]
+    + [81, 84, 83, 81, 79, 81, 79, 76] * 2
+    + [86, 89, 86, 83, 84, 88, 84, 79, 76, 79, 77, 74, 72],
+}
 LEVELS = {
     "chord_max": (72, 76, 79),
     "chord_lower": (72, 76, 79),
@@ -18,6 +27,7 @@ def check(text: str) -> dict[str, float]:
     if "audio_bench: begin" not in text or "audio_bench: complete" not in text:
         raise ValueError("Incomplete bench run")
     run = text.split("audio_bench: begin", 1)[1].split("audio_bench: complete", 1)[0]
+    phrases = FULL_PHRASES if run.startswith(" score_v2") else OPENING_PHRASES
     if re.search(r"audio DMA write|Guru Meditation|BROWN-OUT|abort\(\)", run, re.I):
         raise ValueError("Board or I2S error during playback")
     levels: dict[str, float] = {}
@@ -33,7 +43,7 @@ def check(text: str) -> dict[str, float]:
                 phrase = name
                 melody = []
             else:
-                if phrase != name or melody != PHRASES[name] or pitches:
+                if phrase != name or melody != phrases[name] or pitches:
                     raise ValueError(f"{name}: pitches {melody}, ending with {pitches}")
                 finished.add(name)
                 phrase = ""
@@ -55,9 +65,9 @@ def check(text: str) -> dict[str, float]:
             if stage in LEVELS and pitches != LEVELS[stage]:
                 raise ValueError(f"{stage}: expected {LEVELS[stage]}, got {pitches}")
             levels[stage] = float(rms)
-    if levels.keys() != LEVELS.keys() | PHRASES.keys() | {"rest"} or finished != set(PHRASES):
+    if levels.keys() != LEVELS.keys() | phrases.keys() | {"rest"} or finished != set(phrases):
         raise ValueError("Missing measurements or unfinished melody")
-    if pitches or levels["rest"] != 0 or any(levels[name] <= 0 for name in PHRASES):
+    if pitches or levels["rest"] != 0 or any(levels[name] <= 0 for name in phrases):
         raise ValueError("Unexpected sound at rest or silent melody")
     for mode, minimum in (("note", 26.0), ("chord", 19.0)):
         full = levels[f"{mode}_max"]

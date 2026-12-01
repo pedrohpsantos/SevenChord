@@ -10,7 +10,7 @@ No PowerShell com ESP-IDF 5.5.6 ativado, na raiz do projeto:
 
 ```powershell
 idf.py -B build-audio-check -D SDKCONFIG=build-audio-check/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker' -D EXTRA_COMPONENT_DIRS=tests/board/audio -p COM3 build flash
-.\scripts\dev.ps1 log -Port COM3 -Seconds 40 -Reset -LogFile build-audio-check/captura.txt
+.\scripts\dev.ps1 log -Port COM3 -Seconds 85 -Reset -LogFile build-audio-check/captura.txt
 python tests/board/audio/check.py build-audio-check/captura.txt
 .\scripts\dev.ps1 speaker-flash -Port COM3
 ```

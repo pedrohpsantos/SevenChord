@@ -36,14 +36,17 @@ static uint32_t s_song_start;
 static const sc_engine_t *local_output(uint32_t now)
 {
     if (s_playing) {
-        int key = sc_jingle_at(s_song, now - s_song_start);
+        unsigned octave;
+        int key = sc_jingle_key_at(s_song, now - s_song_start, &octave);
         if (key != SC_JINGLE_DONE) {
             static sc_engine_t melody = {.mode = SC_MODE_NOTE};
             melody.volume = s_engine.volume;
             melody.chord = (int8_t)key;
             melody.str[0].active = key >= 0;
-            if (key >= 0)
+            if (key >= 0) {
                 sc_chord_root_note((sc_chord_t)key, &melody.str[0].note);
+                melody.str[0].note += (uint8_t)(12u * octave);
+            }
             return &melody;
         }
         s_playing = false;

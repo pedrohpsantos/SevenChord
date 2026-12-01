@@ -10,7 +10,7 @@ int main(void)
     CHECK(sc_jingle_at(1, 0) == SC_CHORD_G);
     for (unsigned song = 0; song < SC_JINGLE_COUNT; ++song) {
         unsigned sounded = 0, rests = 0, time = 0;
-        for (; time < 20000; time += 10) {
+        for (; time < 60000; time += 10) {
             int n = sc_jingle_at(song, time);
             if (n == SC_JINGLE_DONE)
                 break;
@@ -20,9 +20,14 @@ int main(void)
             else
                 ++sounded;
         }
-        CHECK(time >= 2000 && time < 20000 && sounded > rests && rests > 0);
+        CHECK(time >= 12000 && time < 60000 && sounded > rests && rests > 0);
     }
     CHECK(sc_jingle_at(SC_JINGLE_COUNT, 0) == SC_JINGLE_DONE);
     CHECK(sc_jingle_at(0, UINT32_MAX) == SC_JINGLE_DONE);
+    unsigned octave = 0;
+    CHECK(sc_jingle_key_at(1, 4200, &octave) == SC_CHORD_D);
+    CHECK(octave == 1);
+    CHECK(sc_jingle_key_at(1, UINT32_MAX, &octave) == SC_JINGLE_DONE && octave == 0);
+    CHECK(sc_jingle_at(0, 12799) == SC_JINGLE_REST && sc_jingle_at(0, 12800) == SC_JINGLE_DONE);
     TEST_FINISH();
 }
