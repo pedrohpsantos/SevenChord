@@ -1,6 +1,8 @@
 # Estado do projeto e o que sobra
 
-**Projeto concluído em 2026-11-27 para o escopo combinado com o grupo:** o instrumento toca na bancada (teclas, direção do
+> Para a conferência dos critérios do **Trabalho Final 2026/2 (Categoria B)**, foto da montagem e roteiro de vídeo, consulte [`trabalho-final.md`](trabalho-final.md). O visor web ao vivo está em [`web/`](../../web/) e publicado em [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/).
+
+**Projeto concluído em 2026-11-27 para o escopo combinado com o grupo (base musical restaurada em 2026-12-01 com visor web e jingles):** o instrumento toca na bancada (teclas, direção do
 joystick, palhetada, volume, buzzer e som no PC pelo cabo), o firmware compila sem avisos em todos os perfis, e o núcleo
 tem testes de host, sanitizers, cobertura e análise estática, com CI configurado. A validação de ouvido foi feita pelo
 usuário; o que não foi medido está dito como tal em [`bench-validation.md`](bench-validation.md).

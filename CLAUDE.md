@@ -31,8 +31,9 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - Testes de host: CMake + CTest, sem frameworks externos. Simulação: QEMU da Espressif (`qemu-xtensa`).
 
 ## Estrutura
-- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
-- `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
+- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), jingles natalinos (`sc_jingle`), debounce (`sc_debounce`), hit (`sc_hit`).
+- `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_live_view`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
+- `web/` — visor web ao vivo (`index.html`, `view.css`, `view.js`), compatível com Web Serial (`https://sevenchord-visor.vercel.app/`) e `tools/live_view.py` (`dev.ps1 live-view`).
 - `tests/host/` — testes do core executados no PC.
 - `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
 - `tests/tools/` — testes em Python das ferramentas e do oráculo da simulação (`tools/sim_check.py`).
@@ -75,6 +76,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 .\scripts\dev.ps1 cable-build / cable-flash -Port COM3   # só-cabo: sem BLE, o PC toca por .\scripts\dev.ps1 pc-synth -Port COM3
 .\scripts\dev.ps1 hw-build / hw-flash -Port COM3         # drivers reais com o log de entrada (calibração)
 .\scripts\dev.ps1 verify                                  # testes de host, sanitizers, cobertura, lint e testes das ferramentas (o que o CI roda)
+.\scripts\dev.ps1 live-view -Port COM3                    # visor web local em http://127.0.0.1:8765
 .\scripts\dev.ps1 format                                  # corrige a formatação (clang-format e ruff)
 .\scripts\dev.ps1 log -Port COM3 -Seconds 120 [-Reset]   # captura serial com limite de tempo
 ```

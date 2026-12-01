@@ -6,6 +6,9 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 ## [Não lançado]
 
 ### Adicionado
+- **Visor Web ao vivo:** página estática em `web/` (Web Serial / `https://sevenchord-visor.vercel.app/`), ponte local `tools/live_view.py` (`dev.ps1 live-view`), tarefa `sc_live_view` no firmware (`~V1 ...`) e testes `tests/tools/test_live_view.py`.
+- **Jingles natalinos (`sc_jingle`):** *Bate o Sino* e *Noite Feliz* acionados ao segurar o botão do joystick por 3 s, tocando via eventos MIDI reais no buzzer LEDC de `45cebc45`, BLE MIDI, `pc-synth` e visor web, com interrupção imediata por tecla e testes em `tests/host/test_jingle.c`.
+- **Entrega do Trabalho Final:** `docs/engineering/trabalho-final.md` com matriz de critérios (Categoria B), foto da montagem (`docs/engineering/evidencias/montagem-devkit.jpg`), sete cenários reproduzíveis e roteiro de vídeo.
 - Testes: sanitizers (AddressSanitizer + UndefinedBehaviorSanitizer), cobertura do núcleo (99,4 % das linhas, 100 % das
   funções, 97,3 % dos ramos), avisos mais rígidos (`-Wconversion`, `-Wshadow` e outros) no código do núcleo e testes em
   Python das ferramentas, incluindo o oráculo da simulação com controles negativos.
@@ -16,6 +19,7 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 - Governança: `CONTRIBUTING.md`, `SECURITY.md` e modelos de *merge request* e de *issues*.
 
 ### Alterado
+- Restaurada a base musical e de áudio de `45cebc45` (acordes de 6 cordas em duas oitavas e buzzer passivo acionado por LEDC PWM em frequência musical no GPIO 33, removendo a síntese I2S fixa de 48 kHz que uniformizava o tom no buzzer da montagem), mantendo o visor web, os jingles e a documentação do Trabalho Final.
 - Todo o código C foi formatado com `clang-format` (somente estilo, sem mudança de comportamento).
 - O oráculo da simulação passou do PowerShell para `tools/sim_check.py`, o mesmo que o CI usa.
 

@@ -16,6 +16,7 @@ Com a placa ligada, a sessão de bancada começa por `.\scripts\dev.ps1 ports` e
 | Quero… | Onde |
 |---|---|
 | Entender o que está implementado e os parâmetros | [`docs/engineering/architecture.md`](docs/engineering/architecture.md) |
+| Conferir a entrega do Trabalho Final e o roteiro de vídeo | [`docs/engineering/trabalho-final.md`](docs/engineering/trabalho-final.md) |
 | Saber o que foi verificado (PC, QEMU, placa) | [`docs/engineering/setup.md`](docs/engineering/setup.md) |
 | Validar na bancada (calibração, latência, 30 min, demonstração) | [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md) |
 | Ligações e suposições de hardware | [`docs/engineering/hardware-assumptions.md`](docs/engineering/hardware-assumptions.md) |
@@ -102,8 +103,13 @@ CONFIG_SEVENCHORD_BLE_SELFTEST=y
 idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;$($env:TEMP -replace '\','/')/sdkconfig.allfeatures" build
 ```
 
-## Som no PC sem Bluetooth
-O firmware espelha cada mensagem MIDI na serial USB (`~M ...`). `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows. Não use junto com outro programa na mesma COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
+## Som no PC sem Bluetooth e Visor Web ao vivo
+O firmware espelha cada mensagem MIDI na serial USB (`~M ...`) e publica quadros de estado (`~V1 ...`) para o visor web (`CONFIG_SEVENCHORD_LIVE_VIEW`, ligado por padrão fora do QEMU/bench).
+- **Som no PC:** `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows.
+- **Visor Web ao vivo:** abra [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/) no Chrome/Edge e clique em **Conectar USB** (porta CP2102), ou execute localmente `.\scripts\dev.ps1 live-view -Port COM3` e acesse `http://127.0.0.1:8765`.
+- **Jingles natalinos:** segure o botão do joystick por **3 segundos** e solte para tocar *Bate o Sino* ou *Noite Feliz* (alternadamente); qualquer tecla interrompe imediatamente.
+
+Não use `pc-synth` e `live-view` (nem o monitor serial) ao mesmo tempo na mesma porta COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
 
 ## Qualidade e CI
 `.\scripts\dev.ps1 verify` roda tudo que não precisa da placa: testes de host, testes com AddressSanitizer + UndefinedBehaviorSanitizer (clang), testes das ferramentas Python (pytest), `lint` (clang-format, clang-tidy no núcleo e ruff) e a cobertura do núcleo (falha abaixo de 98 % das linhas ou 95 % dos ramos). Cada uma também existe sozinha: `test`, `test-san`, `test-tools`, `lint`, `format-check`, `coverage`; `format` corrige a formatação. As ferramentas Python (inclusive o `clang-format`) ficam fixadas em `requirements-dev.txt` e são instaladas em `build-tools\venv`; o `clang-tidy` e o compilador clang dos sanitizers vêm do MSYS2 (`SEVENCHORD_CLANG_DIR`, padrão `C:\msys64\clang64\bin`).

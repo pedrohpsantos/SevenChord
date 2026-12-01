@@ -13,9 +13,10 @@ que depende da placa está marcado e detalhado em `bench-validation.md`.
 |---|---|
 | `sevenchord_core` | 7 acordes maiores (fundamentais `60 + {0,2,4,5,7,9,11}`, tríade `{0,4,7}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência |
 | `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
-| `sc_engine` | modos STRUM/BUTTON, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
+| `sc_engine` | modos STRUM/BUTTON/NOTE, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
 | `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
 | `sc_arp` | arpejador monofônico do buzzer |
+| `sc_jingle` | partituras natalinas (*Bate o Sino* e *Noite Feliz*) com tempo absoluto e pausa de articulação de 25 ms |
 | `sc_debounce` | debounce por N amostras estáveis |
 | `sc_hit` | detecção de impacto: limiar, janela de pico, período refratário, velocity |
 
@@ -31,6 +32,7 @@ são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 | `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo no grupo de eventos |
 | `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi` (um lote por notificação); arpejador e buzzer |
 | `feedback` | livre | 2 | bits `LINK_CHANGED`/`MODE_CHANGED` do grupo de eventos | grupo de eventos | padrões de bipe |
+| `live_view` | livre | 1 | `xQueuePeek` + período mínimo de 20 ms / *heartbeat* de 500 ms | estado do motor e nota atual do arpejador | linhas `~V1` na serial USB para o visor web (`web/`) |
 | host NimBLE | núcleo do Kconfig | — | criada pela pilha | eventos GATT | `CONNECTED`, `DISCONNECTED`, CCCD → grupo de eventos e `q_link` |
 | `sim_input` (só no QEMU) | livre | 5 | script | — | eventos nas filas reais |
 | `bench` (só no perfil de bancada) | livre | 5 | script em loop, só roda com o link MIDI ativo | — | eventos nas filas reais (substitui `scan_buttons`, `strum` e `hit`, que não são iniciadas) |
@@ -83,8 +85,8 @@ flowchart TB
 ## Parâmetros do Kconfig (`idf.py menuconfig` > SevenChord)
 | Grupo | Opções (padrão) |
 |---|---|
-| Recursos | `SEVENCHORD_BLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
-| Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 26; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
+| Recursos | `SEVENCHORD_BLE` (y), `SEVENCHORD_SERIAL_MIDI` (y), `SEVENCHORD_LIVE_VIEW` (y fora do QEMU/bench), `SEVENCHORD_BUZZER_BOOT_JINGLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
+| Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 33; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
 | Palhetada | centro 2048, zona morta 300, histerese 60, `IIR_SHIFT` 1, velocidade mín./máx. 10/200 (décimos de código/ms), velocity 20..127 |
 | Motor | canal MIDI 0, passo de volume 8, volume inicial 100, Program Change 0, velocity do BUTTON 100, timeout de nota 10000 ms, sustain da palhetada 800 ms |
 | Outros | debounce 5 amostras, passo do arpejo 40 ms, refratário do hit 30 ms, limiar/pico do MPU-6050 1500/6000 mg, velocity padrão do hit 100 |
@@ -121,7 +123,7 @@ Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variaçã
 | **NOTE** (2 bipes) | Igual, mas só a nota-raiz soa (nota seca); esquerda/direita sobem/descem meio tom (menor não muda uma nota só). |
 | **STRUM** (3 bipes) | Palhetada: o eixo Y toca as seis cordas (descendo = grave para aguda); o eixo X dá sustenido (esquerda) e bemol (direita). |
 
-- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
+- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. **Segurar longo** (≥ `SEVENCHORD_JOY_JINGLE_HOLD_MS`, 3000 ms): inicia alternadamente os dois jingles natalinos (*Bate o Sino* e *Noite Feliz*, `sc_jingle`), emitindo `Note On`/`Note Off` reais pelo mesmo caminho de `midi_tx` (buzzer LEDC, BLE MIDI, `pc-synth` e visor web); qualquer tecla, clique, palhetada ou troca de enlace interrompe imediatamente com `Note Off`. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
 - Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
 - `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
 - **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.
