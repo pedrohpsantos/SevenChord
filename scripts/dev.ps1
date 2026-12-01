@@ -26,6 +26,7 @@
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
       pc-synth-test  Play a C major chord on the PC's Windows synthesizer (checks the PC's sound).
+      live-view    Show chords and notes locally at http://127.0.0.1:8765 (-Port COM3).
       format       Format the C code (clang-format) and the Python tools (ruff) in place.
       format-check Fail if any file is not formatted.
       lint         format-check + clang-tidy on the core + ruff on the Python tools.
@@ -47,7 +48,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -476,6 +477,11 @@ switch ($Task) {
     'log'       { Invoke-SerialLog }
     'midi-monitor' { Invoke-MidiMonitor }
     'pc-synth'  { Invoke-PcSynth }
+    'live-view' {
+        . Initialize-Idf
+        if (-not $Port) { $Port = 'COM3' }
+        Invoke-Native python @((Join-Path $Root 'tools/live_view.py'), '--port', $Port)
+    }
     'pc-synth-test' { Invoke-PcSynthTest }
     'format'    { Invoke-Format }
     'format-check' { Invoke-FormatCheck }
