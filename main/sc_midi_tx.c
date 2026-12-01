@@ -13,6 +13,9 @@
 #include "sc_config.h"
 #include "sc_debug.h"
 #include "sdkconfig.h"
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+#include "sc_live_view.h"
+#endif
 
 #if CONFIG_SEVENCHORD_BLE
 #include "esp_ble_midi.h"
@@ -303,6 +306,10 @@ static void midi_tx_task(void *arg)
         }
 #endif
         sc_buzzer_music(hz);
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+        const uint8_t cur = sc_arp_current_note(&s_arp);
+        sc_live_view_pitch(cur == SC_ARP_NO_NOTE ? -1 : (int)cur);
+#endif
         last_ms = now;
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
         if (now - last_diag_ms >= DIAG_PERIOD_MS) {

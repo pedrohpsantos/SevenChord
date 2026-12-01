@@ -116,6 +116,15 @@ menu "SevenChord"
                 C5-E5-G5-C6 right after start-up, so the buzzer wiring can be checked by ear
                 without a host connected.
 
+        config SEVENCHORD_LIVE_VIEW
+            bool "Stream chord and note snapshots to the USB live view"
+            depends on !SEVENCHORD_SIM_SCRIPTED_INPUT && !SEVENCHORD_BENCH_SCRIPT
+            default y
+            help
+                Prints one line "~V1 ..." on the USB serial port when the chord or sounding notes
+                change (plus a 500 ms heartbeat), consumed by web/index.html (Web Serial or
+                dev.ps1 live-view). Ignored by tools/serial_midi_synth.py.
+
     endmenu
 
     menu "Pins (ESP32 DevKit V1, 30 pins)"
@@ -276,6 +285,14 @@ menu "SevenChord"
             default 700
             help
                 A short click switches chord <-> single note; a long press switches the strum mode.
+
+        config SEVENCHORD_JOY_JINGLE_HOLD_MS
+            int "Joystick button: hold at least this long to play a December jingle (ms)"
+            range 1500 10000
+            default 3000
+            help
+                Releasing the joystick button after this duration starts Jingle Bells or Silent
+                Night alternately. Pressing any chord key or clicking stops playback immediately.
 
         config SEVENCHORD_DEBOUNCE_SAMPLES
             int "Button debounce: stable 1 ms samples required"

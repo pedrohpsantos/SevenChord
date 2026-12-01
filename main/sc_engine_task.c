@@ -9,8 +9,12 @@
 #include "sc_config.h"
 #include "sc_debug.h"
 #include "sc_engine.h"
+#include "sc_jingle.h"
 #include "sc_midi_tx.h"
 #include "sdkconfig.h"
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+#include "sc_live_view.h"
+#endif
 
 static const char *TAG = "sc_engine";
 
@@ -19,6 +23,15 @@ static const char *TAG = "sc_engine";
 static QueueSetHandle_t s_set;
 static TaskHandle_t s_engine_task;
 static sc_engine_t s_engine;
+
+/* Only the engine task reads or modifies jingle playback. Any key, click, strum or link change
+ * stops the jingle and emits its Note Off first so no note can ever stay stuck. */
+static bool s_jingle_playing;
+static unsigned s_jingle_song;
+static unsigned s_jingle_next;
+static uint32_t s_jingle_start_ms;
+static int s_jingle_note = -1;
+static int s_jingle_key = -1;
 
 static void forward(const sc_engine_out_t *out, uint32_t t_us)
 {
@@ -30,6 +43,57 @@ static void forward(const sc_engine_out_t *out, uint32_t t_us)
     }
     if (out->count == 0) {
         sc_dbg_latency_fall(); /* nothing will reach the transport for this event */
+    }
+}
+
+static void jingle_set_note(int note, uint32_t t_us)
+{
+    if (note == s_jingle_note) {
+        return;
+    }
+    sc_engine_out_t out = {0};
+    if (s_jingle_note >= 0) {
+        out.msgs[out.count++] = sc_midi_note_off(s_engine.cfg.channel, (uint8_t)s_jingle_note);
+    }
+    if (note >= 0) {
+        out.msgs[out.count++] = sc_midi_note_on(s_engine.cfg.channel, (uint8_t)note, s_engine.cfg.button_velocity);
+    }
+    s_jingle_note = note;
+    if (out.count > 0) {
+        forward(&out, t_us);
+    }
+}
+
+static void jingle_stop(uint32_t t_us)
+{
+    if (!s_jingle_playing && s_jingle_note < 0) {
+        return;
+    }
+    jingle_set_note(-1, t_us);
+    s_jingle_playing = false;
+    s_jingle_key = -1;
+}
+
+static void jingle_step(uint32_t now, uint32_t t_us)
+{
+    if (!s_jingle_playing) {
+        return;
+    }
+    unsigned octave = 0;
+    const int key = sc_jingle_key_at(s_jingle_song, (uint32_t)(now - s_jingle_start_ms), &octave);
+    if (key == SC_JINGLE_DONE) {
+        jingle_stop(t_us);
+        return;
+    }
+    if (key == SC_JINGLE_REST) {
+        s_jingle_key = -1;
+        jingle_set_note(-1, t_us);
+        return;
+    }
+    uint8_t root = 60;
+    if (sc_chord_root_note((sc_chord_t)key, &root) == SC_OK) {
+        s_jingle_key = key;
+        jingle_set_note((int)(root + 12u * octave), t_us);
     }
 }
 
@@ -58,8 +122,8 @@ static void announce_volume(bool changed, EventBits_t direction)
     xEventGroupSetBits(g_sc_events, changed ? direction : SC_EVT_VOL_LIMIT);
 }
 
-/* Joystick button: acts on the release, so the duration of the press tells short from long. */
-static void handle_joy_button(const button_event_t *b)
+/* Joystick button: acts on the release, so the duration of the press tells short, long and jingle apart. */
+static void handle_joy_button(const button_event_t *b, uint32_t now)
 {
     static bool s_down;
     static uint32_t s_down_ms;
@@ -72,8 +136,26 @@ static void handle_joy_button(const button_event_t *b)
         return; /* a release without a press (the press was lost in a full queue) */
     }
     s_down = false;
+    const uint32_t held_ms = (uint32_t)(b->ms - s_down_ms);
+    if (held_ms >= (uint32_t)CONFIG_SEVENCHORD_JOY_JINGLE_HOLD_MS) {
+        jingle_stop(b->t_us);
+        sc_engine_out_t out;
+        for (int c = 0; c < SC_CHORD_COUNT; c++) {
+            if (sc_engine_key(&s_engine, (sc_chord_t)c, false, now, &out) > 0) {
+                forward(&out, b->t_us);
+            }
+        }
+        s_jingle_song = s_jingle_next;
+        s_jingle_next = (s_jingle_next + 1u) % SC_JINGLE_COUNT;
+        s_jingle_start_ms = now;
+        s_jingle_playing = true;
+        ESP_LOGI(TAG, "jingle %u start", s_jingle_song + 1u);
+        jingle_step(now, b->t_us);
+        return;
+    }
+    jingle_stop(b->t_us);
     sc_engine_out_t out;
-    const bool long_press = (uint32_t)(b->ms - s_down_ms) >= (uint32_t)CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS;
+    const bool long_press = held_ms >= (uint32_t)CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS;
     sc_engine_joy_click(&s_engine, long_press, &out);
     forward(&out, b->t_us);
     announce_mode();
@@ -83,12 +165,15 @@ static void handle_button(const button_event_t *b, uint32_t now)
 {
     sc_engine_out_t out;
     if (b->id <= SC_BTN_KEY_LAST) {
+        if (b->pressed) {
+            jingle_stop(b->t_us);
+        }
         sc_engine_key(&s_engine, (sc_chord_t)b->id, b->pressed, now, &out);
         forward(&out, b->t_us);
         return;
     }
     if (b->id == SC_BTN_MODE) {
-        handle_joy_button(b);
+        handle_joy_button(b, now);
         return;
     }
     if (!b->pressed) { /* the volume buttons act on the press only */
@@ -117,6 +202,7 @@ static void handle_gesture(const gesture_event_t *g, uint32_t now)
         forward(&out, g->t_us);
         return;
     }
+    jingle_stop(g->t_us);
     if (g->type == SC_GESTURE_STRUM) {
         sc_engine_strum(&s_engine, g->string, g->velocity, now, &out);
         forward(&out, g->t_us);
@@ -133,6 +219,7 @@ static void handle_link(bool up)
 {
     sc_engine_out_t out;
     sc_midi_tx_set_link(up);
+    jingle_stop(0);
     if (up) {
         xEventGroupSetBits(g_sc_events, SC_EVT_MIDI_LINK);
     } else {
@@ -171,6 +258,26 @@ static void engine_task(void *arg)
         if (sc_engine_tick(&s_engine, now, &out) > 0) {
             forward(&out, 0);
         }
+        jingle_step(now, 0);
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+        if (s_jingle_playing) {
+            sc_engine_t view = s_engine;
+            view.mode = SC_MODE_NOTE;
+            view.chord = (int8_t)s_jingle_key;
+            view.shift = 0;
+            view.quality = SC_QUALITY_MAJOR;
+            for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+                view.str[i].active = false;
+            }
+            if (s_jingle_note >= 0) {
+                view.str[0].active = true;
+                view.str[0].note = (uint8_t)s_jingle_note;
+            }
+            sc_live_view_engine(&view);
+        } else {
+            sc_live_view_engine(&s_engine);
+        }
+#endif
     }
 }
 

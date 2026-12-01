@@ -6,3 +6,9 @@ sdkconfig
 sdkconfig.old
 .vscode/
 .DS_Store
+
+# Local Python caches and temporary attachments
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.codex-attachments/

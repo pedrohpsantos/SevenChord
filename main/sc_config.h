@@ -20,6 +20,7 @@
 #define SC_PRIO_ENGINE 4
 #define SC_PRIO_MIDI_TX 4
 #define SC_PRIO_FEEDBACK 2
+#define SC_PRIO_LIVE_VIEW 1
 
 /* Sensor tasks are pinned to core 1; the BLE host stays where Kconfig puts it
  * (core 0 by default). Engine and transmit tasks are free to run on either core. */
@@ -32,6 +33,7 @@
 #define SC_STACK_ENGINE 4096
 #define SC_STACK_MIDI_TX 4096
 #define SC_STACK_FEEDBACK 3072
+#define SC_STACK_LIVE_VIEW 3072
 #define SC_STACK_SIM 4096
 
 #endif /* SC_CONFIG_H */

@@ -2,6 +2,9 @@ set(srcs "main.c" "sc_app.c" "sc_buzzer.c" "sc_feedback.c" "sc_debug.c" "sc_butt
 
 # Sources can depend on Kconfig; REQUIRES cannot (it is evaluated before sdkconfig is
 # available), so the BLE components are always listed and their own Kconfig gates them.
+if(CONFIG_SEVENCHORD_LIVE_VIEW)
+    list(APPEND srcs "sc_live_view.c")
+endif()
 if(CONFIG_SEVENCHORD_BLE)
     list(APPEND srcs "sevenchord_ble.c")
 endif()
