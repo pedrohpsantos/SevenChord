@@ -129,7 +129,8 @@ static void sound_held(sc_engine_t *e, uint32_t now_ms, sc_engine_out_t *out)
         return;
     }
     all_off(e, out);
-    const size_t n = (e->mode == SC_MODE_NOTE) ? 1u : (size_t)SC_CHORD_STRING_COUNT;
+    const size_t chord_size = e->cfg.triad_voicing ? SC_CHORD_TRIAD_SIZE : SC_CHORD_STRING_COUNT;
+    const size_t n = (e->mode == SC_MODE_NOTE) ? 1u : chord_size;
     for (size_t i = 0; i < n; i++) {
         note_on(e, i, strings[i], e->cfg.button_velocity, now_ms, e->cfg.note_timeout_ms, out);
     }
@@ -298,6 +299,9 @@ size_t sc_engine_strum(sc_engine_t *e, uint8_t string, uint8_t velocity, uint32_
     }
     if (velocity > 127) {
         velocity = 127;
+    }
+    if (e->cfg.triad_voicing) {
+        string %= SC_CHORD_TRIAD_SIZE;
     }
     note_on(e, string, strings[string], velocity, now_ms, e->cfg.strum_sustain_ms, out);
     return out->count;

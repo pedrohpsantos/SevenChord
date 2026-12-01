@@ -867,6 +867,24 @@ static void test_volume_limits_validation_and_init_clamp(void)
 
 int main(void)
 {
+    sc_engine_t triad;
+    sc_engine_config_t cfg = sc_engine_default_config();
+    sc_engine_out_t out;
+    cfg.triad_voicing = true;
+    cfg.initial_mode = SC_MODE_BUTTON;
+    CHECK(sc_engine_init(&triad, &cfg) == SC_OK);
+    CHECK(sc_engine_key(&triad, SC_CHORD_C, true, 0, &out) == 3);
+    CHECK(out.msgs[0].d1 == 60 && out.msgs[1].d1 == 64 && out.msgs[2].d1 == 67);
+    CHECK(sc_engine_direction(&triad, SC_DIR_DOWN, 1, &out) == 6);
+    CHECK(out.msgs[4].d1 == 63);
+    CHECK(sc_engine_key(&triad, SC_CHORD_C, false, 2, &out) == 3);
+    sc_engine_joy_click(&triad, true, &out);
+    sc_engine_key(&triad, SC_CHORD_C, true, 3, &out);
+    for (uint8_t i = 0; i < 6; ++i) {
+        sc_engine_strum(&triad, i, 100, 4, &out);
+        CHECK(out.msgs[out.count - 1].d1 == ((uint8_t[]){60, 64, 67})[i % 3]);
+    }
+    CHECK(sc_engine_active_notes(&triad) == 3);
     test_init_validation();
     test_button_mode_plays_whole_chord();
     test_button_mode_chord_change_while_held();
