@@ -15,6 +15,8 @@ Com a placa ligada, a sessão de bancada começa por `.\scripts\dev.ps1 ports` e
 
 | Quero… | Onde |
 |---|---|
+| Gravar a versão de uso diário no falante | `./scripts/dev.ps1 speaker-flash -Port COM3` |
+| Localizar testes físicos, fotos e evidências | [Índice de engenharia](docs/engineering/README.md) |
 | Entender o que está implementado e os parâmetros | [`docs/engineering/architecture.md`](docs/engineering/architecture.md) |
 | Saber o que foi verificado (PC, QEMU, placa) | [`docs/engineering/setup.md`](docs/engineering/setup.md) |
 | Validar na bancada (calibração, latência, 30 min, demonstração) | [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md) |

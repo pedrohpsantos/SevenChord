@@ -1,4 +1,4 @@
-> **Firmware SevenChord (ESP-IDF):** como compilar, testar e simular (QEMU) está em [`DEVELOPMENT.md`](DEVELOPMENT.md).
+> **Firmware SevenChord (ESP-IDF):** [guia de uso, montagem e evidências](docs/engineering/README.md) · [compilação e simulação](DEVELOPMENT.md).
 > **Validação de bancada** (calibração, latência, teste de 30 min, demonstração): [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md); [auditoria dos requisitos, medições e roteiro do vídeo](docs/engineering/trabalho-final.md).
 > O texto abaixo é o estudo acadêmico do Trabalho 2, mantido sem alterações. Licença do código: [MIT](LICENSE).
 

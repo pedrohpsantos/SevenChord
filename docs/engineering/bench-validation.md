@@ -1,5 +1,22 @@
 # Validação de bancada
 
+## Volume e jingles na ESP32
+
+A placa foi gravada na COM3 com o perfil de alto-falante no D33. O ensaio físico aplica comandos na fila do motor, mede as amostras aceitas pelo driver I2S e registra as alturas no visor. Cada medição usa 48.000 amostras e remove a média do PWM. [Procedimento](../../tests/board/audio/README.md) · [captura serial](evidencias/audio-esp32.txt).
+
+| Som | Volume 63 após oito apertos em − | Volume 127 | Alturas observadas |
+| --- | ---: | ---: | --- |
+| Nota | 14,234 | 28,687 | Dó5 |
+| Acorde | 10,050 | 20,254 | Dó5, Mi5 e Sol5 no mesmo quadro |
+
+O RMS digital caiu para cerca de 49,6% nas duas comparações. *Bate o Sino* e *Noite Feliz* percorreram as sequências de alturas esperadas. As respectivas janelas de um segundo apresentaram RMS de 28,626 e 28,685 passos PWM. Ao terminar o segundo jingle, o visor registrou todas as vozes inativas e o RMS foi zero. O teste exercitou o caminho musical a partir de eventos injetados. A escuta subjetiva e a comparação de pressão sonora com o buzzer dependem de uma verificação acústica. Nível acústico em dB SPL: Não medido (instrumento/componente ausente na bancada).
+
+| Partida de uso normal | Blocos de 96 amostras | Média (µs) | Máximo (µs) | Blocos ≥ 2.000 µs |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 64 | 230 | 306 | 0 |
+| 2 | 64 | 229 | 306 | 0 |
+| 3 | 64 | 229 | 306 | 0 |
+
 ## Alto-falante autônomo e visor (2026-12-01)
 
 O usuário ouviu som baixo no primeiro teste com resistor em série e relatou melhora ao aumentar o ciclo de trabalho. Depois aprovou o visor, mas relatou notas inaudíveis com o perfil de arpejo. O firmware daquele perfil alternava uma frequência por vez e o acorde incluía três notas repetidas uma oitava acima. A causa acústica do silêncio naquela montagem ficou indeterminada.

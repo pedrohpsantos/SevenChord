@@ -16,7 +16,7 @@
 
 ## Montagem e reprodução
 
-![ESP32 DevKit na protoboard com teclas e buzzer à época da foto](montagem-devkit.jpg)
+![ESP32 DevKit na protoboard com teclas e buzzer à época da foto](evidencias/montagem-devkit.jpg)
 
 A foto mostra a montagem com buzzer. Para o ensaio do falante, a rota prevista é D33 → resistor de 470 Ω em série → falante de 8 Ω / 0,5 W → GND. O valor instalado deve ser conferido na montagem. Alimente a ESP32 pelo USB e o joystick em 3,3 V. O [mapa da placa](hardware-assumptions.md) detalha pinos, alimentação e opcionais.
 
@@ -50,7 +50,7 @@ Rode `scripts/dev.ps1 verify` no PowerShell e, para o cenário de enlace, `sim-b
 | 4 · Falha de entrada | Injetar pressão sem evento de soltura e avançar o relógio além do timeout. | `test_engine` verifica o encerramento da nota travada. Em outro teste, `test_hysteresis_under_oscillation` cobre ruído próximo da fronteira do joystick. |
 | 5 · Perda e retomada | Derrubar o enlace com notas ativas, reconectar e tocar outra tecla. Esperam-se limpeza, CC 123 e novas notas. | Roteiro QEMU e teste de flutuação do enlace. Android recebeu notificações reais em bancada. A repetição com o perfil combinado e som local segue pendente. |
 | 6 · Sobrecarga e reinício | Saturar fila, emitir solturas e deixar a fila drenar. Reiniciar a placa. Esperam-se zero notas presas e nova inicialização. | Testes de congestionamento e de 300.000 eventos com contador de tempo circular. Há registro físico de boot e brown-outs na sessão BLE. |
-| 7 · Melodias opcionais | Segurar o centro por 3 s e soltar. Repetir para a segunda melodia. Pressionar uma tecla para retomar a execução manual. | `test_jingle` verifica notas, pausas, limites e fim de ambos os trechos. A escuta desses trechos e o cancelamento pelo teclado na montagem atual dependem de ensaio humano. |
+| 7 · Melodias opcionais | Segurar o centro por 3 s e soltar. Repetir para a segunda melodia. Pressionar uma tecla para retomar a execução manual. | `test_jingle` verifica notas, pausas, limites e fim de ambos os trechos. Os dois trechos foram acionados e concluídos na placa por eventos injetados, com as alturas verificadas e retorno ao silêncio. A avaliação de ouvido e o cancelamento por tecla física seguem pendentes. |
 
 ## Métricas e evidências
 
@@ -58,7 +58,7 @@ Rode `scripts/dev.ps1 verify` no PowerShell e, para o cenário de enlace, `sim-b
 2. **Robustez.** Meta do teste de tempestade: zero notas presas e zero solturas órfãs. Uma sequência reprodutível de 300.000 eventos, semente `0x12345678`, com comparação entre motor e modelo do receptor a cada evento. O teste passou. O QEMU realiza um ensaio independente de queda de enlace com o firmware. A mesma semente reproduz a mesma trajetória.
 3. **Prazo físico.** O firmware cronometra 64 blocos durante o acorde de partida. Meta de síntese por bloco inferior a 2.000 µs. Inclui interrupções e exclui espera pelo DMA. O log `boot render` registra média, máximo e total fora do prazo. Repetir três boots na mesma alimentação. A duração de um bloco não mede latência ponta a ponta. Ver resultados efetivamente coletados na [bancada](bench-validation.md).
 
-A [saída dos testes e do simulador](evidencias-audio.txt) acompanha estes resultados. A coleta dos blocos na revisão atual segue pendente enquanto a COM3 estiver ocupada.
+A [saída dos testes e do simulador](evidencias/audio-host-qemu.txt) acompanha estes resultados. Na placa, em três partidas, 192 de 192 blocos terminaram antes de 2 ms. O máximo foi 306 µs. A [captura física](evidencias/audio-esp32.txt) também registra volume, alturas e o retorno ao silêncio após os jingles.
 
 ## Roteiro de vídeo · 10 a 12 minutos
 
