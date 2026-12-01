@@ -102,7 +102,9 @@ esp_err_t sc_buzzer_init(void)
     }
     const esp_err_t err = hw_init();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "LEDC init failed: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "sound output init failed: %s", esp_err_to_name(err));
+        vSemaphoreDelete(s_mutex);
+        s_mutex = NULL;
         return err;
     }
     hw_stop();

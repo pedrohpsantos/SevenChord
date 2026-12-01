@@ -13,6 +13,9 @@
 #include "sc_config.h"
 #include "sc_debug.h"
 #include "sdkconfig.h"
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+#include "sc_live_view.h"
+#endif
 
 #if CONFIG_SEVENCHORD_BLE
 #include "esp_ble_midi.h"
@@ -28,7 +31,9 @@ static const char *TAG = "sc_midi_tx";
 static sc_txq_t s_q;
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
 static sc_arp_t s_arp;
+#endif
 static volatile bool s_link_up;
 static uint32_t s_send_errors;
 static uint32_t s_lock_failures;
@@ -91,6 +96,7 @@ static size_t drain(sc_midi_msg_t *out, size_t max)
     return n;
 }
 
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
 static void update_arp(const sc_midi_msg_t *m)
 {
     switch (m->type) {
@@ -104,6 +110,8 @@ static void update_arp(const sc_midi_msg_t *m)
     default: break;
     }
 }
+
+#endif
 
 /* Hand a batch to the transport (BLE, or the log in the simulation). */
 static bool transmit(const sc_midi_msg_t *batch, size_t n)
@@ -253,9 +261,11 @@ static void diag_report(void)
 static void midi_tx_task(void *arg)
 {
     (void)arg;
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
     uint32_t last_ms = sc_now_ms();
+#endif
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
-    uint32_t last_diag_ms = last_ms;
+    uint32_t last_diag_ms = sc_now_ms();
 #endif
 
     for (;;) {
@@ -264,9 +274,11 @@ static void midi_tx_task(void *arg)
         sc_midi_msg_t batch[TX_BATCH];
         size_t n;
         while ((n = drain(batch, TX_BATCH)) > 0) {
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
             for (size_t i = 0; i < n; i++) {
                 update_arp(&batch[i]);
             }
+#endif
             if (s_link_up) {
                 const bool sent = transmit(batch, n);
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
@@ -292,7 +304,10 @@ static void midi_tx_task(void *arg)
         s_input_us = 0;
 #endif
 
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE || CONFIG_SEVENCHORD_DIAG_INPUT_LOG
         const uint32_t now = sc_now_ms();
+#endif
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
         float hz = sc_arp_tick(&s_arp, now - last_ms); /* keep the arpeggio clock running */
 #if !CONFIG_SEVENCHORD_BUZZER_ARPEGGIO
         hz = 0.0f; /* status beeps only */
@@ -303,7 +318,11 @@ static void midi_tx_task(void *arg)
         }
 #endif
         sc_buzzer_music(hz);
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+        sc_live_view_pitch(hz > 0.0f ? (int)sc_arp_current_note(&s_arp) : -1);
+#endif
         last_ms = now;
+#endif
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
         if (now - last_diag_ms >= DIAG_PERIOD_MS) {
             last_diag_ms = now;
@@ -316,10 +335,12 @@ static void midi_tx_task(void *arg)
 esp_err_t sc_midi_tx_start(void)
 {
     sc_txq_init(&s_q);
+#if !CONFIG_SEVENCHORD_SPEAKER_TONE
     sc_arp_init(&s_arp, CONFIG_SEVENCHORD_ARP_STEP_MS);
     if (!sc_arp_set_octave_shift(&s_arp, CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT)) {
         ESP_LOGW(TAG, "invalid buzzer octave shift %d, using 0", CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT);
     }
+#endif
     s_lock = xSemaphoreCreateMutex();
     if (s_lock == NULL) {
         return ESP_ERR_NO_MEM;
