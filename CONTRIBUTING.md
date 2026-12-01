@@ -1,9 +1,7 @@
 # Como contribuir
 
 O SevenChord é um projeto acadêmico (Fundamentos de Sistemas Embarcados, UnB/FCTE) mantido por um grupo de quatro pessoas.
-Este guia diz como mudar o repositório sem quebrar o que já foi validado na placa. As regras que valem para quem edita
-o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](CLAUDE.md); o passo a passo de ambiente está em
-[`DEVELOPMENT.md`](DEVELOPMENT.md).
+As regras de colaboração e engenharia estão neste guia. A instalação e os comandos estão no [guia de desenvolvimento](DEVELOPMENT.md).
 
 ## Antes de começar
 
@@ -33,6 +31,8 @@ o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](C
 4. Valores de prioridade, pilha, fila e calibração só mudam **com medição**, registrada em `docs/engineering/`.
 5. **Nunca invente uma medição.** O que não foi medido fica como "Não medido" nos documentos.
 6. Nunca ative Secure Boot nem Flash Encryption, nunca grave eFuses, nunca desligue o detector de brown-out.
+
+Antes de gravar em uma placa diferente, confira o chip e a flash com `dev.ps1 chip-info -Port COMx`. Faça capturas seriais com duração definida. O motor é o único escritor do estado musical. Mantenha as dependências de hardware fora do núcleo e confira os testes de ausência de notas presas antes de alterar filas ou transporte.
 
 ## O que precisa passar
 
