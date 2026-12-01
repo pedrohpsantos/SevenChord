@@ -22,4 +22,4 @@
 | [scripts](../../scripts/) | Comandos PowerShell para desenvolver, testar e gravar. |
 | [evidencias](evidencias/) | Foto da montagem e saídas selecionadas de ensaios identificados pela origem. |
 
-Os arquivos `sdkconfig.*` na raiz definem os perfis reproduzíveis. Para o instrumento com o falante, use `./scripts/dev.ps1 speaker-build` ou `./scripts/dev.ps1 speaker-flash -Port COM3`. O perfil combinado de áudio e rádio para a apresentação está descrito no [relatório acadêmico](trabalho-final.md).
+O ESP-IDF lê a base `sdkconfig.defaults` na raiz. As variações ficam em [profiles](../../profiles/). Para o instrumento com o falante, use `./scripts/dev.ps1 speaker-build` ou `./scripts/dev.ps1 speaker-flash -Port COM3`. O perfil combinado de áudio e rádio para a apresentação está descrito no [relatório acadêmico](trabalho-final.md).

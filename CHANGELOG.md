@@ -26,7 +26,7 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
   normal, baixo = menor, esquerda = sustenido, direita = bemol); clique curto alterna acorde ↔ nota seca; clique longo
   entra e sai da palhetada.
 - **Volume:** teto configurável (112 por padrão) e bipes de feedback no buzzer (agudo no "+", grave no "−", dois graves no limite).
-- **Som no PC pelo cabo USB:** espelho serial das mensagens MIDI e `dev.ps1 pc-synth`; perfil só-cabo (`sdkconfig.cable`).
+- **Som no PC pelo cabo USB:** espelho serial das mensagens MIDI e `dev.ps1 pc-synth`; perfil só-cabo (`profiles/sdkconfig.cable`).
 - Buzzer: toque de boot, uma oitava acima, volume reduzido (8 % de duty) e mudo enquanto um host BLE está conectado.
 
 ### Corrigido

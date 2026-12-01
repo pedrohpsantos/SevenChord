@@ -34,10 +34,10 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes e cordas (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador (`sc_arp`), debounce (`sc_debounce`), hit (`sc_hit`).
 - `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
 - `tests/host/` — testes do core executados no PC.
-- `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
+- `sdkconfig.defaults` (padrão), `profiles/sdkconfig.qemu` (simulação) e `profiles/sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
 - `tests/tools/` — testes em Python das ferramentas e do oráculo da simulação (`tools/sim_check.py`).
 - `.gitlab-ci.yml` (CI), `.clang-format`, `.clang-tidy`, `pyproject.toml` (ruff e pytest), `requirements-dev.txt` (ferramentas fixadas), `.githooks/` (pré-commit), `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
-- `tools/` — captura serial com limite de tempo, monitores BLE MIDI e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/checklist-usuario.md`.
+- `tools/` — captura serial com limite de tempo, monitores BLE MIDI e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/next-steps.md`.
 - `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
 ## Restrições (não violar)

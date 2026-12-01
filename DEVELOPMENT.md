@@ -90,7 +90,7 @@ python $env:IDF_PATH\tools\idf_tools.py install qemu-xtensa   # uma vez; baixa o
 .\scripts\dev.ps1 sim-build
 .\scripts\dev.ps1 sim
 ```
-`sim` imprime as estatísticas do fluxo MIDI e termina com `PASS` ou uma lista de `FAIL`. O log fica em `build-qemu\sim-run.log`. O perfil usa `sdkconfig.defaults` mais `sdkconfig.qemu`, em `build-qemu\`.
+`sim` imprime as estatísticas do fluxo MIDI e termina com `PASS` ou uma lista de `FAIL`. O log fica em `build-qemu\sim-run.log`. O perfil usa `sdkconfig.defaults` mais `profiles/sdkconfig.qemu`, em `build-qemu\`.
 
 ## Variante com todos os recursos opcionais (só para checar a compilação)
 ```powershell
@@ -105,7 +105,7 @@ idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAUL
 ```
 
 ## Som no PC sem Bluetooth
-O firmware espelha cada mensagem MIDI na serial USB (`~M ...`). `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows. Não use junto com outro programa na mesma COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
+O firmware espelha cada mensagem MIDI na serial USB (`~M ...`). `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows. Não use junto com outro programa na mesma COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/next-steps.md`.
 
 ## Qualidade e CI
 `.\scripts\dev.ps1 verify` roda tudo que não precisa da placa: testes de host, testes com AddressSanitizer + UndefinedBehaviorSanitizer (clang), testes das ferramentas Python (pytest), `lint` (clang-format, clang-tidy no núcleo e ruff) e a cobertura do núcleo (falha abaixo de 98 % das linhas ou 95 % dos ramos). Cada uma também existe sozinha: `test`, `test-san`, `test-tools`, `lint`, `format-check`, `coverage`; `format` corrige a formatação. As ferramentas Python (inclusive o `clang-format`) ficam fixadas em `requirements-dev.txt` e são instaladas em `build-tools\venv`; o `clang-tidy` e o compilador clang dos sanitizers vêm do MSYS2 (`SEVENCHORD_CLANG_DIR`, padrão `C:\msys64\clang64\bin`).
@@ -113,28 +113,28 @@ O firmware espelha cada mensagem MIDI na serial USB (`~M ...`). `.\scripts\dev.p
 O `.gitlab-ci.yml` roda os mesmos comandos no GitLab, só em merge requests, tags e execução manual (a turma ficou sem minutos de CI em 2026-11-27; sem eles, use `dev.ps1 verify`): formatação e lint, testes, sanitizers, cobertura, testes das ferramentas, build de todos os perfis do firmware e a simulação QEMU). `git config core.hooksPath .githooks` liga o hook que recusa commit com arquivo mal formatado. Regras de contribuição: `CONTRIBUTING.md`.
 
 ## Perfil só-cabo
-`.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`sdkconfig.cable`, `build-cable\`), com o arpejo do buzzer desligado (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
+`.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`profiles/sdkconfig.cable`, `build-cable\`), com o arpejo do buzzer desligado (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
 
 ## Som local ao ligar
 
 O perfil de áudio autônomo toca no D33 assim que a placa recebe energia. No modo **Acorde**, segurar Dó sustenta Dó, Mi e Sol juntos. O clique curto no joystick seleciona **Nota**, que toca apenas a fundamental. O clique longo alterna a palhetada. O volume das notas e dos bipes começa no teto digital (127). Cada pressão em − ou + altera oito unidades, entre 0 e 127. Reiniciar restaura o máximo.
 
-**Escolha do transdutor.** Para o falante de 8 Ω e 0,5 W, use `sdkconfig.speaker` sobre `sdkconfig.local-audio`. Deixe o resistor em série entre D33 e o falante, com o retorno no GND. Para o buzzer passivo, `sdkconfig.local-audio` sozinho usa o mesmo misturador com as notas uma oitava acima. A separação em perfis permite otimizar o registro sem aumentar a corrente do pino. Desligue a alimentação antes de trocar a peça. Um transdutor por vez.
+**Escolha do transdutor.** Para o falante de 8 Ω e 0,5 W, use `profiles/sdkconfig.speaker` sobre `profiles/sdkconfig.local-audio`. Deixe o resistor em série entre D33 e o falante, com o retorno no GND. Para o buzzer passivo, `profiles/sdkconfig.local-audio` sozinho usa o mesmo misturador com as notas uma oitava acima. A separação em perfis permite otimizar o registro sem aumentar a corrente do pino. Desligue a alimentação antes de trocar a peça. Um transdutor por vez.
 
 Em uma pasta de build já usada com as configurações anteriores, o ESP-IDF conserva os valores gerados. Para reproduzir o perfil atualizado, use uma pasta de build nova com seu próprio caminho de SDKCONFIG ou guarde o sdkconfig gerado da pasta antiga antes de recompilar. A configuração esperada para ambos é volume inicial e máximo iguais a 127.
 
 Gravação do buzzer no PowerShell com o ESP-IDF ativado:
 
 ```powershell
-idf.py -B build-local-audio -D SDKCONFIG=build-local-audio/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio' -p COM3 build flash
+idf.py -B build-local-audio -D SDKCONFIG=build-local-audio/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio' -p COM3 build flash
 ```
 
 ### Gravação e uso do alto-falante
 
-Para o alto-falante de 8 Ω com o resistor em série, acrescente `sdkconfig.speaker`. A ESP32 mistura três vozes no D33. Basta alimentar a placa pelo USB para tocar. Ao ligar, ouve-se uma breve tríade de teste (Dó5, Mi5 e Sol5). Segure Dó para sustentar as três notas juntas. Com a tecla pressionada, empurre o joystick para baixo para ouvir Dó menor (Dó5, Mi♭5 e Sol5). Ao soltar a tecla, as vozes param. Um clique curto alterna para o modo Nota. Um clique longo alterna a palhetada. Na palhetada, as seis zonas acionam fundamental, terça e quinta duas vezes na mesma oitava. Os botões de volume ajustam a amplitude digital da mistura. No perfil do falante, o ganho do acorde acompanha a folga até o pico de saída. Ao ligar, o volume começa no máximo (127). Desligue a placa antes de trocar o componente.
+Para o alto-falante de 8 Ω com o resistor em série, acrescente `profiles/sdkconfig.speaker`. A ESP32 mistura três vozes no D33. Basta alimentar a placa pelo USB para tocar. Ao ligar, ouve-se uma breve tríade de teste (Dó5, Mi5 e Sol5). Segure Dó para sustentar as três notas juntas. Com a tecla pressionada, empurre o joystick para baixo para ouvir Dó menor (Dó5, Mi♭5 e Sol5). Ao soltar a tecla, as vozes param. Um clique curto alterna para o modo Nota. Um clique longo alterna a palhetada. Na palhetada, as seis zonas acionam fundamental, terça e quinta duas vezes na mesma oitava. Os botões de volume ajustam a amplitude digital da mistura. No perfil do falante, o ganho do acorde acompanha a folga até o pico de saída. Ao ligar, o volume começa no máximo (127). Desligue a placa antes de trocar o componente.
 
 ```powershell
-idf.py -B build-speaker -D SDKCONFIG=build-speaker/sdkconfig.tone -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio;sdkconfig.speaker' -p COM3 build flash
+idf.py -B build-speaker -D SDKCONFIG=build-speaker/sdkconfig.tone -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker' -p COM3 build flash
 ```
 
 ### Jingles no instrumento
@@ -152,12 +152,12 @@ O [visor público do SevenChord](https://sevenchord-visor.vercel.app/) está dis
 **Se o som estiver baixo ou ausente:** escute primeiro o acorde curto ao ligar. Depois segure Dó no modo Acorde e aperte +. Se o visor mostrar as três notas e continuar em silêncio, desligue a alimentação e confira o caminho D33 → resistor em série → falante → GND. A leitura digital de D33 no log de inicialização permite distinguir uma saída parada de uma saída que está comutando. O volume acústico também depende do falante, do resistor e de suas conexões.
 
 ## Perfil de hardware
-`.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
+`.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`profiles/sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
 
 ## Modo de bancada e ferramentas de PC
 Para validar o BLE MIDI e o motor com a placa nua (sem teclas, joystick nem buzzer):
 ```powershell
-.\scripts\dev.ps1 bench-build                 # build-bench\, com sdkconfig.defaults + sdkconfig.bench
+.\scripts\dev.ps1 bench-build                 # build-bench\, com sdkconfig.defaults + profiles/sdkconfig.bench
 .\scripts\dev.ps1 bench-flash -Port COM3      # grava a build de bancada
 .\scripts\dev.ps1 log -Port COM3 -Seconds 120 -Reset -LogFile bench.log   # captura serial com limite de tempo
 ```

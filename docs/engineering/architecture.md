@@ -2,7 +2,7 @@
 
 ## Alto-falante autônomo no D33 (2026-12-01)
 
-No perfil `sdkconfig.speaker`, BUTTON sustenta a fundamental, a terça e a quinta em posição fundamental, sem duplicação na oitava superior. A variação menor baixa a terça um semitom. O acidente desloca as três vozes. NOTE mantém só a fundamental. STRUM conserva seis zonas físicas; as três últimas repetem os graus das três primeiras. Repetir um grau renova sua duração.
+No perfil `profiles/sdkconfig.speaker`, BUTTON sustenta a fundamental, a terça e a quinta em posição fundamental, sem duplicação na oitava superior. A variação menor baixa a terça um semitom. O acidente desloca as três vozes. NOTE mantém só a fundamental. STRUM conserva seis zonas físicas; as três últimas repetem os graus das três primeiras. Repetir um grau renova sua duração.
 
 O motor publica alturas e volume em uma fila de uma posição. O misturador usa três acumuladores de fase a **48 kHz**. O perfil do buzzer usa uma senoide com terceiro harmônico de 4,5%. O perfil do falante usa uma onda arredondada pré-calculada por voz, com mais harmônicos ímpares. Após a soma, uma curva suave eleva sinais intermediários preservando a amplitude dos picos e o silêncio. Os níveis de cada voz percorrem uma rampa de **256 amostras (5,33 ms)** em ataques, solturas e ajustes de ganho. Trocar a altura preserva a fase. O ganho inicial é repartido entre as vozes. No perfil do falante, o misturador examina blocos de 32 amostras e interpola o ganho da componente alternada dentro da margem dos picos adjacentes. O reforço chega a 1,8× quando há margem, com ganho unitário para uma voz. O processamento antecipa até 64 amostras (1,33 ms). O falante toca a música e o acorde de partida uma oitava acima da referência do motor. O visor indica as alturas emitidas.
 
@@ -94,7 +94,7 @@ flowchart TB
 ## Parâmetros do Kconfig (`idf.py menuconfig` > SevenChord)
 | Grupo | Opções (padrão) |
 |---|---|
-| Recursos | `SEVENCHORD_BLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
+| Recursos | `SEVENCHORD_BLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `profiles/sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
 | Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 26; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
 | Palhetada | centro 2048, zona morta 300, histerese 60, `IIR_SHIFT` 1, velocidade mín./máx. 10/200 (décimos de código/ms), velocity 20..127 |
 | Motor | canal MIDI 0, passo de volume 8, volume inicial 100, Program Change 0, velocity do BUTTON 100, timeout de nota 10000 ms, sustain da palhetada 800 ms |
@@ -108,10 +108,10 @@ Todos os valores de calibração são **iniciais**, não medidos.
 - `CONFIG_FREERTOS_HZ=1000` está nos defaults: a amostragem de 1 ms do joystick depende dele (há `_Static_assert` no código).
 - `REQUIRES` do `main` lista sempre os componentes BLE: o CMake avalia `REQUIRES` antes do sdkconfig; só as fontes (`sevenchord_ble.c`) dependem do Kconfig.
 - O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`; o serviço GATT BLE-MIDI é registrado em `main/sevenchord_ble.c` com `esp_ble_conn_add_svc()` (ver `setup.md`).
-- Os autotestes e a simulação **não** dependem de hardware, mas o QEMU da Espressif não emula Bluetooth, ADC nem LEDC: o perfil de simulação (`sdkconfig.qemu`) troca esses drivers por um script e por logs.
+- Os autotestes e a simulação **não** dependem de hardware, mas o QEMU da Espressif não emula Bluetooth, ADC nem LEDC: o perfil de simulação (`profiles/sdkconfig.qemu`) troca esses drivers por um script e por logs.
 
 ## Modo de bancada e telemetria
-- `SEVENCHORD_BENCH_SCRIPT` (perfil `sdkconfig.bench`) existe para exercitar motor, fila e BLE MIDI reais com a placa nua. O roteiro injeta eventos nas mesmas filas que os drivers usam; ele não valida teclas, ADC nem buzzer.
+- `SEVENCHORD_BENCH_SCRIPT` (perfil `profiles/sdkconfig.bench`) existe para exercitar motor, fila e BLE MIDI reais com a placa nua. O roteiro injeta eventos nas mesmas filas que os drivers usam; ele não valida teclas, ADC nem buzzer.
 - `SEVENCHORD_DIAG_INPUT_LOG` registra a cada 10 s os contadores da `sc_txq`, a pilha livre mínima de cada tarefa (registro em `sc_app_register_task`) e a latência **interna** (da criação do evento até o retorno de `esp_ble_midi_send_multi`). Ela não inclui ISR, debounce nem o intervalo de conexão BLE e não substitui a latência externa.
 - O motivo do último reset é registrado no boot (`reset reason`).
 - O buzzer fixa o relógio APB do LEDC. Com a seleção automática, o timer de 10 bits usava 1 MHz e não gerava notas acima de ~976 Hz (achado na bancada).
@@ -136,4 +136,4 @@ Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variaçã
 - Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
 - `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
 - **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.
-- **Perfil só-cabo** (`sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e arpejo do buzzer desligado; o PC toca pelo espelho serial. O firmware padrão continua com BLE.
+- **Perfil só-cabo** (`profiles/sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e arpejo do buzzer desligado; o PC toca pelo espelho serial. O firmware padrão continua com BLE.
