@@ -102,6 +102,15 @@ sc_err_t sc_chord_strings_ex(sc_chord_t chord, sc_quality_t quality, int shift,
  */
 float sc_midi_note_freq_hz(uint8_t note);
 
+/**
+ * Compute a frequency-compensated LEDC PWM duty for a passive buzzer.
+ *
+ * Boosts lower notes (up to 33 % duty, where 3rd/6th/9th harmonics vanish) so the fundamental has
+ * body, tapers high notes approaching the buzzer's ~2.2 kHz mechanical resonance, and scales by
+ * MIDI volume (0..127, referenced to 100). Returns 0 when silent or any input is invalid.
+ */
+uint16_t sc_buzzer_duty_for_hz(float hz, uint8_t volume, uint8_t base_duty_pct, uint16_t max_duty);
+
 #ifdef __cplusplus
 }
 #endif

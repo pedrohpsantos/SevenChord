@@ -5,6 +5,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
+#include "sevenchord_core.h"
 #include "sevenchord_pins.h"
 
 #if !CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
@@ -15,9 +16,11 @@ static const char *TAG = "sc_buzzer";
 
 #define BUZZER_MIN_HZ 20.0f
 #define BUZZER_MAX_HZ 20000.0f
+#define BUZZER_MAX_DUTY ((uint16_t)((1u << 10) - 1u))
 
 static SemaphoreHandle_t s_mutex;
 static float s_applied_hz = -1.0f; /* last music frequency actually driven; -1 = unknown */
+static uint16_t s_applied_duty;
 
 #if !CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
 
@@ -25,8 +28,6 @@ static float s_applied_hz = -1.0f; /* last music frequency actually driven; -1 =
 #define BUZZER_TIMER LEDC_TIMER_0
 #define BUZZER_CHANNEL LEDC_CHANNEL_0
 #define BUZZER_DUTY_BITS LEDC_TIMER_10_BIT
-/* A passive buzzer is loudest at 50 % duty; a smaller duty is quieter at the same pitch. */
-#define BUZZER_DUTY ((((1u << 10) - 1u) * CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT) / 100u)
 
 static esp_err_t hw_init(void)
 {
@@ -60,11 +61,11 @@ static void hw_stop(void)
     (void)ledc_stop(BUZZER_MODE, BUZZER_CHANNEL, 0);
 }
 
-static void hw_play(uint32_t hz)
+static void hw_play(uint32_t hz, uint16_t duty)
 {
     esp_err_t err = ledc_set_freq(BUZZER_MODE, BUZZER_TIMER, hz);
     if (err == ESP_OK) {
-        err = ledc_set_duty(BUZZER_MODE, BUZZER_CHANNEL, BUZZER_DUTY);
+        err = ledc_set_duty(BUZZER_MODE, BUZZER_CHANNEL, duty);
     }
     if (err == ESP_OK) {
         err = ledc_update_duty(BUZZER_MODE, BUZZER_CHANNEL);
@@ -87,8 +88,9 @@ static void hw_stop(void)
     ESP_LOGI(TAG, "SIM buzzer: silent");
 }
 
-static void hw_play(uint32_t hz)
+static void hw_play(uint32_t hz, uint16_t duty)
 {
+    (void)duty;
     ESP_LOGI(TAG, "SIM buzzer: %u Hz", (unsigned)hz);
 }
 
@@ -103,13 +105,15 @@ esp_err_t sc_buzzer_init(void)
     const esp_err_t err = hw_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LEDC init failed: %s", esp_err_to_name(err));
+        vSemaphoreDelete(s_mutex);
+        s_mutex = NULL;
         return err;
     }
     hw_stop();
     return ESP_OK;
 }
 
-void sc_buzzer_music(float hz)
+void sc_buzzer_music(float hz, uint8_t volume)
 {
     if (s_mutex == NULL) {
         return;
@@ -118,14 +122,19 @@ void sc_buzzer_music(float hz)
     if (xSemaphoreTake(s_mutex, 0) != pdTRUE) {
         return;
     }
-    if (hz != s_applied_hz) {
-        if (hz >= BUZZER_MIN_HZ && hz <= BUZZER_MAX_HZ) {
-            hw_play((uint32_t)(hz + 0.5f));
-        } else {
+    const bool audible = (hz >= BUZZER_MIN_HZ && hz <= BUZZER_MAX_HZ);
+    const uint16_t duty =
+        audible ? sc_buzzer_duty_for_hz(hz, volume, CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, BUZZER_MAX_DUTY) : 0u;
+    if (duty == 0u) {
+        if (s_applied_hz != 0.0f || s_applied_duty != 0u) {
             hw_stop();
-            hz = 0.0f;
+            s_applied_hz = 0.0f;
+            s_applied_duty = 0u;
         }
+    } else if (hz != s_applied_hz || duty != s_applied_duty) {
+        hw_play((uint32_t)(hz + 0.5f), duty);
         s_applied_hz = hz;
+        s_applied_duty = duty;
     }
     xSemaphoreGive(s_mutex);
 }
@@ -137,7 +146,9 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
     }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     for (size_t i = 0; i < count; i++) {
-        hw_play(pattern[i].hz);
+        const uint16_t duty = sc_buzzer_duty_for_hz((float)pattern[i].hz, CONFIG_SEVENCHORD_VOLUME_INIT,
+                                                    CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, BUZZER_MAX_DUTY);
+        hw_play(pattern[i].hz, duty);
         vTaskDelay(pdMS_TO_TICKS(pattern[i].on_ms));
         hw_stop();
         if (pattern[i].off_ms > 0) {
@@ -145,5 +156,6 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
         }
     }
     s_applied_hz = -1.0f; /* force the music path to re-drive the buzzer */
+    s_applied_duty = 0u;
     xSemaphoreGive(s_mutex);
 }

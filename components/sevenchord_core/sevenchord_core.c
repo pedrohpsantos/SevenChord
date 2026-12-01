@@ -85,3 +85,29 @@ float sc_midi_note_freq_hz(uint8_t note)
     }
     return 440.0f * powf(2.0f, ((float)note - 69.0f) / 12.0f);
 }
+
+uint16_t sc_buzzer_duty_for_hz(float hz, uint8_t volume, uint8_t base_duty_pct, uint16_t max_duty)
+{
+    if (hz <= 0.0f || volume == 0u || base_duty_pct == 0u || max_duty == 0u) {
+        return 0u;
+    }
+    const uint8_t vol = (volume > 127u) ? 127u : volume;
+    float scale = 1.0f;
+    if (hz < 1050.0f) {
+        scale = 1050.0f / hz;
+        if (scale > 2.4f) {
+            scale = 2.4f;
+        }
+    } else if (hz > 1150.0f) {
+        scale = 1150.0f / hz;
+        if (scale < 0.5f) {
+            scale = 0.5f;
+        }
+    }
+    float pct = (float)base_duty_pct * scale * ((float)vol / 100.0f);
+    if (pct > 33.0f) {
+        pct = 33.0f;
+    }
+    const uint32_t raw = (uint32_t)((pct * (float)max_duty) / 100.0f + 0.5f);
+    return (raw == 0u) ? 1u : (uint16_t)raw;
+}

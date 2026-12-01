@@ -204,6 +204,50 @@ static void test_octave_shift(void)
     CHECK(sc_arp_tick(&a, 100) == 0.0f);
 }
 
+static void test_gate_and_just_intonation(void)
+{
+    sc_arp_t a;
+    sc_arp_init(&a, 55);
+    CHECK(!sc_arp_set_gate_ms(NULL, 6));
+    CHECK(!sc_arp_set_gate_ms(&a, 55));
+    CHECK(!sc_arp_set_gate_ms(&a, 80));
+    CHECK(sc_arp_set_gate_ms(&a, 6));
+    sc_arp_set_just_intonation(NULL, true);
+    sc_arp_set_just_intonation(&a, true);
+
+    /* Single note stays continuous (no articulation gap) and uses exact 12-TET. */
+    sc_arp_note_on(&a, 69);
+    CHECK_NEAR(sc_arp_tick(&a, 52), 440.0, 0.001);
+    CHECK_NEAR(sc_arp_tick(&a, 2), 440.0, 0.001);
+
+    /* Major chord: pure 5:4 major third, 3:2 fifth, and upper octave ratios + 6 ms articulation gap. */
+    sc_arp_clear(&a);
+    sc_arp_note_on(&a, 64); /* E4 pushed before C4 to verify min-note search */
+    sc_arp_note_on(&a, 60); /* C4 */
+    sc_arp_note_on(&a, 67); /* G4 */
+    sc_arp_note_on(&a, 72); /* C5 */
+    const double c4 = sc_midi_note_freq_hz(60);
+    CHECK_NEAR(sc_arp_tick(&a, 0), c4 * 1.25, 0.01); /* pure 5:4 major 3rd */
+    CHECK(sc_arp_tick(&a, 49) == 0.0f);              /* inside final 6 ms gate */
+    CHECK_NEAR(sc_arp_tick(&a, 6), c4, 0.01);        /* step 1: root */
+    CHECK_NEAR(sc_arp_tick(&a, 55), c4 * 1.5, 0.01); /* step 2: pure 3:2 fifth */
+    CHECK_NEAR(sc_arp_tick(&a, 55), c4 * 2.0, 0.01); /* step 3: pure octave */
+
+    /* Minor third (6:5), fourth (4:3), minor/major sixth (8:5, 5:3), and fallback semitone (2). */
+    sc_arp_clear(&a);
+    CHECK(sc_arp_set_gate_ms(&a, 0));
+    const uint8_t probes[] = {60, 63, 65, 68, 69, 62};
+    const double ratios[] = {1.0, 1.2, 4.0 / 3.0, 1.6, 5.0 / 3.0, 0.0};
+    for (size_t i = 0; i < sizeof(probes); i++) {
+        sc_arp_note_on(&a, probes[i]);
+    }
+    for (size_t i = 0; i < sizeof(probes); i++) {
+        const float f = sc_arp_tick(&a, i == 0 ? 0 : 55);
+        const double expect = (ratios[i] > 0.0) ? (c4 * ratios[i]) : (double)sc_midi_note_freq_hz(probes[i]);
+        CHECK_NEAR(f, expect, 0.02);
+    }
+}
+
 int main(void)
 {
     test_empty_is_silent();
@@ -218,6 +262,7 @@ int main(void)
     test_clear_and_defaults();
     test_null_arguments();
     test_frequencies_match_midi_table();
+    test_gate_and_just_intonation();
 
     TEST_FINISH();
 }

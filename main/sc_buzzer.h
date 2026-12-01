@@ -25,8 +25,11 @@ typedef struct {
 
 esp_err_t sc_buzzer_init(void);
 
-/** Set the music frequency in Hz; 0 (or out of the audible range) silences it. Never blocks. */
-void sc_buzzer_music(float hz);
+/**
+ * Set the music frequency in Hz and MIDI volume (0..127); 0 Hz (or out of the audible range) or
+ * volume 0 silences it. Never blocks.
+ */
+void sc_buzzer_music(float hz, uint8_t volume);
 
 /** Play a status pattern, blocking until it ends. Takes priority over the music. */
 void sc_buzzer_status(const sc_beep_t *pattern, size_t count);

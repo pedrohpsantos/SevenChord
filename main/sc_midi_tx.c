@@ -32,6 +32,7 @@ static sc_txq_t s_q;
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
 static sc_arp_t s_arp;
+static uint8_t s_volume = CONFIG_SEVENCHORD_VOLUME_INIT;
 static volatile bool s_link_up;
 static uint32_t s_send_errors;
 static uint32_t s_lock_failures;
@@ -102,6 +103,8 @@ static void update_arp(const sc_midi_msg_t *m)
     case SC_MIDI_CC:
         if (m->d1 == SC_MIDI_CC_ALL_NOTES_OFF) {
             sc_arp_clear(&s_arp);
+        } else if (m->d1 == SC_MIDI_CC_VOLUME) {
+            s_volume = m->d2;
         }
         break;
     default: break;
@@ -305,7 +308,7 @@ static void midi_tx_task(void *arg)
             hz = 0.0f; /* a host is playing the real sound: the buzzer would only add noise */
         }
 #endif
-        sc_buzzer_music(hz);
+        sc_buzzer_music(hz, s_volume);
 #if CONFIG_SEVENCHORD_LIVE_VIEW
         const uint8_t cur = sc_arp_current_note(&s_arp);
         sc_live_view_pitch(cur == SC_ARP_NO_NOTE ? -1 : (int)cur);
@@ -323,10 +326,18 @@ static void midi_tx_task(void *arg)
 esp_err_t sc_midi_tx_start(void)
 {
     sc_txq_init(&s_q);
+    s_volume = CONFIG_SEVENCHORD_VOLUME_INIT;
     sc_arp_init(&s_arp, CONFIG_SEVENCHORD_ARP_STEP_MS);
     if (!sc_arp_set_octave_shift(&s_arp, CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT)) {
         ESP_LOGW(TAG, "invalid buzzer octave shift %d, using 0", CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT);
     }
+    if (!sc_arp_set_gate_ms(&s_arp, CONFIG_SEVENCHORD_ARP_GATE_MS)) {
+        ESP_LOGW(TAG, "invalid arp gate %d ms for step %d ms, using 0", CONFIG_SEVENCHORD_ARP_GATE_MS,
+                 CONFIG_SEVENCHORD_ARP_STEP_MS);
+    }
+#if CONFIG_SEVENCHORD_BUZZER_JUST_INTONATION
+    sc_arp_set_just_intonation(&s_arp, true);
+#endif
     s_lock = xSemaphoreCreateMutex();
     if (s_lock == NULL) {
         return ESP_ERR_NO_MEM;

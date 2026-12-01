@@ -209,6 +209,35 @@ static void test_strings_ex_invalid(void)
     }
 }
 
+static void test_buzzer_duty_curve(void)
+{
+    /* Invalid or silent inputs return 0. */
+    CHECK(sc_buzzer_duty_for_hz(0.0f, 100, 8, 1023) == 0);
+    CHECK(sc_buzzer_duty_for_hz(-10.0f, 100, 8, 1023) == 0);
+    CHECK(sc_buzzer_duty_for_hz(523.25f, 0, 8, 1023) == 0);
+    CHECK(sc_buzzer_duty_for_hz(523.25f, 100, 0, 1023) == 0);
+    CHECK(sc_buzzer_duty_for_hz(523.25f, 100, 8, 0) == 0);
+
+    /* Low notes get a fuller fundamental duty; high notes taper off near the ~2.2 kHz resonance. */
+    const uint16_t d_low = sc_buzzer_duty_for_hz(523.25f, 100, 8, 1023);
+    const uint16_t d_mid = sc_buzzer_duty_for_hz(1100.0f, 100, 8, 1023);
+    const uint16_t d_high = sc_buzzer_duty_for_hz(1975.53f, 100, 8, 1023);
+    const uint16_t d_very_low = sc_buzzer_duty_for_hz(200.0f, 100, 8, 1023);
+    const uint16_t d_very_high = sc_buzzer_duty_for_hz(4000.0f, 100, 8, 1023);
+    CHECK(d_very_low >= d_low && d_low > d_mid && d_mid > d_high && d_high >= d_very_high);
+    CHECK(d_very_high > 0);
+
+    /* Volume scaling: louder volume increases duty; very quiet non-zero volume clamps to at least 1. */
+    CHECK(sc_buzzer_duty_for_hz(1100.0f, 50, 8, 1023) < d_mid);
+    CHECK(sc_buzzer_duty_for_hz(1100.0f, 112, 8, 1023) > d_mid);
+    CHECK(sc_buzzer_duty_for_hz(1100.0f, 200, 8, 1023) == sc_buzzer_duty_for_hz(1100.0f, 127, 8, 1023));
+    CHECK(sc_buzzer_duty_for_hz(4000.0f, 1, 1, 10) == 1);
+
+    /* Duty never exceeds 33 % (cancels 3rd/6th/9th harmonics). */
+    const uint16_t d_cap = sc_buzzer_duty_for_hz(200.0f, 127, 30, 1023);
+    CHECK(d_cap <= (uint16_t)((33u * 1023u) / 100u + 1u));
+}
+
 int main(void)
 {
     test_seven_chords();
@@ -224,6 +253,7 @@ int main(void)
     test_strings_ex_invalid();
     test_note_frequency();
     test_chord_frequencies();
+    test_buzzer_duty_curve();
 
     TEST_FINISH();
 }

@@ -26,11 +26,26 @@ typedef struct {
     uint8_t index;
     int8_t octave_shift;
     uint16_t step_ms;
+    uint16_t gate_ms;
+    bool just_intonation;
     uint32_t phase_ms;
 } sc_arp_t;
 
-/** @p step_ms of 0 selects SC_ARP_DEFAULT_STEP_MS. The octave shift starts at 0. */
+/** @p step_ms of 0 selects SC_ARP_DEFAULT_STEP_MS. Octave shift, gate and just intonation start off. */
 void sc_arp_init(sc_arp_t *a, uint16_t step_ms);
+
+/**
+ * Silence the final @p gate_ms of each arpeggio step when 2+ notes are held, giving chord notes a
+ * clean plucked articulation while keeping single notes continuous. Returns false if @p a is NULL
+ * or @p gate_ms >= step_ms.
+ */
+bool sc_arp_set_gate_ms(sc_arp_t *a, uint16_t gate_ms);
+
+/**
+ * When enabled and 2+ notes are held, tune chord intervals relative to the lowest held note using
+ * pure harmonic ratios (5:4 major 3rd, 6:5 minor 3rd, 3:2 fifth) instead of 12-TET.
+ */
+void sc_arp_set_just_intonation(sc_arp_t *a, bool enable);
 
 /**
  * Transpose the frequency returned by sc_arp_tick by @p octaves (frequency x 2^octaves), for a

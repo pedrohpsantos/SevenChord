@@ -287,12 +287,13 @@ menu "SevenChord"
                 A short click switches chord <-> single note; a long press switches the strum mode.
 
         config SEVENCHORD_JOY_JINGLE_HOLD_MS
-            int "Joystick button: hold at least this long to play a December jingle (ms)"
+            int "Joystick button: hold at least this long to play Noite Feliz (ms)"
             range 1500 10000
             default 3000
             help
-                Releasing the joystick button after this duration starts Jingle Bells or Silent
-                Night alternately. Pressing any chord key or clicking stops playback immediately.
+                Releasing the joystick button after this duration starts the Noite Feliz jingle
+                (which can also be started, stopped or looped from the USB live view). Pressing any
+                chord key or clicking stops playback immediately.
 
         config SEVENCHORD_DEBOUNCE_SAMPLES
             int "Button debounce: stable 1 ms samples required"
@@ -350,7 +351,22 @@ menu "SevenChord"
         config SEVENCHORD_ARP_STEP_MS
             int "Buzzer arpeggio step (ms)"
             range 5 1000
-            default 40
+            default 55
+
+        config SEVENCHORD_ARP_GATE_MS
+            int "Buzzer arpeggio articulation gap (ms, 0 = continuous)"
+            range 0 50
+            default 6
+            help
+                Short silence at the end of each chord arpeggio step so strings articulate cleanly.
+                Single notes (NOTE mode and jingles) always sustain continuously with no gap.
+
+        config SEVENCHORD_BUZZER_JUST_INTONATION
+            bool "Tune buzzer chord intervals in just intonation (5:4, 6:5, 3:2)"
+            default y
+            help
+                Eliminates the +13.7 / -15.6 cent 12-TET third error when arpeggiating chords on
+                the passive buzzer. MIDI output and single notes remain standard 12-TET.
 
         config SEVENCHORD_BUZZER_ARPEGGIO
             bool "Buzzer plays the notes (arpeggio)"
