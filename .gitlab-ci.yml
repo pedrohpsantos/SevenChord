@@ -155,11 +155,15 @@ firmware-profile:
   extends: .idf
   parallel:
     matrix:
-      - PROFILE: [cable, hw, bench, qemu]
+      - PROFILE: [cable, hw, bench, qemu, local-audio, speaker, wireless-demo]
   script:
-    - >
-      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$PROFILE" build
+    - |
+      case "$PROFILE" in
+        speaker) overlays="sdkconfig.local-audio;sdkconfig.speaker" ;;
+        wireless-demo) overlays="sdkconfig.local-audio;sdkconfig.speaker;sdkconfig.wireless-demo" ;;
+        *) overlays="sdkconfig.$PROFILE" ;;
+      esac
+      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;$overlays" build
     - idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig size
   artifacts:
     expire_in: 2 weeks
