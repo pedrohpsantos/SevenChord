@@ -1,6 +1,6 @@
-> **Firmware SevenChord (ESP-IDF):** [guia de uso, montagem e evidências](docs/engineering/README.md) · [compilação e simulação](DEVELOPMENT.md).
-> **Validação de bancada** (calibração, latência, teste de 30 min, demonstração): [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md); [auditoria dos requisitos, medições e roteiro do vídeo](docs/engineering/trabalho-final.md).
-> O texto abaixo é o estudo acadêmico do Trabalho 2, mantido sem alterações. Licença do código: [MIT](LICENSE).
+> **SevenChord** · Instrumento musical autônomo com ESP32, joystick e acordes de três notas. [**Abrir o visor ao vivo**](https://sevenchord-visor.vercel.app/)
+> [Usar e montar](docs/engineering/README.md) · [Compilar e gravar](DEVELOPMENT.md) · [Entrega da disciplina e vídeo](docs/engineering/trabalho-final.md) · [Resultados na placa](docs/engineering/bench-validation.md)
+> O estudo acadêmico do Trabalho 2 segue abaixo. [Licença MIT](LICENSE).
 
 # InstaChord+ IC-31 — estudo técnico e proposta SevenChord com ESP32
 

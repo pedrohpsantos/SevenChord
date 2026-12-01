@@ -1,5 +1,13 @@
 # Validação de bancada
 
+## Escuta do falante e perfil de apresentação
+
+O usuário ouviu o falante na versão de uso diário e confirmou que continua mais baixo que o buzzer. O nível inicial e o teto digital são 127. A placa sintetiza as três vozes em conjunto. O RMS da nota já alcançou 28,687 passos em uma escala PWM de 0 a 64, cujo limite teórico para o RMS sem componente contínua é 32. Mesmo com uma forma de onda extrema, o ganho digital restante para essa nota seria de aproximadamente 0,95 dB. Esse cálculo não prevê a resposta acústica do transdutor.
+
+Na montagem prevista, o resistor de 470 Ω limita a corrente de um falante nominal de 8 Ω ligado ao D33. Aumentar a potência acústica de forma substancial requer um estágio amplificador apropriado para 8 Ω e 0,5 W, com limite de ganho. Mantenha o resistor na montagem atual.
+
+O perfil combinado iniciou pela COM3, gerou o acorde de partida (64 blocos, média 240 µs, máximo 502 µs) e anunciou SevenChord. O PC detectou o anúncio nas duas tentativas. As janelas de conexão encerraram sem registro de notificações no PC. Em seguida foi regravado o perfil de uso diário e confirmado o boot. A retomada na montagem final deve ser demonstrada com um receptor que consiga assinar as notificações.
+
 ## Volume e jingles na ESP32
 
 A placa foi gravada na COM3 com o perfil de alto-falante no D33. O ensaio físico aplica comandos na fila do motor, mede as amostras aceitas pelo driver I2S e registra as alturas no visor. Cada medição usa 48.000 amostras e remove a média do PWM. [Procedimento](../../tests/board/audio/README.md) · [captura serial](evidencias/audio-esp32.txt).
@@ -52,7 +60,7 @@ nua** (sem teclas, volume, joystick, buzzer, sensor de impacto nem MPU-6050). Ho
 Android com nRF Connect. Alimentação: USB do notebook. Nada abaixo foi estimado: o que não foi
 medido está marcado.
 
-Como a placa estava nua, usei o **modo de bancada** (`sdkconfig.bench`, `dev.ps1 bench-build` e
+Como a placa estava nua, usei o **modo de bancada** (`profiles/sdkconfig.bench`, `dev.ps1 bench-build` e
 `bench-flash`): um roteiro em loop injeta teclas, palhetadas, troca de modo e volume nas filas
 reais, e o motor, a fila, o `midi_tx` e o BLE MIDI reais enviam para o celular. Nesse modo os
 drivers de teclas, joystick e hit **não são iniciados**.
@@ -132,7 +140,7 @@ no repositório como código, validadas apenas pelo decodificador (pacotes reais
 uso real contra a placa.
 
 ## Resultados com os componentes montados (2026-11-26, segunda sessão)
-Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixos do joystick, buzzer passivo e a ESP32. Perfil `sdkconfig.hw` (`dev.ps1 hw-build` e `hw-flash`): drivers reais com o log de entrada. Medições por captura serial com limite de tempo e por um programa temporário de leitura crua dos GPIOs (fora do repositório).
+Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixos do joystick, buzzer passivo e a ESP32. Perfil `profiles/sdkconfig.hw` (`dev.ps1 hw-build` e `hw-flash`): drivers reais com o log de entrada. Medições por captura serial com limite de tempo e por um programa temporário de leitura crua dos GPIOs (fora do repositório).
 
 | Item | Resultado |
 |---|---|

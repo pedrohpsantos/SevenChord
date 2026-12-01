@@ -1,6 +1,6 @@
 # Trabalho final 2026/2 · SevenChord
 
-**Parecer técnico.** O instrumento reproduz parte do InstaChord+ IC-31 com processamento musical embarcado. Enquadra-se tecnicamente na **categoria B**. A homologação pelo professor e o vídeo final de até 15 minutos estão pendentes de evidência. O firmware de uso diário prioriza o áudio local. Para apresentar comunicação sem fio e áudio local na mesma imagem, existe um perfil de demonstração.
+**Parecer técnico.** O instrumento reproduz parte do InstaChord+ IC-31 com processamento musical embarcado. Enquadra-se tecnicamente na **categoria B**. Faltam a confirmação do professor para a categoria B e o registro do ensaio de retomada sem fio na montagem final. O [vídeo técnico legendado (1 min 14 s)](evidencias/demonstracao.webm) apresenta a montagem, a execução medida e os ensaios de falha. O firmware de uso diário prioriza o áudio local. Para apresentar comunicação sem fio e áudio local na mesma imagem, existe um perfil de demonstração.
 
 ## Matriz de escopo e evidência
 
@@ -11,8 +11,8 @@
 | Profundidade (3,0) | Modalidade de interação em tempo real. Filtragem, histerese e rearme de palhetada, máquina de modos, três osciladores, envelope, renderização em blocos e controle de picos. Na tecla Dó, troca maior/menor desloca somente a terça. | Núcleo próprio em C, testes de espectro e de energia sobre a saída digital. O timbre acústico depende do transdutor. |
 | Robustez (1,5) | Timeout evita nota presa quando se perde uma soltura. A fila preserva finalizações de notas sob congestionamento. O receptor é ressincronizado após reconexão. | Ensaios independentes de timeout, fila saturada e enlace em `test_engine.c`, `test_midi.c` e QEMU. Seis cenários abaixo. |
 | ESP-IDF e FreeRTOS (1,5) | DevKit V1, ESP32-D0WD-V3, ESP-IDF 5.5.6, C11, FreeRTOS SMP e NimBLE. Dependência BLE MIDI 0.1.0~2 fixada. ISR notifica o scanner. O motor é o único escritor do estado musical. | Código, configuração e builds. Tabela de tarefas, prioridades e primitivas na [arquitetura](architecture.md). Reprodução no [guia de desenvolvimento](../../DEVELOPMENT.md). |
-| Comunicação sem fio (1,0) | Bluetooth LE transporta eventos musicais. O firmware local e a página USB funcionam independentemente do rádio. No perfil BLE, o TX usa uma tarefa separada. Na perda de enlace o motor encerra as notas antigas e aceita novas teclas. Escritas MIDI recebidas passam ao parser, sem comando remoto para acionar o falante. | Tráfego real do Android e interrupções na [bancada](bench-validation.md). Retomada exercitada no simulador. Falta demonstrar o ciclo completo com o perfil combinado e a montagem atual. Wi-Fi, MQTT e RPC são opcionais nesta escolha. |
-| Documentação e vídeo (0,5) | Foto real, pinagem, matriz, arquitetura, medidas, reprodução e roteiro abaixo. | Vídeo final do instrumento ainda sem arquivo ou link verificado. |
+| Comunicação sem fio (1,0) | Bluetooth LE transporta eventos musicais. O firmware local e a página USB funcionam independentemente do rádio. No perfil BLE, o TX usa uma tarefa separada. Na perda de enlace o motor encerra as notas antigas e aceita novas teclas. Escritas MIDI recebidas passam ao parser, sem comando remoto para acionar o falante. | Tráfego real do Android e interrupções na [bancada](bench-validation.md). Retomada exercitada no simulador. Na montagem atual, o perfil combinado iniciou e o Windows descobriu SevenChord em duas buscas. As duas tentativas de assinatura foram limitadas a 25 s e terminaram sem notificações verificadas. Falta demonstrar o ciclo completo com a montagem atual. Wi-Fi, MQTT e RPC são opcionais nesta escolha. |
+| Documentação e vídeo (0,5) | Foto real, pinagem, matriz, arquitetura, medidas, reprodução e roteiro abaixo. | O vídeo técnico reproduz dados reais, com legendas sobre a origem de cada ensaio. Resta complementar com a filmagem da execução manual e do enlace na montagem final. |
 
 ## Montagem e reprodução
 
@@ -32,7 +32,7 @@ Filas → motor musical → estado mais recente → misturador → DMA/I2S → D
 No ambiente ESP-IDF ativado, o comando abaixo compila a imagem para a apresentação. Use um diretório de build próprio. Gravar essa imagem permite demonstrar BLE. Para retomar o uso diário, grave o perfil do falante descrito no guia.
 
 ```powershell
-idf.py -B build-wireless-demo -D SDKCONFIG=build-wireless-demo/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio;sdkconfig.speaker;sdkconfig.wireless-demo' build
+idf.py -B build-wireless-demo -D SDKCONFIG=build-wireless-demo/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker;profiles/sdkconfig.wireless-demo' build
 idf.py -B build-wireless-demo -p COM3 flash
 ```
 
@@ -60,7 +60,7 @@ Rode `scripts/dev.ps1 verify` no PowerShell e, para o cenário de enlace, `sim-b
 
 A [saída dos testes e do simulador](evidencias/audio-host-qemu.txt) acompanha estes resultados. Na placa, em três partidas, 192 de 192 blocos terminaram antes de 2 ms. O máximo foi 306 µs. A [captura física](evidencias/audio-esp32.txt) também registra volume, alturas e o retorno ao silêncio após os jingles.
 
-## Roteiro de vídeo · 10 a 12 minutos
+## Roteiro para a filmagem do grupo · 10 a 12 minutos
 
 1. **0–2 min.** Identificar a DevKit, joystick, teclas, resistor, falante e a foto. Alimentar a placa, manter o visor fechado e tocar.
 2. **2–5 min.** Demonstrar os casos 1 a 3 com o visor. Mostrar a terça mudando, o modo Nota, volume e palhetada.
