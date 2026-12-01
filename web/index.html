@@ -6,17 +6,88 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./view.css">
 <main>
-  <header><div class="brand"><span class="mark" aria-hidden="true">Ⅲ</span> SevenChord</div><div class="connection"><span id="status" role="status">Aguardando instrumento</span><button id="connect" type="button" hidden>Conectar USB</button></div></header>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">Ⅲ</span> SevenChord</div>
+    <div class="connection">
+      <span id="status" role="status" aria-live="polite">Aguardando instrumento</span>
+      <button id="connect" type="button" hidden>Conectar USB</button>
+    </div>
+  </header>
+
   <h1>Visor ao vivo</h1>
+
   <div class="readout">
-    <section class="chord"><h2 id="choice">Acorde selecionado</h2><strong id="chord">—</strong><p id="name">Aguardando a placa</p></section>
-    <section class="pitch"><h2>Soando agora</h2><strong id="pitch">—</strong><p id="mode">Modo · —</p></section>
+    <section class="chord">
+      <h2 id="choice">Acorde selecionado</h2>
+      <strong id="chord">—</strong>
+      <p id="name">Aguardando a placa</p>
+    </section>
+    <section class="pitch">
+      <h2>Soando agora</h2>
+      <strong id="pitch">—</strong>
+      <p id="mode">Modo · —</p>
+    </section>
   </div>
-  <section class="panel"><div class="heading"><h2>Notas ativas</h2><span id="notes">—</span></div>
-    <div class="keys-wrap"><div id="keys" aria-hidden="true"></div></div>
-    <div class="legend"><span><i></i>Nota ativa</span></div>
+
+  <section class="jingle-bar" aria-labelledby="jingle-heading">
+    <div class="jingle-info">
+      <h2 id="jingle-heading">Jingle natalino</h2>
+      <p id="jingle-state" role="status" aria-live="polite">Conecte via USB para tocar ou repetir na placa</p>
+    </div>
+    <div class="jingle-controls">
+      <div class="field">
+        <label for="jingle-select">Melodia</label>
+        <select id="jingle-select" disabled>
+          <option value="0">Noite Feliz</option>
+        </select>
+      </div>
+      <button id="jingle-play" type="button" disabled>Tocar jingle</button>
+      <label for="jingle-repeat" class="toggle-control">
+        <input id="jingle-repeat" type="checkbox" disabled>
+        <span>Repetir em loop</span>
+      </label>
+    </div>
   </section>
-  <section class="strings"><h2 id="composition">Notas da tríade</h2><ol id="strings"></ol></section>
+
+  <section class="panel" id="instrument-panel">
+    <div class="heading">
+      <h2 id="panel-title">Notas ativas</h2>
+      <div class="heading-meta">
+        <span id="notes">—</span>
+        <button id="preview-toggle" type="button" class="ghost-btn">Prévia: Violão</button>
+      </div>
+    </div>
+
+    <div id="keys-wrap" class="keys-wrap">
+      <div id="keys" aria-hidden="true"></div>
+    </div>
+
+    <div id="guitar-wrap" class="guitar-wrap" hidden>
+      <div class="guitar-body" role="img" aria-label="Violão de seis cordas para o modo palhetada">
+        <div class="guitar-nut" aria-hidden="true"></div>
+        <div class="guitar-frets" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="guitar-soundhole" aria-hidden="true"></div>
+        <div class="guitar-bridge" aria-hidden="true"></div>
+        <ol id="guitar-strings" class="guitar-strings"></ol>
+      </div>
+    </div>
+
+    <div class="legend" id="legend-keys">
+      <span><i></i>Nota do acorde</span>
+      <span><i></i>Soando no buzzer</span>
+    </div>
+    <div class="legend" id="legend-guitar" hidden>
+      <span><i></i>Corda afinada</span>
+      <span><i></i>Corda palhetada</span>
+    </div>
+  </section>
+
+  <section class="strings">
+    <h2 id="composition">Notas da tríade</h2>
+    <ol id="strings"></ol>
+  </section>
 </main>
 <script src="./view.js" defer></script>
 </html>

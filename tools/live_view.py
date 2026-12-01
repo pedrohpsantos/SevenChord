@@ -1,43 +1,100 @@
-"""SevenChord local, read-only live view. Run with the ESP-IDF Python interpreter."""
+"""SevenChord local live view bridge (SSE telemetry + validated jingle control).
+
+Run with the ESP-IDF Python interpreter (`.\scripts\dev.ps1 live-view -Port COM3`).
+"""
+
+from __future__ import annotations
 
 import argparse
 import json
+import queue
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 ASSETS = Path(__file__).resolve().parent.parent / "web"
+MAX_JINGLE_SONGS = 1
+MAX_CMD_BODY_BYTES = 128
 
 
-def parse_frame(raw: bytes) -> dict | None:
+def parse_frame(raw: bytes) -> dict[str, Any] | None:
     fields = raw.split()
-    if len(fields) != 12 or fields[0] != b"~V1":
+    if len(fields) not in (12, 14) or fields[0] != b"~V1":
         return None
     try:
-        mode, chord, shift, minor, pitch, *notes = map(int, fields[1:])
+        nums = [int(f) for f in fields[1:]]
     except ValueError:
         return None
+    mode, chord, shift, minor, pitch = nums[:5]
+    notes = nums[5:11]
+    jingle = nums[11] if len(nums) == 13 else -1
+    repeat = nums[12] if len(nums) == 13 else 0
     if not (0 <= mode <= 2 and -1 <= chord < 7 and -1 <= shift <= 1 and minor in (0, 1)):
         return None
     if any(n < -1 or n > 127 for n in [pitch, *notes]):
         return None
-    return dict(status="live", mode=mode, chord=chord, shift=shift, minor=minor, pitch=pitch, notes=notes)
+    if not (-1 <= jingle <= 8 and repeat in (0, 1)):
+        return None
+    return dict(
+        status="live",
+        mode=mode,
+        chord=chord,
+        shift=shift,
+        minor=minor,
+        pitch=pitch,
+        notes=notes,
+        jingle=jingle,
+        repeat=repeat,
+    )
+
+
+def format_jingle_command(payload: Any) -> bytes | None:
+    """Validate a JSON jingle command from the browser and encode its USB wire line."""
+    if not isinstance(payload, dict):
+        return None
+    action = payload.get("action")
+    repeat = payload.get("repeat")
+    if not isinstance(repeat, bool):
+        return None
+    rep = 1 if repeat else 0
+    if action == "repeat":
+        return f"~R {rep}\n".encode("ascii")
+    if action == "stop":
+        return f"~J -1 {rep}\n".encode("ascii")
+    if action == "play":
+        song = payload.get("song")
+        if isinstance(song, bool) or not isinstance(song, int) or not (0 <= song < MAX_JINGLE_SONGS):
+            return None
+        return f"~J {song} {rep}\n".encode("ascii")
+    return None
+
+
+def is_allowed_origin(origin: str | None, http_port: int) -> bool:
+    """Allow same-origin loopback requests only (prevents cross-site local bridge control)."""
+    if origin is None:
+        return True
+    return origin in (f"http://127.0.0.1:{http_port}", f"http://localhost:{http_port}")
 
 
 class Feed:
     def __init__(self) -> None:
         self.condition = threading.Condition()
-        self.state = {"status": "waiting"}
+        self.state: dict[str, Any] = {"status": "waiting"}
         self.version = 0
         self.clients = 0
+        self.tx_queue: queue.SimpleQueue[bytes] = queue.SimpleQueue()
 
-    def publish(self, state: dict) -> None:
+    def publish(self, state: dict[str, Any]) -> None:
         with self.condition:
             if self.state != state:
                 self.state = state
                 self.version += 1
                 self.condition.notify_all()
+
+    def enqueue(self, wire: bytes) -> None:
+        self.tx_queue.put(wire)
 
     def listen(self, port: str) -> None:
         import serial
@@ -46,13 +103,19 @@ class Feed:
             with self.condition:
                 self.condition.wait_for(lambda: self.clients > 0)
             try:
-                with serial.Serial(port=None, baudrate=115200, timeout=0.25) as device:
+                with serial.Serial(port=None, baudrate=115200, timeout=0.05) as device:
                     device.dtr = False
                     device.rts = False
                     device.port = port
                     device.open()
                     last = time.monotonic()
                     while self.clients:
+                        while True:
+                            try:
+                                wire = self.tx_queue.get_nowait()
+                            except queue.Empty:
+                                break
+                            device.write(wire)
                         frame = parse_frame(device.read_until(size=256))
                         if frame is not None:
                             self.publish(frame)
@@ -70,6 +133,41 @@ def serve(port: str, http_port: int) -> None:
     feed = Feed()
 
     class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, code: int, body: dict[str, Any]) -> None:
+            raw = json.dumps(body).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self) -> None:
+            if self.path != "/jingle":
+                self.send_error(404)
+                return
+            if not is_allowed_origin(self.headers.get("Origin"), http_port):
+                self._send_json(403, {"ok": False, "error": "forbidden origin"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json(400, {"ok": False, "error": "invalid length"})
+                return
+            if length <= 0 or length > MAX_CMD_BODY_BYTES:
+                self._send_json(400, {"ok": False, "error": "body out of range"})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send_json(400, {"ok": False, "error": "invalid json"})
+                return
+            wire = format_jingle_command(payload)
+            if wire is None:
+                self._send_json(400, {"ok": False, "error": "invalid jingle command"})
+                return
+            feed.enqueue(wire)
+            self._send_json(200, {"ok": True})
+
         def do_GET(self) -> None:
             if self.path == "/events":
                 self.send_response(200)
