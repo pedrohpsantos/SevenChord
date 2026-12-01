@@ -34,6 +34,51 @@ static void check_spectrum(sc_tone_t *tone, const float hz[3])
     }
 }
 
+/* Measure one bin on the decoded pin waveform. 750 Hz has 64 samples per cycle. */
+static double partial(sc_tone_t *tone, unsigned harmonic)
+{
+    double re = 0, im = 0;
+    for (unsigned i = 0; i < 1024; ++i) {
+        double phase = 6.283185307179586 * harmonic * i / 64.0;
+        double level = sample_level(tone) - 32;
+        re += level * cos(phase);
+        im += level * sin(phase);
+    }
+    return hypot(re, im) / 512.0;
+}
+
+static void check_piano(void)
+{
+    sc_tone_t piano = {.piano = true};
+    const float solo[] = {750, 0, 0};
+    sc_tone_set(&piano, solo, 127);
+    for (unsigned i = 0; i < SC_TONE_RAMP; ++i)
+        sample_level(&piano);
+    sc_tone_t copy = piano;
+    double initial_body = partial(&copy, 1);
+    double initial_brightness = partial(&piano, 2);
+    for (unsigned i = 0; i < SC_TONE_RATE / 2; ++i)
+        sample_level(&piano);
+    copy = piano;
+    double held_body = partial(&copy, 1);
+    double held_brightness = partial(&piano, 2);
+    CHECK(initial_brightness > 2.0 && held_brightness < initial_brightness / 8);
+    CHECK(held_body > 6.0 && held_body < initial_body * 0.9);
+    printf("Piano PWM amplitudes at attack and 0.5 s: fundamental %.2f / %.2f, second %.2f / %.2f\n", initial_body,
+           held_body, initial_brightness, held_brightness);
+    sc_tone_set(&piano, solo, 120);
+    CHECK(partial(&piano, 2) < initial_brightness / 8);
+    sc_tone_set(&piano, (float[]){0, 0, 0}, 127);
+    for (unsigned i = 0; i < 2048; ++i)
+        sample_level(&piano);
+    CHECK(sample_level(&piano) == 0);
+    sc_tone_set(&piano, solo, 127);
+    CHECK(partial(&piano, 2) > 2.0);
+    const float major[] = {523.251f, 659.255f, 783.991f};
+    sc_tone_set(&piano, major, 127);
+    check_spectrum(&piano, major);
+}
+
 int main(void)
 {
     sc_tone_t tone = {0};
@@ -134,5 +179,6 @@ int main(void)
         if (n)
             check_spectrum(&speaker, voices[n]);
     }
+    check_piano();
     TEST_FINISH();
 }

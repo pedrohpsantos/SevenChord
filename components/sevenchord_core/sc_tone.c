@@ -57,15 +57,35 @@ void sc_tone_set(sc_tone_t *tone, const float hz[SC_TONE_VOICES], uint8_t volume
         tone->target[i] = hz[i] > 0 ? level : 0;
         if (hz[i] > 0) {
             /* Keep phase through legato. A released voice keeps its frequency during decay. */
-            tone->step[i] = (uint32_t)(hz[i] * (4294967296.0f / (float)SC_TONE_RATE) + 0.5f);
+            uint32_t step = (uint32_t)(hz[i] * (4294967296.0f / (float)SC_TONE_RATE) + 0.5f);
+            if (tone->piano && (!tone->key_down[i] || step != tone->step[i])) {
+                tone->body[i] = 32768;
+                tone->hammer[i] = 32768;
+            }
+            tone->step[i] = step;
         }
+        tone->key_down[i] = hz[i] > 0;
     }
-    tone->remaining = SC_TONE_RAMP;
+    tone->damping = tone->piano && !voices;
+    tone->remaining = tone->damping ? 2048u : SC_TONE_RAMP;
 }
 
 static uint32_t high_bits(unsigned count)
 {
     return count ? UINT32_MAX << (32u - count) : 0;
+}
+
+/* Three quarters fundamental, one quarter hammer colour. The bounded sum
+ * preserves headroom even when all three notes start together. A 32-sample
+ * control tick sets time constants of about 1.37 s and 85 ms at 48 kHz. */
+static int piano_sample(sc_tone_t *tone, unsigned i, unsigned phase)
+{
+    if (tone->envelope_clock == 0) {
+        tone->body[i] -= (tone->body[i] + 2047) >> 11;
+        tone->hammer[i] -= (tone->hammer[i] + 127) >> 7;
+    }
+    int hammer = (2 * wave[(phase * 2) & 255u] + wave[(phase * 3) & 255u] + wave[(phase * 4) & 255u]) / 4;
+    return (3 * wave[phase] * tone->body[i] + hammer * tone->hammer[i]) / 131072;
 }
 
 /* Separate the audio from the PWM bias so boosting the mix cannot raise the DC offset. */
@@ -77,13 +97,16 @@ static sc_tone_sample_t mix(sc_tone_t *tone, unsigned *voices)
     int sum = 0, bias = 0;
     *voices = 0;
     for (unsigned i = 0; i < SC_TONE_VOICES; ++i) {
-        int gain = tone->target[i] + (tone->start[i] - tone->target[i]) * (int)tone->remaining / (int)SC_TONE_RAMP;
+        int delta = (tone->start[i] - tone->target[i]) * (int)tone->remaining;
+        int gain = tone->target[i] + (tone->damping ? delta / 2048 : delta / (int)SC_TONE_RAMP);
         tone->gain[i] = gain;
         *voices += gain > 0;
-        sum += gain * table[tone->phase[i] >> 24];
+        unsigned phase = tone->phase[i] >> 24;
+        sum += gain * (tone->piano ? piano_sample(tone, i, phase) : table[phase]);
         bias += gain;
         tone->phase[i] += tone->step[i];
     }
+    tone->envelope_clock = (tone->envelope_clock + 1u) & 31u;
     return (sc_tone_sample_t){.signal = (int16_t)(sum / 16384), .bias = (uint16_t)bias};
 }
 

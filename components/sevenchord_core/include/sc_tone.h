@@ -18,7 +18,10 @@ typedef struct {
     uint32_t phase[SC_TONE_VOICES], step[SC_TONE_VOICES];
     int start[SC_TONE_VOICES], target[SC_TONE_VOICES], gain[SC_TONE_VOICES];
     unsigned remaining, residual;
-    bool projection;
+    bool projection, piano, damping;
+    bool key_down[SC_TONE_VOICES];
+    int body[SC_TONE_VOICES], hammer[SC_TONE_VOICES];
+    unsigned envelope_clock;
     sc_tone_sample_t blocks[2][SC_TONE_BLOCK];
     unsigned ceiling[2], current, position, gain_from, gain_to;
 } sc_tone_t;

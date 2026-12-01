@@ -22,6 +22,7 @@
 static const char *TAG = "sc_speaker";
 
 typedef struct {
+    uint32_t strike[SC_TONE_VOICES];
     int8_t notes[SC_TONE_VOICES];
     uint8_t volume;
 } music_t;
@@ -36,6 +37,7 @@ void sc_speaker_update(const sc_engine_t *engine)
         return;
     music_t music = {.volume = engine->volume};
     for (size_t i = 0; i < SC_TONE_VOICES; ++i) {
+        music.strike[i] = engine->str[i].deadline_ms;
         music.notes[i] = engine->str[i].active ? (int8_t)engine->str[i].note : -1;
     }
     xQueueOverwrite(s_music, &music);
@@ -70,6 +72,10 @@ static void audio_task(void *arg)
 #if CONFIG_SEVENCHORD_SPEAKER_PROJECTION
     tone.projection = true;
 #endif
+#if CONFIG_SEVENCHORD_BUZZER_PIANO
+    tone.piano = true;
+    ESP_LOGI(TAG, "passive buzzer: piano, %u Hz, %u voices", SC_TONE_RATE, SC_TONE_VOICES);
+#endif
     int previous = MUSIC;
     uint32_t frames[AUDIO_FRAMES][2];
     unsigned measured = 0, max_us = 0, late = 0;
@@ -78,8 +84,14 @@ static void audio_task(void *arg)
         music_t update;
         const bool changed =
             xQueueReceive(s_music, &update, 0) == pdTRUE && memcmp(&update, &current, sizeof(update)) != 0;
-        if (changed)
+        if (changed) {
+            /* A repeated strum renews the deadline, even on an already sounding pitch. */
+            for (size_t i = 0; i < SC_TONE_VOICES; ++i) {
+                if (tone.piano && update.strike[i] != current.strike[i])
+                    tone.key_down[i] = false;
+            }
             current = update;
+        }
         int feedback = atomic_load(&s_feedback);
         if (changed || feedback != previous) {
             set_sound(&tone, &current, feedback);

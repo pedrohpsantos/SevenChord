@@ -23,6 +23,7 @@
       cable-build  Build the cable profile (build-cable, profiles/sdkconfig.cable): no Bluetooth, PC plays through the cable.
       cable-flash  Flash the cable build. Requires -Port.
       speaker-build / speaker-flash  Standalone instrument with speaker, USB viewer and jingles.
+      buzzer-build / buzzer-flash    Passive buzzer with BLE, USB viewer and softer startup volume.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
@@ -49,7 +50,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'speaker-build', 'speaker-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'speaker-build', 'speaker-flash', 'buzzer-build', 'buzzer-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -249,12 +250,13 @@ function Invoke-HwFlash {
     try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
 }
 
-function Invoke-SpeakerProfile {
-    param([switch]$Flash)
+function Invoke-AudioProfile {
+    param([switch]$Buzzer, [switch]$Flash)
     if ($Flash) { Assert-Port }
     . Initialize-Idf
-    $idfArgs = @('-B', 'build-speaker', '-D', 'SDKCONFIG=build-speaker/sdkconfig.tone',
-                 '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker')
+    $name = if ($Buzzer) { 'buzzer' } else { 'speaker' }
+    $idfArgs = @('-B', "build-$name", '-D', "SDKCONFIG=build-$name/sdkconfig.tone",
+                 '-D', "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.$name")
     if ($Flash) { $idfArgs += @('-p', $Port, 'flash') } else { $idfArgs += 'build' }
     Push-Location $Root
     try { Invoke-Native idf.py $idfArgs } finally { Pop-Location }
@@ -484,8 +486,10 @@ switch ($Task) {
     'bench-flash' { Invoke-BenchFlash }
     'hw-build'  { Invoke-HwBuild }
     'hw-flash'  { Invoke-HwFlash }
-    'speaker-build' { Invoke-SpeakerProfile }
-    'speaker-flash' { Invoke-SpeakerProfile -Flash }
+    'buzzer-build' { Invoke-AudioProfile -Buzzer }
+    'buzzer-flash' { Invoke-AudioProfile -Buzzer -Flash }
+    'speaker-build' { Invoke-AudioProfile }
+    'speaker-flash' { Invoke-AudioProfile -Flash }
     'cable-build' { Invoke-CableBuild }
     'cable-flash' { Invoke-CableFlash }
     'log'       { Invoke-SerialLog }

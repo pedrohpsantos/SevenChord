@@ -355,6 +355,11 @@ menu "SevenChord"
             depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
             default n
 
+        config SEVENCHORD_BUZZER_PIANO
+            bool "Piano envelope for the passive buzzer"
+            depends on SEVENCHORD_SPEAKER_TONE && !SEVENCHORD_SPEAKER_PROJECTION
+            default n
+
         config SEVENCHORD_SPEAKER_PROJECTION
             bool "Boost chords into unused speaker headroom"
             depends on SEVENCHORD_SPEAKER_TONE
