@@ -22,6 +22,7 @@
       hw-flash   Flash the hardware-diagnostic build. Requires -Port.
       cable-build  Build the cable profile (build-cable, sdkconfig.cable): no Bluetooth, PC plays through the cable.
       cable-flash  Flash the cable build. Requires -Port.
+      speaker-build / speaker-flash  Standalone instrument with speaker, USB viewer and jingles.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
@@ -48,7 +49,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'speaker-build', 'speaker-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -248,6 +249,17 @@ function Invoke-HwFlash {
     try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
 }
 
+function Invoke-SpeakerProfile {
+    param([switch]$Flash)
+    if ($Flash) { Assert-Port }
+    . Initialize-Idf
+    $idfArgs = @('-B', 'build-speaker', '-D', 'SDKCONFIG=build-speaker/sdkconfig.tone',
+                 '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio;sdkconfig.speaker')
+    if ($Flash) { $idfArgs += @('-p', $Port, 'flash') } else { $idfArgs += 'build' }
+    Push-Location $Root
+    try { Invoke-Native idf.py $idfArgs } finally { Pop-Location }
+}
+
 function Get-CableIdfArgs {
     return @('-B', 'build-cable', '-D', 'SDKCONFIG=build-cable/sdkconfig',
              '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.cable')
@@ -328,7 +340,7 @@ function Get-DevTool {
 
 function Get-CSources {
     Push-Location $Root
-    try { return @(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h') } finally { Pop-Location }
+    try { return @(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h' 'tests/board/*.c') } finally { Pop-Location }
 }
 
 function Initialize-HostToolchain {
@@ -345,7 +357,7 @@ function Invoke-FormatCheck {
     try {
         Invoke-Native $fmt (@('--dry-run', '--Werror') + $files)
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'format', '--check', 'tools', 'tests/tools')
+        Invoke-Native $py @('-m', 'ruff', 'format', '--check', 'tools', 'tests/tools', 'tests/board')
     } finally { Pop-Location }
     Write-Host 'format: PASS'
 }
@@ -357,7 +369,7 @@ function Invoke-Format {
     try {
         Invoke-Native $fmt (@('-i') + $files)
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'format', 'tools', 'tests/tools')
+        Invoke-Native $py @('-m', 'ruff', 'format', 'tools', 'tests/tools', 'tests/board')
     } finally { Pop-Location }
 }
 
@@ -371,7 +383,7 @@ function Invoke-Lint {
         $core = @(Get-ChildItem 'components/sevenchord_core' -Filter '*.c' | ForEach-Object { $_.FullName })
         Invoke-Native $tidy ($core + @('--', '-std=c11', '-Icomponents/sevenchord_core/include'))
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'check', 'tools', 'tests/tools')
+        Invoke-Native $py @('-m', 'ruff', 'check', 'tools', 'tests/tools', 'tests/board')
     } finally { Pop-Location }
     Write-Host 'lint: PASS'
 }
@@ -472,6 +484,8 @@ switch ($Task) {
     'bench-flash' { Invoke-BenchFlash }
     'hw-build'  { Invoke-HwBuild }
     'hw-flash'  { Invoke-HwFlash }
+    'speaker-build' { Invoke-SpeakerProfile }
+    'speaker-flash' { Invoke-SpeakerProfile -Flash }
     'cable-build' { Invoke-CableBuild }
     'cable-flash' { Invoke-CableFlash }
     'log'       { Invoke-SerialLog }

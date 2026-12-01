@@ -57,10 +57,10 @@ format-and-lint:
   stage: quality
   timeout: 10m
   script:
-    - C_FILES=$(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h')
+    - C_FILES=$(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h' 'tests/board/*.c')
     - clang-format --dry-run --Werror $C_FILES
-    - ruff format --check tools tests/tools
-    - ruff check tools tests/tools
+    - ruff format --check tools tests/tools tests/board
+    - ruff check tools tests/tools tests/board
     - pip install "clang-tidy==$CLANG_TIDY_VERSION"
     - clang-tidy components/sevenchord_core/*.c -- -std=c11 -Icomponents/sevenchord_core/include
 
@@ -155,15 +155,17 @@ firmware-profile:
   extends: .idf
   parallel:
     matrix:
-      - PROFILE: [cable, hw, bench, qemu, local-audio, speaker, wireless-demo]
+      - PROFILE: [cable, hw, bench, qemu, local-audio, speaker, wireless-demo, audio-check]
   script:
     - |
+      set --
       case "$PROFILE" in
+        audio-check) overlays="sdkconfig.local-audio;sdkconfig.speaker"; set -- -D EXTRA_COMPONENT_DIRS=tests/board/audio ;;
         speaker) overlays="sdkconfig.local-audio;sdkconfig.speaker" ;;
         wireless-demo) overlays="sdkconfig.local-audio;sdkconfig.speaker;sdkconfig.wireless-demo" ;;
         *) overlays="sdkconfig.$PROFILE" ;;
       esac
-      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;$overlays" build
+      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;$overlays" "$@" build
     - idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig size
   artifacts:
     expire_in: 2 weeks
