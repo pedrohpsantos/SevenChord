@@ -1,0 +1,14 @@
+test_tone.exe
+Digital harmonic ratio, 750 Hz at full volume: 4.52 %
+C major, same pitches and volume, decoded AC RMS gain: 3.84 dB
+Speaker C5 solo RMS in PWM steps: 28.690
+Speaker C5 triad RMS in PWM steps: 20.272
+all checks passed
+
+test_jingle.exe
+all checks passed
+
+QEMU
+MIDI stream: NoteOn=109 NoteOff=103 OrphanOff=0 AllNotesOff=3 ProgramChange=3 Volume=6 ClosedByNoteOff=103 ClosedByCC123=6 OffLostToLinkDown=6 SkippedOther=0 ClosedLate=0
+Accounting: NoteOn=109 = closed by Note Off 103 + by CC 123 6; active at the end = 0 (Note Off lost to link-down: 6)
+PASS: boot, tasks, MIDI stream (no stuck notes), no crash, no error logs.

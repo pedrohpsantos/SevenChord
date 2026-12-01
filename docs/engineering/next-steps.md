@@ -5,6 +5,12 @@ joystick, palhetada, volume, buzzer e som no PC pelo cabo), o firmware compila s
 tem testes de host, sanitizers, cobertura e análise estática, com CI configurado. A validação de ouvido foi feita pelo
 usuário; o que não foi medido está dito como tal em [`bench-validation.md`](bench-validation.md).
 
+## Atualização de 2026-12-01
+
+O instrumento ganhou um perfil de alto-falante com síntese local de três vozes e um visor USB opcional. A placa iniciou com o servidor do visor desligado. A saída D33 comutou no teste de partida e o visor recebeu fundamental, terça e quinta juntas em uma tecla real. O registro de escuta e as medições estão na [validação de bancada](bench-validation.md). O [guia de uso](../../DEVELOPMENT.md#som-local-ao-ligar) descreve ligação, modos, volume e diagnóstico.
+
+A entrega acadêmica tem critérios próprios. O [quadro de conformidade](trabalho-final.md) registra o estado de cada requisito, incluindo a aprovação da categoria B e o vídeo.
+
 ## Fora do escopo por decisão do grupo (2026-11-27)
 Ficam registrados como **Não medido**, sem pendência:
 - **Latência externa** (meta de 30 ms do trabalho): exige analisador lógico ou osciloscópio, que o grupo não tem. Existe a

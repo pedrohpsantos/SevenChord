@@ -1,5 +1,16 @@
 # Arquitetura
 
+## Alto-falante autônomo no D33 (2026-12-01)
+
+No perfil `sdkconfig.speaker`, BUTTON sustenta a fundamental, a terça e a quinta em posição fundamental, sem duplicação na oitava superior. A variação menor baixa a terça um semitom. O acidente desloca as três vozes. NOTE mantém só a fundamental. STRUM conserva seis zonas físicas; as três últimas repetem os graus das três primeiras. Repetir um grau renova sua duração.
+
+O motor publica alturas e volume em uma fila de uma posição. O misturador usa três acumuladores de fase a **48 kHz**. O perfil do buzzer usa uma senoide com terceiro harmônico de 4,5%. O perfil do falante usa uma onda arredondada pré-calculada por voz, com mais harmônicos ímpares. Após a soma, uma curva suave eleva sinais intermediários preservando a amplitude dos picos e o silêncio. Os níveis de cada voz percorrem uma rampa de **256 amostras (5,33 ms)** em ataques, solturas e ajustes de ganho. Trocar a altura preserva a fase. O ganho inicial é repartido entre as vozes. No perfil do falante, o misturador examina blocos de 32 amostras e interpola o ganho da componente alternada dentro da margem dos picos adjacentes. O reforço chega a 1,8× quando há margem, com ganho unitário para uma voz. O processamento antecipa até 64 amostras (1,33 ms). O falante toca a música e o acorde de partida uma oitava acima da referência do motor. O visor indica as alturas emitidas.
+
+O I2S envia dois slots de 32 bits que, juntos, formam uma célula PWM de 64 bits por amostra no D33. São 65 larguras possíveis, com transporte do resto fracionário para a amostra seguinte. A taxa física é **3,072 Mbit/s**. Esses bits codificam a largura de pulso de uma saída digital. Os relógios ficam internos. A impedância, o resistor, a montagem e a resposta acústica da peça limitam o volume e o timbre físicos. Os bipes de controle respeitam o volume e a música retoma seu estado ao final.
+
+O visor lê uma cópia do estado por USB. As teclas, o joystick, o sintetizador e o controle de volume executam na ESP32 com a página fechada. As referências a seis cordas, polifonia externa e arpejo no buzzer nas seções abaixo descrevem os perfis anteriores de BLE, cabo e buzzer.
+
+
 Estado em 2026-11-26. Descreve o que **está implementado**, em que pontos
 diverge da proposta do README §3.3.2 e quais parâmetros são configuráveis. O
 que depende da placa está marcado e detalhado em `bench-validation.md`.

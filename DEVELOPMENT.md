@@ -113,6 +113,42 @@ O `.gitlab-ci.yml` roda os mesmos comandos no GitLab, só em merge requests, tag
 ## Perfil só-cabo
 `.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`sdkconfig.cable`, `build-cable\`), com o arpejo do buzzer desligado (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
 
+## Som local ao ligar
+
+O perfil de áudio autônomo toca no D33 assim que a placa recebe energia. No modo **Acorde**, segurar Dó sustenta Dó, Mi e Sol juntos. O clique curto no joystick seleciona **Nota**, que toca apenas a fundamental. O clique longo alterna a palhetada. O volume das notas e dos bipes começa no teto digital (127). Cada pressão em − ou + altera oito unidades, entre 0 e 127. Reiniciar restaura o máximo.
+
+**Escolha do transdutor.** Para o falante de 8 Ω e 0,5 W, use `sdkconfig.speaker` sobre `sdkconfig.local-audio`. Deixe o resistor em série entre D33 e o falante, com o retorno no GND. Para o buzzer passivo, `sdkconfig.local-audio` sozinho usa o mesmo misturador com as notas uma oitava acima. A separação em perfis permite otimizar o registro sem aumentar a corrente do pino. Desligue a alimentação antes de trocar a peça. Um transdutor por vez.
+
+Em uma pasta de build já usada com as configurações anteriores, o ESP-IDF conserva os valores gerados. Para reproduzir o perfil atualizado, use uma pasta de build nova com seu próprio caminho de SDKCONFIG ou guarde o sdkconfig gerado da pasta antiga antes de recompilar. A configuração esperada para ambos é volume inicial e máximo iguais a 127.
+
+Gravação do buzzer no PowerShell com o ESP-IDF ativado:
+
+```powershell
+idf.py -B build-local-audio -D SDKCONFIG=build-local-audio/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio' -p COM3 build flash
+```
+
+### Gravação e uso do alto-falante
+
+Para o alto-falante de 8 Ω com o resistor em série, acrescente `sdkconfig.speaker`. A ESP32 mistura três vozes no D33. Basta alimentar a placa pelo USB para tocar. Ao ligar, ouve-se uma breve tríade de teste (Dó5, Mi5 e Sol5). Segure Dó para sustentar as três notas juntas. Com a tecla pressionada, empurre o joystick para baixo para ouvir Dó menor (Dó5, Mi♭5 e Sol5). Ao soltar a tecla, as vozes param. Um clique curto alterna para o modo Nota. Um clique longo alterna a palhetada. Na palhetada, as seis zonas acionam fundamental, terça e quinta duas vezes na mesma oitava. Os botões de volume ajustam a amplitude digital da mistura. No perfil do falante, o ganho do acorde acompanha a folga até o pico de saída. Ao ligar, o volume começa no máximo (127). Desligue a placa antes de trocar o componente.
+
+```powershell
+idf.py -B build-speaker -D SDKCONFIG=build-speaker/sdkconfig.tone -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.local-audio;sdkconfig.speaker' -p COM3 build flash
+```
+
+### Jingles no instrumento
+
+No perfil de áudio local, mantenha o botão central do joystick pressionado por **3 segundos** e solte. O primeiro toque longo reproduz o início de *Bate o Sino* (Jingle Bells). Repita para *Noite Feliz*. Cada trecho termina sozinho. Pressionar uma das sete teclas interrompe a melodia e devolve o controle imediatamente. Os botões de volume continuam ativos. Um clique curto alterna Nota/Acorde. Entre 0,7 s e menos de 3 s o botão mantém a função de palhetada. O visor acompanha a nota do jingle pela mesma conexão USB.
+
+A versão do falante usa um timbre mais rico em harmônicos tanto na nota individual quanto na tríade. Mantém o volume inicial em 127. O resistor em série continua necessário. Aumentar a potência disponível para a bobina além do limite do GPIO requer um estágio amplificador.
+
+### Visor ao vivo
+
+Com o perfil do alto-falante gravado, execute `.\scripts\dev.ps1 live-view -Port COM3` no PC e abra <http://127.0.0.1:8765>. O visor mostra a cifra, as vozes ativas no teclado e as funções das três notas da tríade. No modo Nota, mostra apenas a fundamental. A ESP32 produz o som mesmo com a página fechada. O servidor só abre a porta serial enquanto há uma página conectada. Encerre com Ctrl+C. Feche outros monitores seriais que estejam usando a mesma porta.
+
+O [visor público do SevenChord](https://sevenchord-visor.vercel.app/) está disponível em produção. A pasta `web/` é um site estático. Na Vercel, selecione essa pasta como raiz, preset *Other*, sem comando de build e com a própria raiz como saída. Em HTTPS no Chrome ou Edge de computador, use **Conectar USB** e selecione a ponte CP2102 da placa. A leitura e a renderização acontecem no navegador, sem envio das notas a um servidor. Feche a aba do visor local para liberar a COM3 antes de abrir a conexão direta. O visor local continua disponível com o comando acima.
+
+**Se o som estiver baixo ou ausente:** escute primeiro o acorde curto ao ligar. Depois segure Dó no modo Acorde e aperte +. Se o visor mostrar as três notas e continuar em silêncio, desligue a alimentação e confira o caminho D33 → resistor em série → falante → GND. A leitura digital de D33 no log de inicialização permite distinguir uma saída parada de uma saída que está comutando. O volume acústico também depende do falante, do resistor e de suas conexões.
+
 ## Perfil de hardware
 `.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
 

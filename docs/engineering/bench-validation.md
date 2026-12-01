@@ -1,10 +1,26 @@
 # Validação de bancada
 
-Roteiro para validar o instrumento na placa (ESP32 DevKit V1). As tabelas das seções 1 a 9 são
-o **modelo** para preencher; os resultados da única sessão de bancada feita até agora (placa nua,
-2026-11-26) estão na seção "Resultados da sessão de bancada" logo abaixo, e tudo o que não foi
-medido ali continua em branco nas tabelas. O que foi verificado em PC e no simulador está em
-`setup.md`.
+## Alto-falante autônomo e visor (2026-12-01)
+
+O usuário ouviu som baixo no primeiro teste com resistor em série e relatou melhora ao aumentar o ciclo de trabalho. Depois aprovou o visor, mas relatou notas inaudíveis com o perfil de arpejo. O firmware daquele perfil alternava uma frequência por vez e o acorde incluía três notas repetidas uma oitava acima. A causa acústica do silêncio naquela montagem ficou indeterminada.
+
+| Verificação na nova versão | Resultado observado |
+| --- | --- |
+| Gravação e boot | ESP32 na COM3, escrita verificada. Com o servidor do visor parado, o firmware iniciou o áudio de três vozes a 32 kHz no GPIO33 e chegou a `instrument ready`. A placa estava alimentada pelo USB do notebook. |
+| Saída elétrica de partida | Durante a tríade de Dó4, Mi4 e Sol4, a leitura digital do próprio D33 retornou 57 níveis altos e 71 baixos em 128 amostras. Isso comprova comutação no pino. A leitura não mede tensão na bobina, pressão sonora ou as frequências acústicas. |
+| Entrada real e visualização | A COM3 enviou as sete teclas naturais individualmente no modo Nota seca. No modo Acorde, um único quadro de Dó maior trouxe 60, 64 e 67 simultaneamente, com os outros três campos de compatibilidade inativos. O navegador indicou conexão com o instrumento. |
+| Síntese e regressão em software | O teste de espectro encontrou as três frequências na mesma janela de áudio para Dó maior e Dó menor. Nove suítes C, 64 testes Python e a simulação passaram. O QEMU encerrou com zero notas ativas. |
+| Escuta da nova tríade pelo falante | O usuário relatou volume baixo e distorção ocasional antes do ajuste seguinte. Nível acústico, distorção e resposta em frequência: Não medido (instrumento/componente ausente na bancada). |
+
+**Ajuste de volume e suavização.** Os perfis autônomos passam a iniciar em 127. Em um teste numérico de uma voz a 750 Hz no máximo, a razão RMS entre os harmônicos 2 a 8 e a fundamental foi de 4,51% no sinal PWM decodificado, incluindo o terceiro harmônico intencional. Os testes também cobrem a tríade simultânea, a rampa, o silêncio após a soltura e a redução do ganho. A equalização acústica do falante e do buzzer, a distorção acústica e o ganho em dB SPL dependem de medição com cada transdutor.
+
+Na placa física, a gravação do perfil do falante foi verificada e o boot informou três vozes a 48 kHz no GPIO33. Durante a tríade de partida, o pino retornou 52 leituras altas e 76 baixas em 128 amostras. O visor local recebeu quadros reais após a atualização. O caminho de USB direto da versão estática foi exercitado com quadros de teste fragmentados, conexão, desconexão e cifras. A escuta comparativa do novo perfil do falante e do buzzer segue pendente.
+
+**Revisão de volume do falante (2026-12-01).** No volume 127, com as mesmas frequências e uma janela de um segundo, o reforço aumentou o nível RMS da componente alternada do PWM em 2,66 dB para Dó4 maior e 2,13 dB para Dó5 maior. A segunda tríade corresponde ao registro gravado na placa. A gravação na COM3 teve o hash verificado, o firmware chegou a `instrument ready` a 48 kHz e o D33 retornou 66 níveis altos e 62 baixos no teste de partida. Ganho acústico em dB SPL: Não medido (instrumento/componente ausente na bancada). A publicação do visor foi verificada por HTTPS. A seleção da porta USB no domínio público depende de autorização no navegador do usuário.
+
+**Segunda comparação do falante.** O usuário relatou que o falante seguia baixo. O novo timbre mantém o registro Dó5 e muda a distribuição de energia dentro de cada ciclo também no modo Nota. Com o mesmo estímulo, os valores RMS do perfil anterior e do atual foram 23,723 e 28,690 passos PWM para a nota (+1,65 dB), e 17,516 e 20,272 para a tríade (+1,27 dB). As três alturas passaram no teste de espectro. Os números são relativos ao firmware anterior no domínio digital. A escuta comparativa com o buzzer e a medida de pressão sonora no falante continuam pendentes. O [relatório do trabalho](trabalho-final.md) descreve o protocolo de ensaio físico e as demais evidências.
+
+Para repetir, ligue a placa, escute a tríade curta de partida, segure e solte Dó no modo Acorde e mude a direção para baixo para comparar maior e menor. O visor é opcional. As sessões anteriores e o roteiro de medições seguem abaixo.
 
 **Ordem de uso na primeira sessão com a placa completa:** seção 0, depois 1, 2, 3, 4, 5 e 8; as
 seções 6, 7 e 9 consolidam critérios, ajustam valores e tratam os opcionais.

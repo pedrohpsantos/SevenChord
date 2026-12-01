@@ -1,5 +1,5 @@
 > **Firmware SevenChord (ESP-IDF):** como compilar, testar e simular (QEMU) está em [`DEVELOPMENT.md`](DEVELOPMENT.md).
-> **Validação de bancada** (calibração, latência, teste de 30 min, demonstração): [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md); arquitetura e estado em [`docs/engineering/`](docs/engineering/).
+> **Validação de bancada** (calibração, latência, teste de 30 min, demonstração): [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md); [auditoria dos requisitos, medições e roteiro do vídeo](docs/engineering/trabalho-final.md).
 > O texto abaixo é o estudo acadêmico do Trabalho 2, mantido sem alterações. Licença do código: [MIT](LICENSE).
 
 # InstaChord+ IC-31 — estudo técnico e proposta SevenChord com ESP32

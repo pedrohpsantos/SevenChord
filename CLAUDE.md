@@ -22,7 +22,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 `docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
 **nunca preencha medições que não foram feitas**.
 
-**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. **Projeto concluído para o escopo combinado (2026-11-27); o estado e o que sobra estão em `docs/engineering/next-steps.md`.** O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
+**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. **Projeto concluído para o escopo combinado (2026-11-27); o estado e o que sobra estão em `docs/engineering/next-steps.md`.** Em 2026-12-01 o perfil de alto-falante passou a produzir tríades na placa. Uso e validação em `DEVELOPMENT.md` e `docs/engineering/bench-validation.md`.
 
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
@@ -41,7 +41,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
 
 ## Restrições (não violar)
-- Sem sintetizador polifônico local: a polifonia vem do celular/PC via BLE MIDI (ou, no PC, pelo espelho serial `~M` + `tools/serial_midi_synth.py`).
+- No perfil do alto-falante, três vozes são sintetizadas na ESP32. Nos perfis de buzzer, BLE e cabo, permanecem o arpejo e as opções de síntese externa.
 - Sem display e sem LEDs na arquitetura principal; retorno ao usuário pelo buzzer passivo.
 - Sensor de impacto e IMU são opcionais, desligados por padrão e não validados; não presumir que existam. O IMU assumido é o MPU-6050 (escolha do grupo, não confirmada no kit).
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
