@@ -1,12 +1,30 @@
 # Validação de bancada
 
+## Timbre de piano no buzzer passivo · 01/12/2026
+
+O firmware gravado na COM3 iniciou com três vozes a 48.000 amostras/s no D33 e anunciou SevenChord. No acorde de partida, a leitura do pino retornou 15 níveis altos e 113 baixos. A ESP32 gerou 64 blocos de 96 amostras em média de 334 µs por bloco, com máximo de 611 µs. Todos ficaram dentro do prazo de 2.000 µs. A medição cobre o acorde de partida.
+
+No teste de host, uma nota de 750 Hz a volume 127 produziu amplitude fundamental de 24,83 passos PWM no ataque e 16,70 após cerca de meio segundo. A amplitude do segundo harmônico caiu de 3,47 para 0,01 passo nas mesmas janelas. A análise da tríade detectou Dó5, Mi5 e Sol5 simultaneamente. Esses valores descrevem o sinal digital. A avaliação de ouvido deste novo timbre ainda depende da escuta do grupo. Resposta em frequência e distorção acústica do buzzer: Não medido (instrumento/componente ausente na bancada).
+
+## Queda e retomada na montagem final com Android · 01/12/2026
+
+Uma única execução com o perfil combinado apresentou a sequência abaixo. Os tempos são milissegundos desde o boot. Os quadros de alturas vêm do motor que alimenta o falante. [Captura serial selecionada](evidencias/android-reconexao.txt).
+
+| Etapa | Resultado observado na ESP32 |
+| --- | --- |
+| Primeira assinatura | Conexão em 32.163 ms, notificações habilitadas em 37.180 ms. A tecla Dó produziu 72, 76 e 79 no áudio local. |
+| Interrupção | Notificações desabilitadas em 78.033 ms e desconexão em 78.036 ms. Durante a queda, Ré produziu 74, 78 e 81. |
+| Retomada | Nova conexão em 90.465 ms, notificações habilitadas em 96.119 ms e Mi produziu 76, 80 e 83. A soltura limpou as vozes. |
+
+O log comprova a troca de estado do enlace e o processamento musical local. O usuário concluiu o roteiro e relatou que não ouviu o falante. A escuta de Ré durante a queda ficou sem comprovação acústica. O grupo escolheu voltar ao buzzer passivo. Para comprovar também o lado receptor, anexar o vídeo ou o log do nRF Connect com notificações antes e depois da reconexão.
+
 ## Escuta do falante e perfil de apresentação
 
 O usuário ouviu o falante na versão de uso diário e confirmou que continua mais baixo que o buzzer. O nível inicial e o teto digital são 127. A placa sintetiza as três vozes em conjunto. O RMS da nota já alcançou 28,687 passos em uma escala PWM de 0 a 64, cujo limite teórico para o RMS sem componente contínua é 32. Mesmo com uma forma de onda extrema, o ganho digital restante para essa nota seria de aproximadamente 0,95 dB. Esse cálculo não prevê a resposta acústica do transdutor.
 
 Na montagem prevista, o resistor de 470 Ω limita a corrente de um falante nominal de 8 Ω ligado ao D33. Aumentar a potência acústica de forma substancial requer um estágio amplificador apropriado para 8 Ω e 0,5 W, com limite de ganho. Mantenha o resistor na montagem atual.
 
-O perfil combinado iniciou pela COM3, gerou o acorde de partida (64 blocos, média 240 µs, máximo 502 µs) e anunciou SevenChord. O PC detectou o anúncio nas duas tentativas. As janelas de conexão encerraram sem registro de notificações no PC. Em seguida foi regravado o perfil de uso diário e confirmado o boot. A retomada na montagem final deve ser demonstrada com um receptor que consiga assinar as notificações.
+O perfil combinado iniciou pela COM3, gerou o acorde de partida (64 blocos, média 240 µs, máximo 502 µs) e anunciou SevenChord. O PC detectou o anúncio nas duas tentativas. As janelas de conexão encerraram sem registro de notificações no PC. Em seguida foi regravado o perfil de uso diário e confirmado o boot. O ensaio posterior com Android está registrado acima.
 
 ## Volume e jingles na ESP32
 

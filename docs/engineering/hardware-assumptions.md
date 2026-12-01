@@ -43,7 +43,7 @@ GPIO34 a 39 são só de entrada e não têm pull-up interno.
 | 35 | Joystick eixo Y (ADC1) | só entrada |
 | 39 (VN) | Sensor de impacto (opcional) | só entrada, sem pull-up interno |
 | 21 / 22 | I2C SDA / SCL (IMU opcional) | |
-| 33 | Buzzer passivo (LEDC) | era o GPIO 26 na proposta; na montagem do grupo o buzzer está no D33 (confirmado de ouvido com um teste de tom pino a pino em 2026-11-27) |
+| 33 | Áudio local | Buzzer passivo ou um falante de 8 Ω e 0,5 W com resistor em série. O perfil combinado usa I2S/PWM no mesmo D33. |
 
 Observações: o botão BOOT usa o GPIO0 e o botão EN reinicia o chip; ambos
 ficam livres para uso da placa. GPIO4 (tecla Mi) e GPIO16/17 não têm função
@@ -58,3 +58,12 @@ GPIO 32 (livre; só existe com `SEVENCHORD_DEBUG_LATENCY_PIN`).
 |---|---|---|
 | MPU-6050 | endereço I2C 0x68 (AD0 em GND), `WHO_AM_I` = 0x68, faixa ±8 g (4096 LSB/g), registradores do datasheet; **modelo escolhido pelo grupo, não confirmado no kit** | `MPU-6050 ready` no log; clones podem responder outro `WHO_AM_I` e o recurso se desliga |
 | Sensor de impacto | saída digital em GPIO 39 (somente entrada, sem pull-up interno); polaridade configurável (`HIT_IMPACT_ACTIVE_LOW`) | observar o nível em repouso e ao bater |
+
+
+## Conferência do falante da montagem
+
+O perfil de demonstração começa em 127/127, usa três vozes, registro uma oitava acima e reforço do falante. A foto disponível mostra a protoboard com buzzer e a outra imagem fornecida mostra o falante solto. O valor do resistor instalado e a ligação final precisam ser conferidos na montagem atual.
+
+Com a placa desligada, siga o caminho D33 → resistor em série → um terminal do falante. O outro terminal deve retornar ao GND da própria ESP32. Confira se o trecho do trilho onde ele termina está ligado ao GND e se os contatos estão firmes. Para identificar o resistor, leia as faixas ou meça com uma perna fora do circuito. O projeto prevê 470 Ω (amarelo, violeta e marrom em um resistor de quatro faixas). Um de 4,7 kΩ atenuaria o sinal ainda mais. Mantenha a proteção em série enquanto o falante estiver no GPIO.
+
+Se a ligação e os 470 Ω estiverem corretos, a melhoria de potência requer um amplificador apropriado para 8 Ω, com ganho limitado para o falante de 0,5 W. Para a apresentação, o buzzer passivo já validado é uma alternativa. Desligue a placa antes de trocar o transdutor e use apenas um de cada vez.

@@ -2,11 +2,10 @@
 
 | Item | O que o grupo precisa fazer | Evidência de conclusão |
 | --- | --- | --- |
-| Categoria B | Confirmar com o professor a equivalência entre joystick, controles e síntese musical e a trilha de interação em tempo real. Se a aprovação já ocorreu, registrar data e referência. | Confirmação do professor. |
-| Demonstração sem fio na montagem final | Usar o perfil combinado, conectar o Android, habilitar notificações, tocar, desconectar, tocar localmente e reconectar. O visor USB ajuda a acompanhar o estado. | Registro de notas antes e depois da reconexão e som local durante a queda. |
+| Demonstração sem fio na montagem final | O Android completou a queda e a retomada. Confirmar o som local durante a queda com o buzzer substituto. Anexar o vídeo ou o log do celular para complementar o [registro serial da montagem](evidencias/android-reconexao.txt). | Registro de notas antes e depois da reconexão e som local durante a queda. |
 | Apresentação | Gravar o toque real, a saída acústica e a interrupção/retomada sem fio. Usar o [vídeo técnico de evidências](evidencias/demonstracao.webm) e o roteiro como apoio. | Vídeo do ciclo completo, com duração de até 15 minutos. |
 
-A [matriz da disciplina](trabalho-final.md) reúne os critérios e o [registro de bancada](bench-validation.md) separa ensaios reais, simulados e ainda pendentes.
+A categoria B foi aceita pelo professor segundo o grupo em 01/12/2026. A [matriz da disciplina](trabalho-final.md) reúne os critérios e o [registro de bancada](bench-validation.md) separa ensaios reais, simulados e ainda pendentes.
 
 ## Limites conhecidos
 

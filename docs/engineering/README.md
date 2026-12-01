@@ -2,7 +2,7 @@
 
 | Quero… | Comece por aqui |
 | --- | --- |
-| Tocar no falante, alternar nota e acorde ou escolher um jingle | [Som local e controles](../../DEVELOPMENT.md#som-local-ao-ligar) |
+| Usar buzzer ou falante, alternar nota e acorde ou escolher um jingle | [Som local e controles](../../DEVELOPMENT.md#som-local-ao-ligar) |
 | Ver as notas que a placa está tocando | [Visor público](https://sevenchord-visor.vercel.app/) · [conexão USB](../../DEVELOPMENT.md#visor-ao-vivo) |
 | Identificar pinos e conferir a montagem | [Mapa de GPIO](hardware-assumptions.md) · [foto da protoboard com buzzer](evidencias/montagem-devkit.jpg) |
 | Instalar as ferramentas ou gravar outra placa | [Guia de desenvolvimento](../../DEVELOPMENT.md) · [histórico do setup](setup.md) |
@@ -22,4 +22,4 @@
 | [scripts](../../scripts/) | Comandos PowerShell para desenvolver, testar e gravar. |
 | [evidencias](evidencias/) | Foto da montagem e saídas selecionadas de ensaios identificados pela origem. |
 
-O ESP-IDF lê a base `sdkconfig.defaults` na raiz. As variações ficam em [profiles](../../profiles/). Para o instrumento com o falante, use `./scripts/dev.ps1 speaker-build` ou `./scripts/dev.ps1 speaker-flash -Port COM3`. O perfil combinado de áudio e rádio para a apresentação está descrito no [relatório acadêmico](trabalho-final.md).
+O ESP-IDF lê a base `sdkconfig.defaults` na raiz. As variações ficam em [profiles](../../profiles/). Para o buzzer passivo com Bluetooth, use `./scripts/dev.ps1 buzzer-flash -Port COM3`. Para o instrumento com o falante, use `./scripts/dev.ps1 speaker-build` ou `./scripts/dev.ps1 speaker-flash -Port COM3`. O perfil combinado de áudio e rádio para a apresentação está descrito no [relatório acadêmico](trabalho-final.md).

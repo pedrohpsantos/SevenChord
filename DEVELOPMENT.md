@@ -117,16 +117,16 @@ O `.gitlab-ci.yml` roda os mesmos comandos no GitLab, só em merge requests, tag
 
 ## Som local ao ligar
 
-O perfil de áudio autônomo toca no D33 assim que a placa recebe energia. No modo **Acorde**, segurar Dó sustenta Dó, Mi e Sol juntos. O clique curto no joystick seleciona **Nota**, que toca apenas a fundamental. O clique longo alterna a palhetada. O volume das notas e dos bipes começa no teto digital (127). Cada pressão em − ou + altera oito unidades, entre 0 e 127. Reiniciar restaura o máximo.
+**Buzzer passivo da montagem atual.** Com o buzzer no D33 e GND, use `./scripts/dev.ps1 buzzer-flash -Port COM3`. O perfil combina síntese de três vozes, BLE e visor USB. O volume inicial é **40/127**, com oito unidades por aperto em + ou −. O timbre de piano acentua o começo da nota e perde brilho enquanto a tecla continua pressionada. O acorde toca as três alturas ao mesmo tempo. Ao reiniciar, a placa toca uma tríade curta. Segurar Dó deixa as três notas decaírem juntas. Segure o centro do joystick por 3 s e solte para iniciar o primeiro jingle.
 
-**Escolha do transdutor.** Para o falante de 8 Ω e 0,5 W, use `profiles/sdkconfig.speaker` sobre `profiles/sdkconfig.local-audio`. Deixe o resistor em série entre D33 e o falante, com o retorno no GND. Para o buzzer passivo, `profiles/sdkconfig.local-audio` sozinho usa o mesmo misturador com as notas uma oitava acima. A separação em perfis permite otimizar o registro sem aumentar a corrente do pino. Desligue a alimentação antes de trocar a peça. Um transdutor por vez.
+O perfil autônomo do falante toca no D33 assim que a placa recebe energia. No modo **Acorde**, segurar Dó sustenta Dó, Mi e Sol juntos. O clique curto no joystick seleciona **Nota**, que toca apenas a fundamental. O clique longo alterna a palhetada. O volume das notas e dos bipes começa no teto digital (127). Cada pressão em − ou + altera oito unidades, entre 0 e 127. Reiniciar restaura o máximo.
 
-Em uma pasta de build já usada com as configurações anteriores, o ESP-IDF conserva os valores gerados. Para reproduzir o perfil atualizado, use uma pasta de build nova com seu próprio caminho de SDKCONFIG ou guarde o sdkconfig gerado da pasta antiga antes de recompilar. A configuração esperada para ambos é volume inicial e máximo iguais a 127.
+**Escolha do transdutor.** Para o falante de 8 Ω e 0,5 W, use `profiles/sdkconfig.speaker` sobre `profiles/sdkconfig.local-audio`. Deixe o resistor em série entre D33 e o falante, com o retorno no GND. Para o buzzer passivo, use o perfil dedicado com o comando abaixo. O buzzer começa em 40/127 e o falante em 127/127. Desligue a alimentação antes de trocar a peça e conecte um transdutor por vez.
 
-Gravação do buzzer no PowerShell com o ESP-IDF ativado:
+Para reproduzir um perfil atualizado em uma pasta de compilação antiga, guarde a configuração gerada antes de recompilar. O ESP-IDF conserva os valores dessa configuração.
 
 ```powershell
-idf.py -B build-local-audio -D SDKCONFIG=build-local-audio/sdkconfig -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio' -p COM3 build flash
+.\scripts\dev.ps1 buzzer-flash -Port COM3
 ```
 
 ### Gravação e uso do alto-falante
@@ -139,7 +139,7 @@ idf.py -B build-speaker -D SDKCONFIG=build-speaker/sdkconfig.tone -D 'SDKCONFIG_
 
 ### Jingles no instrumento
 
-No perfil de áudio local, mantenha o botão central do joystick pressionado por **3 segundos** e solte. O primeiro toque longo reproduz o início de *Bate o Sino* (Jingle Bells). Repita para *Noite Feliz*. Cada trecho termina sozinho. Pressionar uma das sete teclas interrompe a melodia e devolve o controle imediatamente. Os botões de volume continuam ativos. Um clique curto alterna Nota/Acorde. Entre 0,7 s e menos de 3 s o botão mantém a função de palhetada. O visor acompanha a nota do jingle pela mesma conexão USB.
+Nos perfis de áudio local, incluindo o buzzer com BLE, mantenha o centro do joystick pressionado por **3 segundos** e solte. A primeira vez toca o refrão inteiro de *Bate o Sino* (12,8 s). A segunda toca a melodia de uma estrofe completa de *Noite Feliz* (25,2 s). Cada execução termina sozinha. Uma tecla musical interrompe a reprodução e os botões de volume continuam ativos. Clique curto alterna Nota/Acorde. Entre 0,7 s e menos de 3 s o botão alterna a palhetada. Os jingles tocam localmente e aparecem no visor USB. Para demonstrar dados BLE no celular, toque as teclas do instrumento.
 
 A versão do falante usa um timbre mais rico em harmônicos tanto na nota individual quanto na tríade. Mantém o volume inicial em 127. O resistor em série continua necessário. Aumentar a potência disponível para a bobina além do limite do GPIO requer um estágio amplificador.
 
