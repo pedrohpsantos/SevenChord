@@ -244,7 +244,7 @@ Resultados completos, com os números e o que não foi medido, em
 `bench-validation.md` ("Resultados da sessão de bancada"). Resumo:
 
 - Placa lida (ESP32-D0WD-V3 rev v3.1, 4 MB) e firmware de produção gravado; boot limpo com o motivo do reset registrado no log (`reset reason: power-on`).
-- Como só a ESP32 estava montada, foi criado o **modo de bancada** (`profiles/sdkconfig.bench`, `dev.ps1 bench-build` e `bench-flash`), que exercita o caminho real motor, fila, `midi_tx` e BLE MIDI com um roteiro em loop. Os drivers de teclas, joystick e hit não rodam nesse modo.
+- Como só a ESP32 estava montada, foi criado o **modo de bancada** (`sdkconfig.bench`, `dev.ps1 bench-build` e `bench-flash`), que exercita o caminho real motor, fila, `midi_tx` e BLE MIDI com um roteiro em loop. Os drivers de teclas, joystick e hit não rodam nesse modo.
 - Com o celular (nRF Connect): CC 123, Program Change 0 e CC 7 = 100 ao habilitar as notificações; Note Off em lote, volume e notas conferidos nos prints. Fila sem perdas (`overflow=0`).
 - **Dois defeitos achados pela bancada e corrigidos:** o relógio do LEDC (notas acima de ~976 Hz falhavam) e a medida de latência interna (máximo de 3,8 s era artefato).
 - **O teste de 30 minutos contínuos não foi atingido:** a placa reiniciou por **brown-out** (2 vezes na rodada 1 e 6 na rodada 2), com a alimentação USB do notebook. Trocar cabo e porta e baixar a potência BLE para −6 dBm não resolveu (as duas mudanças foram feitas juntas). O detector de brown-out continua ligado.

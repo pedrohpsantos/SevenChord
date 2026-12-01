@@ -14,21 +14,18 @@
       chip-info  Read-only: esptool chip_id and flash_id. Requires -Port.
       flash      Flash the firmware (no erase). Requires -Port.
       monitor    Open the serial monitor (needs an interactive terminal). Requires -Port.
-      sim-build  Build the QEMU simulation profile (build-qemu, profiles/sdkconfig.qemu).
+      sim-build  Build the QEMU simulation profile (build-qemu, sdkconfig.qemu).
       sim        Run the simulation in QEMU and check the MIDI stream for stuck notes.
-      bench-build  Build the bench profile (build-bench, profiles/sdkconfig.bench): scripted input + diagnostics.
+      bench-build  Build the bench profile (build-bench, sdkconfig.bench): scripted input + diagnostics.
       bench-flash  Flash the bench build. Requires -Port.
-      hw-build   Build the hardware-diagnostic profile (build-hw, profiles/sdkconfig.hw): real drivers + input log.
+      hw-build   Build the hardware-diagnostic profile (build-hw, sdkconfig.hw): real drivers + input log.
       hw-flash   Flash the hardware-diagnostic build. Requires -Port.
-      cable-build  Build the cable profile (build-cable, profiles/sdkconfig.cable): no Bluetooth, PC plays through the cable.
+      cable-build  Build the cable profile (build-cable, sdkconfig.cable): no Bluetooth, PC plays through the cable.
       cable-flash  Flash the cable build. Requires -Port.
-      speaker-build / speaker-flash  Standalone instrument with speaker, USB viewer and jingles.
-      buzzer-build / buzzer-flash    Passive buzzer with BLE, USB viewer and softer startup volume.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
       pc-synth   Play the instrument on the PC through the USB serial MIDI mirror: -Port COMx [-Seconds N].
       pc-synth-test  Play a C major chord on the PC's Windows synthesizer (checks the PC's sound).
-      live-view    Show chords and notes locally at http://127.0.0.1:8765 (-Port COM3).
       format       Format the C code (clang-format) and the Python tools (ruff) in place.
       format-check Fail if any file is not formatted.
       lint         format-check + clang-tidy on the core + ruff on the Python tools.
@@ -50,7 +47,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'speaker-build', 'speaker-flash', 'buzzer-build', 'buzzer-flash', 'live-view', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -172,7 +169,7 @@ $SimBuildDir = 'build-qemu'
 function Get-SimIdfArgs {
     # Layered configuration: the normal defaults, then the simulation overrides.
     return @('-B', $SimBuildDir, '-D', "SDKCONFIG=$SimBuildDir/sdkconfig",
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu')
 }
 
 function Invoke-SimBuild {
@@ -230,12 +227,12 @@ $BenchBuildDir = 'build-bench'
 function Get-BenchIdfArgs {
     # sdkconfig.defaults first, then the bench overrides (scripted input + diagnostics).
     return @('-B', $BenchBuildDir, '-D', "SDKCONFIG=$BenchBuildDir/sdkconfig",
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.bench')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bench')
 }
 
 function Get-HwIdfArgs {
     return @('-B', 'build-hw', '-D', 'SDKCONFIG=build-hw/sdkconfig',
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.hw')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw')
 }
 
 function Invoke-HwBuild {
@@ -250,21 +247,9 @@ function Invoke-HwFlash {
     try { Invoke-Native idf.py ((Get-HwIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
 }
 
-function Invoke-AudioProfile {
-    param([switch]$Buzzer, [switch]$Flash)
-    if ($Flash) { Assert-Port }
-    . Initialize-Idf
-    $name = if ($Buzzer) { 'buzzer' } else { 'speaker' }
-    $idfArgs = @('-B', "build-$name", '-D', "SDKCONFIG=build-$name/sdkconfig.tone",
-                 '-D', "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.local-audio;profiles/sdkconfig.$name")
-    if ($Flash) { $idfArgs += @('-p', $Port, 'flash') } else { $idfArgs += 'build' }
-    Push-Location $Root
-    try { Invoke-Native idf.py $idfArgs } finally { Pop-Location }
-}
-
 function Get-CableIdfArgs {
     return @('-B', 'build-cable', '-D', 'SDKCONFIG=build-cable/sdkconfig',
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.cable')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.cable')
 }
 
 function Invoke-CableBuild {
@@ -342,7 +327,7 @@ function Get-DevTool {
 
 function Get-CSources {
     Push-Location $Root
-    try { return @(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h' 'tests/board/*.c') } finally { Pop-Location }
+    try { return @(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h') } finally { Pop-Location }
 }
 
 function Initialize-HostToolchain {
@@ -359,7 +344,7 @@ function Invoke-FormatCheck {
     try {
         Invoke-Native $fmt (@('--dry-run', '--Werror') + $files)
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'format', '--check', 'tools', 'tests/tools', 'tests/board')
+        Invoke-Native $py @('-m', 'ruff', 'format', '--check', 'tools', 'tests/tools')
     } finally { Pop-Location }
     Write-Host 'format: PASS'
 }
@@ -371,7 +356,7 @@ function Invoke-Format {
     try {
         Invoke-Native $fmt (@('-i') + $files)
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'format', 'tools', 'tests/tools', 'tests/board')
+        Invoke-Native $py @('-m', 'ruff', 'format', 'tools', 'tests/tools')
     } finally { Pop-Location }
 }
 
@@ -385,7 +370,7 @@ function Invoke-Lint {
         $core = @(Get-ChildItem 'components/sevenchord_core' -Filter '*.c' | ForEach-Object { $_.FullName })
         Invoke-Native $tidy ($core + @('--', '-std=c11', '-Icomponents/sevenchord_core/include'))
         $py = Get-DevPython
-        Invoke-Native $py @('-m', 'ruff', 'check', 'tools', 'tests/tools', 'tests/board')
+        Invoke-Native $py @('-m', 'ruff', 'check', 'tools', 'tests/tools')
     } finally { Pop-Location }
     Write-Host 'lint: PASS'
 }
@@ -486,20 +471,11 @@ switch ($Task) {
     'bench-flash' { Invoke-BenchFlash }
     'hw-build'  { Invoke-HwBuild }
     'hw-flash'  { Invoke-HwFlash }
-    'buzzer-build' { Invoke-AudioProfile -Buzzer }
-    'buzzer-flash' { Invoke-AudioProfile -Buzzer -Flash }
-    'speaker-build' { Invoke-AudioProfile }
-    'speaker-flash' { Invoke-AudioProfile -Flash }
     'cable-build' { Invoke-CableBuild }
     'cable-flash' { Invoke-CableFlash }
     'log'       { Invoke-SerialLog }
     'midi-monitor' { Invoke-MidiMonitor }
     'pc-synth'  { Invoke-PcSynth }
-    'live-view' {
-        . Initialize-Idf
-        if (-not $Port) { $Port = 'COM3' }
-        Invoke-Native python @((Join-Path $Root 'tools/live_view.py'), '--port', $Port)
-    }
     'pc-synth-test' { Invoke-PcSynthTest }
     'format'    { Invoke-Format }
     'format-check' { Invoke-FormatCheck }

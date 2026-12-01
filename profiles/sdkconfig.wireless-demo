@@ -1,2 +1,0 @@
-# Last overlay for the optional course demonstration with local speaker and BLE.
-CONFIG_SEVENCHORD_BLE=y

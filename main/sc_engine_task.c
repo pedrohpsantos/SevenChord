@@ -11,13 +11,6 @@
 #include "sc_engine.h"
 #include "sc_midi_tx.h"
 #include "sdkconfig.h"
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-#include "sc_speaker.h"
-#include "sc_jingle.h"
-#endif
-#if CONFIG_SEVENCHORD_LIVE_VIEW
-#include "sc_live_view.h"
-#endif
 
 static const char *TAG = "sc_engine";
 
@@ -26,34 +19,6 @@ static const char *TAG = "sc_engine";
 static QueueSetHandle_t s_set;
 static TaskHandle_t s_engine_task;
 static sc_engine_t s_engine;
-
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-/* Only the engine task reads or changes playback. A normal key preempts the score. */
-static bool s_playing;
-static unsigned s_song, s_next_song;
-static uint32_t s_song_start;
-
-static const sc_engine_t *local_output(uint32_t now)
-{
-    if (s_playing) {
-        unsigned octave;
-        int key = sc_jingle_key_at(s_song, now - s_song_start, &octave);
-        if (key != SC_JINGLE_DONE) {
-            static sc_engine_t melody = {.mode = SC_MODE_NOTE};
-            melody.volume = s_engine.volume;
-            melody.chord = (int8_t)key;
-            melody.str[0].active = key >= 0;
-            if (key >= 0) {
-                sc_chord_root_note((sc_chord_t)key, &melody.str[0].note);
-                melody.str[0].note += (uint8_t)(12u * octave);
-            }
-            return &melody;
-        }
-        s_playing = false;
-    }
-    return &s_engine;
-}
-#endif
 
 static void forward(const sc_engine_out_t *out, uint32_t t_us)
 {
@@ -108,16 +73,6 @@ static void handle_joy_button(const button_event_t *b)
     }
     s_down = false;
     sc_engine_out_t out;
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-    if (b->ms - s_down_ms >= 3000u) {
-        s_song = s_next_song;
-        s_next_song = (s_next_song + 1u) % SC_JINGLE_COUNT;
-        s_song_start = b->ms;
-        s_playing = true;
-        return;
-    }
-    s_playing = false;
-#endif
     const bool long_press = (uint32_t)(b->ms - s_down_ms) >= (uint32_t)CONFIG_SEVENCHORD_JOY_LONG_PRESS_MS;
     sc_engine_joy_click(&s_engine, long_press, &out);
     forward(&out, b->t_us);
@@ -128,10 +83,6 @@ static void handle_button(const button_event_t *b, uint32_t now)
 {
     sc_engine_out_t out;
     if (b->id <= SC_BTN_KEY_LAST) {
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-        if (b->pressed)
-            s_playing = false;
-#endif
         sc_engine_key(&s_engine, (sc_chord_t)b->id, b->pressed, now, &out);
         forward(&out, b->t_us);
         return;
@@ -172,7 +123,7 @@ static void handle_gesture(const gesture_event_t *g, uint32_t now)
         return;
     }
     /* Hit: play the whole selected chord quickly, low string first. */
-    for (uint8_t s = 0; s < (s_engine.cfg.triad_voicing ? SC_CHORD_TRIAD_SIZE : SC_CHORD_STRING_COUNT); s++) {
+    for (uint8_t s = 0; s < SC_CHORD_STRING_COUNT; s++) {
         sc_engine_strum(&s_engine, s, g->velocity, now, &out);
         forward(&out, g->t_us);
     }
@@ -220,24 +171,12 @@ static void engine_task(void *arg)
         if (sc_engine_tick(&s_engine, now, &out) > 0) {
             forward(&out, 0);
         }
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-        const sc_engine_t *output = local_output(now);
-        sc_speaker_update(output);
-#elif CONFIG_SEVENCHORD_LIVE_VIEW
-        const sc_engine_t *output = &s_engine;
-#endif
-#if CONFIG_SEVENCHORD_LIVE_VIEW
-        sc_live_view_engine(output);
-#endif
     }
 }
 
 esp_err_t sc_engine_task_start(void)
 {
     const sc_engine_config_t cfg = {
-#if CONFIG_SEVENCHORD_SPEAKER_TONE
-        .triad_voicing = true,
-#endif
         .channel = CONFIG_SEVENCHORD_MIDI_CHANNEL,
         .volume_step = CONFIG_SEVENCHORD_VOLUME_STEP,
         .volume_init = CONFIG_SEVENCHORD_VOLUME_INIT,

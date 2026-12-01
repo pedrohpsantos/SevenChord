@@ -1,4 +1,0 @@
-# Layer on profiles/sdkconfig.local-audio for the 8-ohm speaker in series with 470 ohms.
-CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT=1
-CONFIG_SEVENCHORD_SPEAKER_PROJECTION=y
-CONFIG_SEVENCHORD_LIVE_VIEW=y

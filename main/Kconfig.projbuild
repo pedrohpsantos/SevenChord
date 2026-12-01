@@ -350,25 +350,6 @@ menu "SevenChord"
                 way. Status beeps (connect, disconnect, mode change) are not affected. Without a
                 BLE host (including playing through the serial mirror) the buzzer still plays.
 
-        config SEVENCHORD_SPEAKER_TONE
-            bool "Standalone three-voice audio on the speaker pin"
-            depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
-            default n
-
-        config SEVENCHORD_BUZZER_PIANO
-            bool "Piano envelope for the passive buzzer"
-            depends on SEVENCHORD_SPEAKER_TONE && !SEVENCHORD_SPEAKER_PROJECTION
-            default n
-
-        config SEVENCHORD_SPEAKER_PROJECTION
-            bool "Boost chords into unused speaker headroom"
-            depends on SEVENCHORD_SPEAKER_TONE
-            default n
-
-        config SEVENCHORD_LIVE_VIEW
-            bool "Stream chord and note snapshots to the USB live view"
-            default n
-
         config SEVENCHORD_BUZZER_DUTY_PERCENT
             int "Buzzer loudness: PWM duty cycle (%)"
             range 1 50

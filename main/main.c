@@ -16,9 +16,6 @@
 #include "sc_sim.h"
 #include "sc_strum_task.h"
 #include "sdkconfig.h"
-#if CONFIG_SEVENCHORD_LIVE_VIEW
-#include "sc_live_view.h"
-#endif
 #include "sevenchord_core.h"
 
 #if CONFIG_SEVENCHORD_BLE
@@ -85,9 +82,6 @@ void app_main(void)
      * ready before the engine produces. The buzzer is a convenience; without it the instrument
      * still works silently. */
     report("buzzer", sc_buzzer_init());
-#if CONFIG_SEVENCHORD_LIVE_VIEW
-    report("USB live view", sc_live_view_start());
-#endif
     report("latency probe pin", sc_dbg_latency_init());
     err = sc_midi_tx_start();
     report("midi_tx", err);

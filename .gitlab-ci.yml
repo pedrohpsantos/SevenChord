@@ -57,10 +57,10 @@ format-and-lint:
   stage: quality
   timeout: 10m
   script:
-    - C_FILES=$(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h' 'tests/board/*.c')
+    - C_FILES=$(git ls-files 'components/*.c' 'components/*.h' 'main/*.c' 'main/*.h' 'tests/host/*.c' 'tests/host/*.h')
     - clang-format --dry-run --Werror $C_FILES
-    - ruff format --check tools tests/tools tests/board
-    - ruff check tools tests/tools tests/board
+    - ruff format --check tools tests/tools
+    - ruff check tools tests/tools
     - pip install "clang-tidy==$CLANG_TIDY_VERSION"
     - clang-tidy components/sevenchord_core/*.c -- -std=c11 -Icomponents/sevenchord_core/include
 
@@ -155,17 +155,11 @@ firmware-profile:
   extends: .idf
   parallel:
     matrix:
-      - PROFILE: [cable, hw, bench, qemu, local-audio, speaker, buzzer, wireless-demo, audio-check]
+      - PROFILE: [cable, hw, bench, qemu]
   script:
-    - |
-      set --
-      case "$PROFILE" in
-        audio-check) overlays="profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker"; set -- -D EXTRA_COMPONENT_DIRS=tests/board/audio ;;
-        speaker|buzzer) overlays="profiles/sdkconfig.local-audio;profiles/sdkconfig.$PROFILE" ;;
-        wireless-demo) overlays="profiles/sdkconfig.local-audio;profiles/sdkconfig.speaker;profiles/sdkconfig.wireless-demo" ;;
-        *) overlays="profiles/sdkconfig.$PROFILE" ;;
-      esac
-      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;$overlays" "$@" build
+    - >
+      idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$PROFILE" build
     - idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig size
   artifacts:
     expire_in: 2 weeks
@@ -185,10 +179,10 @@ simulation:
     - . $IDF_PATH/export.sh > /dev/null
     - >
       idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu" build
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" build
     - >
       timeout --kill-after=10 120 idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu" qemu > build-qemu/sim-run.log 2>&1 || true
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" qemu > build-qemu/sim-run.log 2>&1 || true
     - pkill qemu-system-xtensa || true
     - python tools/sim_check.py build-qemu/sim-run.log --seconds 120
   artifacts:

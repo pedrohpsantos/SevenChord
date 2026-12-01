@@ -58,7 +58,6 @@ typedef struct {
     uint32_t note_timeout_ms;  /**< Safety net for held (BUTTON, NOTE) notes; >= 1. */
     uint32_t strum_sustain_ms; /**< How long a strummed string rings; >= 1. */
     sc_mode_t initial_mode;    /**< Mode after sc_engine_init. */
-    bool triad_voicing;        /**< Use three voices; the upper three strum zones repeat the triad. */
 } sc_engine_config_t;
 
 typedef struct {
