@@ -166,6 +166,14 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
     sc_buzzer_status_at_level(pattern, count, CONFIG_SEVENCHORD_VOLUME_INIT);
 }
 
+void sc_buzzer_batch_begin(void)
+{
+}
+
+void sc_buzzer_batch_end(void)
+{
+}
+
 void sc_buzzer_note_on(uint8_t note, uint8_t velocity)
 {
     (void)note;

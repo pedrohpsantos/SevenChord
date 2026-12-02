@@ -162,7 +162,7 @@ static void sim_task(void *arg)
     key(SC_BTN_KEY_FIRST + SC_CHORD_E, false);
     wait_ms(150);
 
-    ESP_LOGI(TAG, "step 6: chord G held past the safety timeout (expect six Note Off by timeout)");
+    ESP_LOGI(TAG, "step 6: chord G held past the safety timeout (expect three Note Off by timeout)");
     key(SC_BTN_KEY_FIRST + SC_CHORD_G, true);
     wait_ms(CONFIG_SEVENCHORD_NOTE_TIMEOUT_MS + 300);
     key(SC_BTN_KEY_FIRST + SC_CHORD_G, false);

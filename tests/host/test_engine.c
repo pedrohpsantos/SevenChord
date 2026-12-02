@@ -112,24 +112,26 @@ static void test_init_validation(void)
     CHECK(sc_engine_init(&e, &bad) == SC_ERR_INVALID_ARG);
 }
 
-static void test_button_mode_plays_whole_chord(void)
+static void test_button_mode_plays_triad_only(void)
 {
     sc_engine_t e = make_engine();
     sc_engine_out_t out;
     sc_engine_mode_toggle(&e, &out);
     CHECK(e.mode == SC_MODE_BUTTON);
 
-    CHECK(sc_engine_key(&e, SC_CHORD_C, true, 0, &out) == 6);
-    static const uint8_t expected[6] = {60, 64, 67, 72, 76, 79};
-    for (size_t i = 0; i < out.count && i < 6; i++) {
+    CHECK(sc_engine_key(&e, SC_CHORD_C, true, 0, &out) == 3);
+    static const uint8_t expected[SC_CHORD_TRIAD_SIZE] = {60, 64, 67};
+    for (size_t i = 0; i < out.count && i < SC_CHORD_TRIAD_SIZE; i++) {
         CHECK(out.msgs[i].type == SC_MIDI_NOTE_ON);
         CHECK(out.msgs[i].d1 == expected[i]);
         CHECK(out.msgs[i].d2 == 100);
     }
-    CHECK(sc_engine_active_notes(&e) == 6);
+    /* Upper octave strings (72, 76, 79) must NOT sound in chord mode; they belong to STRUM. */
+    CHECK(!e.str[3].active && !e.str[4].active && !e.str[5].active);
+    CHECK(sc_engine_active_notes(&e) == 3);
 
-    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 50, &out) == 6);
-    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 6);
+    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 50, &out) == 3);
+    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 3);
     CHECK(sc_engine_active_notes(&e) == 0);
 }
 
@@ -143,16 +145,16 @@ static void test_button_mode_chord_change_while_held(void)
 
     sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
     host_apply_out(&h, &out);
-    CHECK(sc_engine_key(&e, SC_CHORD_D, true, 10, &out) == 12);
-    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 6 && count_type(&out, SC_MIDI_NOTE_ON) == 6);
+    CHECK(sc_engine_key(&e, SC_CHORD_D, true, 10, &out) == 6);
+    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 3 && count_type(&out, SC_MIDI_NOTE_ON) == 3);
     host_apply_out(&h, &out);
-    CHECK(host_sounding_total(&h) == 6);
+    CHECK(host_sounding_total(&h) == 3);
     CHECK(h.sounding[62] == 1 && h.sounding[60] == 0);
 
     /* Releasing the first key must not silence the chord that is now sounding. */
     CHECK(sc_engine_key(&e, SC_CHORD_C, false, 20, &out) == 0);
-    CHECK(sc_engine_active_notes(&e) == 6);
-    CHECK(sc_engine_key(&e, SC_CHORD_D, false, 30, &out) == 6);
+    CHECK(sc_engine_active_notes(&e) == 3);
+    CHECK(sc_engine_key(&e, SC_CHORD_D, false, 30, &out) == 3);
     host_apply_out(&h, &out);
     CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
 }
@@ -229,11 +231,11 @@ static void test_mode_toggle_with_active_notes(void)
     CHECK(host_sounding_total(&h) == 0);
     CHECK(e.mode == SC_MODE_BUTTON && e.chord == -1 && sc_engine_active_notes(&e) == 0);
 
-    /* Back to STRUM with a BUTTON chord sounding. */
+    /* Back to STRUM with a BUTTON triad sounding. */
     sc_engine_key(&e, SC_CHORD_A, true, 10, &out);
     host_apply_out(&h, &out);
-    CHECK(host_sounding_total(&h) == 6);
-    CHECK(sc_engine_mode_toggle(&e, &out) == 6);
+    CHECK(host_sounding_total(&h) == 3);
+    CHECK(sc_engine_mode_toggle(&e, &out) == 3);
     host_apply_out(&h, &out);
     CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
     CHECK(e.mode == SC_MODE_STRUM);
@@ -315,9 +317,9 @@ static void test_timeouts(void)
     sc_engine_mode_toggle(&e, &out);
     sc_engine_key(&e, SC_CHORD_F, true, 2000, &out);
     host_apply_out(&h, &out);
-    CHECK(host_sounding_total(&h) == 6);
+    CHECK(host_sounding_total(&h) == 3);
     CHECK(sc_engine_tick(&e, 11999, &out) == 0);
-    CHECK(sc_engine_tick(&e, 12000, &out) == 6);
+    CHECK(sc_engine_tick(&e, 12000, &out) == 3);
     host_apply_out(&h, &out);
     CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
 }
@@ -510,7 +512,7 @@ static void test_congested_transport_never_sticks_notes(void)
         }
     }
     CHECK(q.cancelled > 0); /* the queue was busy enough to cancel notes that never sounded */
-    CHECK(max_depth > 8);
+    CHECK(max_depth > 4);
     CHECK(q.overflow == 0); /* and no Note Off, CC or Program Change was ever lost */
 
     /* Stop producing, end any note the engine still holds, drain the queue. */
@@ -593,10 +595,10 @@ static sc_engine_t make_engine_in(sc_mode_t mode)
     return e;
 }
 
-static const uint8_t k_c_natural[SC_CHORD_STRING_COUNT] = {60, 64, 67, 72, 76, 79};
-static const uint8_t k_c_minor[SC_CHORD_STRING_COUNT] = {60, 63, 67, 72, 75, 79};
-static const uint8_t k_c_sharp[SC_CHORD_STRING_COUNT] = {61, 65, 68, 73, 77, 80};
-static const uint8_t k_c_flat[SC_CHORD_STRING_COUNT] = {59, 63, 66, 71, 75, 78};
+static const uint8_t k_c_natural[SC_CHORD_TRIAD_SIZE] = {60, 64, 67};
+static const uint8_t k_c_minor[SC_CHORD_TRIAD_SIZE] = {60, 63, 67};
+static const uint8_t k_c_sharp[SC_CHORD_TRIAD_SIZE] = {61, 65, 68};
+static const uint8_t k_c_flat[SC_CHORD_TRIAD_SIZE] = {59, 63, 66};
 
 static void test_initial_mode_and_validation(void)
 {
@@ -617,30 +619,30 @@ static void test_direction_picks_the_chord_variation(void)
     host_t h;
     memset(&h, 0, sizeof(h));
 
-    /* Key pressed with the stick at rest: the natural chord. */
+    /* Key pressed with the stick at rest: the natural 3-note triad. */
     sc_engine_key(&e, SC_CHORD_C, true, 0, &out);
-    CHECK(note_ons_are(&out, k_c_natural, 6));
+    CHECK(note_ons_are(&out, k_c_natural, SC_CHORD_TRIAD_SIZE));
     host_apply_out(&h, &out);
 
-    /* Pushing down while the key is held re-sounds the chord as minor: six Note Off then six On. */
-    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 100, &out) == 12);
-    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 6 && note_ons_are(&out, k_c_minor, 6));
+    /* Pushing down while the key is held re-sounds the triad as minor: three Note Off then three On. */
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 100, &out) == 6);
+    CHECK(count_type(&out, SC_MIDI_NOTE_OFF) == 3 && note_ons_are(&out, k_c_minor, SC_CHORD_TRIAD_SIZE));
     host_apply_out(&h, &out);
 
-    CHECK(sc_engine_direction(&e, SC_DIR_RIGHT, 200, &out) == 12); /* flat */
-    CHECK(note_ons_are(&out, k_c_flat, 6));
+    CHECK(sc_engine_direction(&e, SC_DIR_RIGHT, 200, &out) == 6); /* flat */
+    CHECK(note_ons_are(&out, k_c_flat, SC_CHORD_TRIAD_SIZE));
     host_apply_out(&h, &out);
 
-    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 300, &out) == 12); /* sharp */
-    CHECK(note_ons_are(&out, k_c_sharp, 6));
+    CHECK(sc_engine_direction(&e, SC_DIR_LEFT, 300, &out) == 6); /* sharp */
+    CHECK(note_ons_are(&out, k_c_sharp, SC_CHORD_TRIAD_SIZE));
     host_apply_out(&h, &out);
 
-    CHECK(sc_engine_direction(&e, SC_DIR_UP, 400, &out) == 12); /* natural again */
-    CHECK(note_ons_are(&out, k_c_natural, 6));
+    CHECK(sc_engine_direction(&e, SC_DIR_UP, 400, &out) == 6); /* natural again */
+    CHECK(note_ons_are(&out, k_c_natural, SC_CHORD_TRIAD_SIZE));
     host_apply_out(&h, &out);
 
     /* The centre keeps what is sounding: returning the stick to rest does not re-sound anything. */
-    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 500, &out) == 12);
+    CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 500, &out) == 6);
     host_apply_out(&h, &out);
     CHECK(sc_engine_direction(&e, SC_DIR_CENTER, 600, &out) == 0);
     CHECK(e.quality == SC_QUALITY_MINOR);
@@ -648,18 +650,18 @@ static void test_direction_picks_the_chord_variation(void)
     CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 700, &out) == 0);
 
     /* Releasing the key ends every note and goes back to the natural variation. */
-    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 800, &out) == 6);
+    CHECK(sc_engine_key(&e, SC_CHORD_C, false, 800, &out) == 3);
     host_apply_out(&h, &out);
     CHECK(host_sounding_total(&h) == 0 && h.orphan_offs == 0);
     CHECK(e.quality == SC_QUALITY_MAJOR && e.shift == 0);
     /* The stick is still pushed down, so the next key press is minor at once ... */
     sc_engine_key(&e, SC_CHORD_C, true, 850, &out);
-    CHECK(note_ons_are(&out, k_c_minor, 6));
+    CHECK(note_ons_are(&out, k_c_minor, SC_CHORD_TRIAD_SIZE));
     sc_engine_key(&e, SC_CHORD_C, false, 860, &out);
     /* ... and with the stick back at rest it is natural. */
     sc_engine_direction(&e, SC_DIR_CENTER, 870, &out);
     sc_engine_key(&e, SC_CHORD_C, true, 900, &out);
-    CHECK(note_ons_are(&out, k_c_natural, 6));
+    CHECK(note_ons_are(&out, k_c_natural, SC_CHORD_TRIAD_SIZE));
 }
 
 static void test_stick_already_pushed_when_the_key_is_pressed(void)
@@ -668,12 +670,12 @@ static void test_stick_already_pushed_when_the_key_is_pressed(void)
     sc_engine_out_t out;
     CHECK(sc_engine_direction(&e, SC_DIR_DOWN, 0, &out) == 0); /* no key yet: nothing sounds */
     sc_engine_key(&e, SC_CHORD_C, true, 10, &out);
-    CHECK(note_ons_are(&out, k_c_minor, 6)); /* minor from the first instant */
+    CHECK(note_ons_are(&out, k_c_minor, SC_CHORD_TRIAD_SIZE)); /* minor from the first instant */
     sc_engine_key(&e, SC_CHORD_C, false, 20, &out);
 
     sc_engine_direction(&e, SC_DIR_CENTER, 30, &out);
     sc_engine_key(&e, SC_CHORD_C, true, 40, &out);
-    CHECK(note_ons_are(&out, k_c_natural, 6)); /* the stick at rest means natural */
+    CHECK(note_ons_are(&out, k_c_natural, SC_CHORD_TRIAD_SIZE)); /* the stick at rest means natural */
 }
 
 static void test_note_mode_dry_note_and_accidentals(void)
@@ -868,7 +870,7 @@ static void test_volume_limits_validation_and_init_clamp(void)
 int main(void)
 {
     test_init_validation();
-    test_button_mode_plays_whole_chord();
+    test_button_mode_plays_triad_only();
     test_button_mode_chord_change_while_held();
     test_strum_mode_basic();
     test_strum_chord_change_silences_old_notes();

@@ -30,6 +30,8 @@ static SemaphoreHandle_t s_status_lock;
 static TaskHandle_t s_audio_task;
 static sc_mix_t s_mix;
 static uint32_t s_write_errors;
+static bool s_batch_locked;
+static bool s_batch_dirty;
 
 static const i2s_pdm_tx_gpio_config_t s_pdm_gpio = {
     .clk = I2S_GPIO_UNUSED,
@@ -200,9 +202,39 @@ void sc_buzzer_music(float hz, uint8_t volume)
     (void)volume;
 }
 
+void sc_buzzer_batch_begin(void)
+{
+    if (s_mix_lock == NULL || s_batch_locked) {
+        return;
+    }
+    if (xSemaphoreTake(s_mix_lock, pdMS_TO_TICKS(AUDIO_LOCK_TIMEOUT_MS)) == pdTRUE) {
+        s_batch_locked = true;
+        s_batch_dirty = false;
+    }
+}
+
+void sc_buzzer_batch_end(void)
+{
+    if (!s_batch_locked) {
+        return;
+    }
+    const bool dirty = s_batch_dirty;
+    s_batch_locked = false;
+    s_batch_dirty = false;
+    xSemaphoreGive(s_mix_lock);
+    if (dirty) {
+        wake_audio();
+    }
+}
+
 void sc_buzzer_note_on(uint8_t note, uint8_t velocity)
 {
     if (s_mix_lock == NULL) {
+        return;
+    }
+    if (s_batch_locked) {
+        sc_mix_note_on(&s_mix, note, velocity);
+        s_batch_dirty = true;
         return;
     }
     if (xSemaphoreTake(s_mix_lock, pdMS_TO_TICKS(AUDIO_LOCK_TIMEOUT_MS)) == pdTRUE) {
@@ -217,6 +249,11 @@ void sc_buzzer_note_off(uint8_t note)
     if (s_mix_lock == NULL) {
         return;
     }
+    if (s_batch_locked) {
+        sc_mix_note_off(&s_mix, note);
+        s_batch_dirty = true;
+        return;
+    }
     if (xSemaphoreTake(s_mix_lock, pdMS_TO_TICKS(AUDIO_LOCK_TIMEOUT_MS)) == pdTRUE) {
         sc_mix_note_off(&s_mix, note);
         xSemaphoreGive(s_mix_lock);
@@ -229,6 +266,11 @@ void sc_buzzer_all_notes_off(void)
     if (s_mix_lock == NULL) {
         return;
     }
+    if (s_batch_locked) {
+        sc_mix_all_notes_off(&s_mix);
+        s_batch_dirty = true;
+        return;
+    }
     if (xSemaphoreTake(s_mix_lock, pdMS_TO_TICKS(AUDIO_LOCK_TIMEOUT_MS)) == pdTRUE) {
         sc_mix_all_notes_off(&s_mix);
         xSemaphoreGive(s_mix_lock);
@@ -239,6 +281,14 @@ void sc_buzzer_all_notes_off(void)
 void sc_buzzer_set_volume(uint8_t volume)
 {
     if (s_mix_lock == NULL) {
+        return;
+    }
+    if (s_batch_locked) {
+        const uint8_t prev = s_mix.volume;
+        sc_mix_set_volume(&s_mix, volume);
+        if (s_mix.volume != prev) {
+            s_batch_dirty = true;
+        }
         return;
     }
     bool wake = false;

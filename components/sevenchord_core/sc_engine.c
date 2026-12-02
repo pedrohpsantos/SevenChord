@@ -121,7 +121,7 @@ static void set_variation(sc_engine_t *e, sc_quality_t quality, int8_t shift)
     e->shift = shift;
 }
 
-/* (Re)sound the held key in a direction mode: the whole chord, or only its root note. */
+/* (Re)sound the held key in a direction mode: the 3-note triad (BUTTON) or only its root note (NOTE). */
 static void sound_held(sc_engine_t *e, uint32_t now_ms, sc_engine_out_t *out)
 {
     uint8_t strings[SC_CHORD_STRING_COUNT];
@@ -129,7 +129,7 @@ static void sound_held(sc_engine_t *e, uint32_t now_ms, sc_engine_out_t *out)
         return;
     }
     all_off(e, out);
-    const size_t n = (e->mode == SC_MODE_NOTE) ? 1u : (size_t)SC_CHORD_STRING_COUNT;
+    const size_t n = (e->mode == SC_MODE_NOTE) ? 1u : (size_t)SC_CHORD_TRIAD_SIZE;
     for (size_t i = 0; i < n; i++) {
         note_on(e, i, strings[i], e->cfg.button_velocity, now_ms, e->cfg.note_timeout_ms, out);
     }

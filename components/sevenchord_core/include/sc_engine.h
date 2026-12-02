@@ -5,11 +5,11 @@
  * millisecond counter passed in by the caller (wrap-safe).
  *
  * Modes (the joystick button switches them, see sc_engine_joy_click):
- *  - BUTTON: hold a chord key and the whole chord sounds at once. The joystick DIRECTION held
- *            at the same time picks the variation: up = natural, down = minor, left = sharp,
+ *  - BUTTON: hold a chord key and its 3-note triad sounds simultaneously. The joystick DIRECTION
+ *            held at the same time picks the variation: up = natural, down = minor, left = sharp,
  *            right = flat. Changing direction while the key is held re-sounds the new variation.
  *  - NOTE:   like BUTTON, but only the root note sounds (a "dry" note); left / right = sharp / flat.
- *  - STRUM:  the keys select the chord and the joystick Y axis plays the strings; the X axis
+ *  - STRUM:  the keys select the chord and the joystick Y axis plays the 6 strings; the X axis
  *            gives sharp (left) or flat (right).
  *
  * Guarantees:
@@ -37,8 +37,8 @@ extern "C" {
 #define SC_ENGINE_MAX_OUT 16
 
 typedef enum {
-    SC_MODE_STRUM = 0, /**< Keys select the chord, the joystick plays the strings. */
-    SC_MODE_BUTTON,    /**< Holding a key sounds the whole chord; the joystick direction picks the variation. */
+    SC_MODE_STRUM = 0, /**< Keys select the chord, the joystick plays the 6 strings. */
+    SC_MODE_BUTTON,    /**< Holding a key sounds its 3-note triad simultaneously; joystick picks the variation. */
     SC_MODE_NOTE       /**< Holding a key sounds only its root note; left / right = sharp / flat. */
 } sc_mode_t;
 

@@ -37,6 +37,8 @@ esp_err_t sc_buzzer_init(void);
 void sc_buzzer_music(float hz, uint8_t volume);
 
 /** Polyphonic music hooks (used by the I2S PDM backend; no-op in LEDC arpeggio mode). */
+void sc_buzzer_batch_begin(void);
+void sc_buzzer_batch_end(void);
 void sc_buzzer_note_on(uint8_t note, uint8_t velocity);
 void sc_buzzer_note_off(uint8_t note);
 void sc_buzzer_all_notes_off(void);
