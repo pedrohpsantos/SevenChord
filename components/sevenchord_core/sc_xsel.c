@@ -27,7 +27,7 @@ sc_err_t sc_xsel_init(sc_xsel_t *x, const sc_xsel_config_t *cfg)
 
 int8_t sc_xsel_state(const sc_xsel_t *x)
 {
-    return x == NULL ? 0 : x->state;
+    return x == NULL ? (int8_t)0 : x->state;
 }
 
 /* Selection the reading points to, given the current state (the hysteresis only applies to
