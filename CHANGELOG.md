@@ -6,6 +6,7 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 ## [Não lançado]
 
 ### Adicionado
+- **Três jingles natalinos dedicados por modo:** *Noite Feliz* exclusivo do Modo Nota (`song 0`, melodia monofônica), *Desejamos um Feliz Natal* no Modo Acorde (`song 1`, tríades simultâneas de 3 notas maiores e menores) e *Bate o Sino* no Modo Violão/Palhetada (`song 2`, rasgueado de 6 cordas `↓` e `↑` com animação no visor de Violão); na placa, segurar o botão do joystick toca o jingle do modo atual, e no Visor Web o seletor acompanha automaticamente o modo da placa.
 - **Feedback sonoro proporcional nos botões `−` e `+`:** o retorno de volume agora acompanha o nível real em **amplitude e altura** (`440 Hz` a `1568 Hz`, bipes duplos ascendentes no `+` e descendentes no `−`), com duplo bipe grave suave no mínimo (`330 Hz`) e duplo bipe agudo firme no máximo (`1568 Hz`).
 - **Acordes simultâneos polifônicos no GPIO 33 (`D33`) e perfil de alto-falante `8 Ω / 0,5 W`:** novo sintetizador puro de 6 vozes (`components/sevenchord_core/sc_mix.c`, PCM 16 bits @ 32 kHz com tabela de onda sem DC, entonação harmônica justa `5:4`/`6:5`/`3:2`, envelopes sem clique e limitador suave, validado espectralmente por Goertzel em `tests/host/test_mix.c`), driver hardware I2S0 Sigma-Delta PDM TX em `D33` (`main/sc_audio_pdm.c`, 4,096 MHz, estacionando o pino em `0 V` no silêncio) e perfil dedicado `profiles/sdkconfig.speaker` (`dev.ps1 speaker-build` / `speaker-flash`) acompanhado do guia de amplificação **PAM8403 / LM386 / MAX98357A** em `docs/engineering/audio.md`.
 - **Visor Web ao vivo via USB + Web Bluetooth:** serviço GATT dedicado (`7c0d0001-...`) registrado ao lado do BLE MIDI em `main/sevenchord_ble.c` (fragmentação automática por ATT MTU e sem silenciar o áudio local quando o visor se conecta), protocolo extraído para `web/protocol.js` com testes em `web/protocol.test.js` (`node --test`), botões lado a lado **Conectar USB** e **Conectar Bluetooth** em `web/` (`https://sevenchord-visor.vercel.app/`), visualização **Violão de 6 cordas** no modo Palhetada e controle de *Noite Feliz* (tocar, parar e repetir em loop).
@@ -17,6 +18,7 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 - Governança: `CONTRIBUTING.md`, `SECURITY.md` e modelos de *merge request* e de *issues*.
 
 ### Corrigido
+- **Modo Acorde (`SC_MODE_BUTTON`) estritamente em tríade de 3 notas simultâneas:** `sound_held()` passou a emitir `SC_CHORD_TRIAD_SIZE` (3 notas) em vez de 6 notas em duas oitavas (mantendo 6 cordas exclusivas no Modo Palhetada), `sc_audio_pdm` ganhou commit atômico por lote MIDI (`sc_buzzer_batch_begin`/`end`) para ataque simultâneo na amostra 0, e `sc_midi_tx` + Visor Web deixaram de ciclar cursor de arpejo tecla a tecla no modo polifônico.
 - Corrigido aviso de narrowing (`bugprone-narrowing-conversions`) em `components/sevenchord_core/sc_xsel.c:30` e rótulo não usado em `main/sevenchord_ble.c` no perfil `bench`.
 - Corrigido vazamento de mutex em `sc_buzzer_init()` caso `hw_init()` retorne erro.
 

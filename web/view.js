@@ -6,7 +6,8 @@ const flat = ["Dó", "Ré♭", "Ré", "Mi♭", "Mi", "Fá", "Sol♭", "Sol", "L�
 const roots = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"];
 const letters = ["C", "D", "E", "F", "G", "A", "B"];
 const modes = ["Palhetada", "Acorde", "Nota"];
-const jingleNames = ["Noite Feliz"];
+const jingleNames = ["Noite Feliz", "Desejamos um Feliz Natal", "Bate o Sino"];
+const jingleForMode = [2, 1, 0]; /* Palhetada -> Bate o Sino, Acorde -> Desejamos, Nota -> Noite Feliz */
 const keys = new Map();
 const degrees = ["Fundamental", "Terça", "Quinta"];
 const offsets = [0, 2, 4, 5, 7, 9, 11];
@@ -75,6 +76,7 @@ for (const degree of degrees) {
 let previewGuitar = false;
 let lastLiveState = null;
 let currentJingle = -1;
+let lastBoardMode = -1;
 let activeTransport = null; // null | "bridge" | "usb" | "ble"
 let serialPort = null;
 let bleCmdChar = null;
@@ -141,9 +143,11 @@ function draw(state) {
   const showGuitar = live ? strum : previewGuitar;
   setInstrumentView(showGuitar, live);
 
+  const polySimultaneous = live && state.pitch < 0;
+  el("legend-arp").hidden = polySimultaneous;
   for (const [n, key] of keys) {
     const isActive = active.has(n);
-    const isSounding = live && state.pitch >= 0 && n === state.pitch;
+    const isSounding = isActive && (polySimultaneous || n === state.pitch);
     key.classList.toggle("active", isActive);
     key.classList.toggle("sounding", isSounding);
   }
@@ -175,6 +179,14 @@ function draw(state) {
   const jingleId = live && typeof state.jingle === "number" ? state.jingle : -1;
   const repeatOn = live && Boolean(state.repeat);
   currentJingle = jingleId;
+  if (!live) {
+    lastBoardMode = -1;
+  } else if (jingleId >= 0 && jingleId < jingleNames.length) {
+    el("jingle-select").value = String(jingleId);
+  } else if (state.mode !== lastBoardMode && state.mode >= 0 && state.mode < jingleForMode.length) {
+    el("jingle-select").value = String(jingleForMode[state.mode]);
+    lastBoardMode = state.mode;
+  }
   const canControl = live && (
     activeTransport === "bridge" ||
     (activeTransport === "usb" && Boolean(serialPort && serialPort.writable)) ||
@@ -192,8 +204,9 @@ function draw(state) {
   } else {
     el("jingle-play").textContent = "Tocar jingle";
     el("jingle-play").classList.remove("playing");
+    const chosenTitle = jingleNames[Number(el("jingle-select").value)] || "jingle";
     el("jingle-state").textContent = canControl ?
-      (repeatOn ? "Pronto · repetição em loop ativada" : "Pronto para tocar Noite Feliz na placa") :
+      (repeatOn ? `Pronto (${chosenTitle}) · repetição em loop ativada` : `Pronto para tocar ${chosenTitle} na placa`) :
       "Conecte via USB ou Bluetooth para tocar ou repetir na placa";
   }
   if (live) {
@@ -254,6 +267,12 @@ el("jingle-play").addEventListener("click", async () => {
     }
   } catch {
     el("jingle-state").textContent = "Falha ao enviar o comando para a placa.";
+  }
+});
+
+el("jingle-select").addEventListener("change", () => {
+  if (lastLiveState && currentJingle < 0) {
+    draw(lastLiveState);
   }
 });
 

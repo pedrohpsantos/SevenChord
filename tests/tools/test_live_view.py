@@ -53,6 +53,8 @@ def test_invalid_frame_is_ignored(line):
 def test_format_jingle_command():
     assert format_jingle_command({"action": "play", "song": 0, "repeat": True}) == b"~J 0 1\n"
     assert format_jingle_command({"action": "play", "song": 0, "repeat": False}) == b"~J 0 0\n"
+    assert format_jingle_command({"action": "play", "song": 1, "repeat": False}) == b"~J 1 0\n"
+    assert format_jingle_command({"action": "play", "song": 2, "repeat": True}) == b"~J 2 1\n"
     assert format_jingle_command({"action": "stop", "repeat": False}) == b"~J -1 0\n"
     assert format_jingle_command({"action": "stop", "repeat": True}) == b"~J -1 1\n"
     assert format_jingle_command({"action": "repeat", "repeat": True}) == b"~R 1\n"
@@ -65,7 +67,7 @@ def test_format_jingle_command():
         None,
         "play",
         {},
-        {"action": "play", "song": 1, "repeat": False},  # out of range for 1 song
+        {"action": "play", "song": 3, "repeat": False},  # out of range for 3 songs
         {"action": "play", "song": -1, "repeat": False},
         {"action": "play", "song": True, "repeat": False},  # bool is not int song
         {"action": "play", "song": 0, "repeat": 1},  # repeat must be bool

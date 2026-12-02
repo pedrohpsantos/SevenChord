@@ -43,16 +43,17 @@ O mesmo formato textual trafega na USB serial (`stdout`/`stdin`), na ponte local
   - `mode`: `0` = Palhetada (ativa o **Violão de 6 cordas**), `1` = Acorde (`BUTTON`), `2` = Nota (`NOTE`)
   - `chord`: `-1` (nenhum) ou `0..6` (`C..B`), `shift`: `-1`/`0`/`+1`, `minor`: `0`/`1`
   - `pitch`: nota destacada (`-1` ou `0..127`), `n0..n5`: 6 cordas ativas (`-1` ou `0..127`)
-  - `jingle`: `-1` (parado) ou `0` (*Noite Feliz*), `repeat`: `0` ou `1`
+  - `jingle`: `-1` (parado), `0` (*Noite Feliz* · Modo Nota), `1` (*Desejamos um Feliz Natal* · Modo Acorde) ou `2` (*Bate o Sino* · Modo Violão), `repeat`: `0` ou `1`
 - **Comandos (Visor → ESP32):**
-  - `~J 0 <0|1>\n` — inicia *Noite Feliz* com ou sem repetição em loop
-  - `~J -1 <0|1>\n` — interrompe imediatamente com `Note Off`
+  - `~J <0|1|2> <0|1>\n` — inicia o jingle escolhido (`0` Nota, `1` Acorde, `2` Violão) com ou sem repetição em loop
+  - `~J -1 <0|1>\n` — interrompe imediatamente com `Note Off` em todos os slots ativos
   - `~R <0|1>\n` — altera a repetição em loop sem reiniciar a melodia
 
 ---
 
 ## 4. Visualização adaptativa e testes automatizados
 
-- **Modos Acorde (`BUTTON`) e Nota (`NOTE`):** teclado de 38 teclas (`G3..G#6`) com nomeação enarmônica correta por grau (`Fundamental`, `Terça`, `Quinta`).
+- **Modos Acorde (`BUTTON`) e Nota (`NOTE`):** teclado de 38 teclas (`G3..G#6`) com nomeação enarmônica correta por grau (`Fundamental`, `Terça`, `Quinta`). No modo PDM polifônico (`pitch = -1`), todas as **3 teclas da tríade** acendem simultaneamente (sem cursor de arpejo).
 - **Modo Palhetada (`STRUM`):** alterna automaticamente para um **Violão de 6 cordas** (6ª a 1ª corda, espessuras graduadas, destaque luminoso e vibração respeitando `prefers-reduced-motion: no-preference`). Quando desconectado, o botão **Prévia: Violão / Teclado** permite inspecionar ambos os modos.
-- **Testes automatizados:** `web/protocol.js` é validado por `node --test web/protocol.test.js` (localmente e no GitHub Actions), cobrindo quadros de 12/14 campos, rejeição de quadros malformados, codificação `~J`/`~R` e remontagem de pacotes fragmentados em ATT MTU 20.
+- **Jingles por modo:** o seletor acompanha automaticamente o modo atual da placa (`Nota → Noite Feliz`, `Acorde → Desejamos um Feliz Natal`, `Palhetada → Bate o Sino`) e permite disparar qualquer um dos 3 jingles diretamente do navegador.
+- **Testes automatizados:** `web/protocol.js` é validado por `node --test web/protocol.test.js` (localmente e no GitHub Actions), cobrindo quadros de 12/14 campos, rejeição de quadros malformados, codificação `~J 0..2` / `~R` e remontagem de pacotes fragmentados em ATT MTU 20.

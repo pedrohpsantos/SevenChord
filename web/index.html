@@ -39,7 +39,9 @@
       <div class="field">
         <label for="jingle-select">Melodia</label>
         <select id="jingle-select" disabled>
-          <option value="0">Noite Feliz</option>
+          <option value="0">Noite Feliz (Modo Nota)</option>
+          <option value="1">Desejamos um Feliz Natal (Modo Acorde)</option>
+          <option value="2">Bate o Sino (Modo Violão)</option>
         </select>
       </div>
       <button id="jingle-play" type="button" disabled>Tocar jingle</button>
@@ -76,7 +78,7 @@
     </div>
 
     <div class="legend" id="legend-keys">
-      <span><i></i>Nota do acorde</span>
+      <span id="legend-arp"><i></i>Nota do acorde</span>
       <span><i></i>Soando agora</span>
     </div>
     <div class="legend" id="legend-guitar" hidden>

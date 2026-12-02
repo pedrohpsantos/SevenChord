@@ -25,14 +25,16 @@ static TaskHandle_t s_engine_task;
 static sc_engine_t s_engine;
 
 /* Only the engine task reads or modifies jingle playback. Any key, click, strum or link change
- * stops the jingle and emits its Note Off first so no note can ever stay stuck. */
+ * stops the jingle and emits Note Off for every active slot first so no note can stay stuck. */
 static bool s_jingle_playing;
 static bool s_jingle_repeat;
 static unsigned s_jingle_song;
-static unsigned s_jingle_next;
 static uint32_t s_jingle_start_ms;
-static int s_jingle_note = -1;
-static int s_jingle_key = -1;
+static uint32_t s_jingle_step_id;
+static int s_jingle_notes[SC_CHORD_STRING_COUNT] = {-1, -1, -1, -1, -1, -1};
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+static sc_jingle_frame_t s_jingle_frame;
+#endif
 
 static void forward(const sc_engine_out_t *out, uint32_t t_us)
 {
@@ -47,19 +49,48 @@ static void forward(const sc_engine_out_t *out, uint32_t t_us)
     }
 }
 
-static void jingle_set_note(int note, uint32_t t_us)
+static void jingle_all_off(uint32_t t_us)
 {
-    if (note == s_jingle_note) {
-        return;
-    }
     sc_engine_out_t out = {0};
-    if (s_jingle_note >= 0) {
-        out.msgs[out.count++] = sc_midi_note_off(s_engine.cfg.channel, (uint8_t)s_jingle_note);
+    for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        if (s_jingle_notes[i] >= 0) {
+            out.msgs[out.count++] = sc_midi_note_off(s_engine.cfg.channel, (uint8_t)s_jingle_notes[i]);
+            s_jingle_notes[i] = -1;
+        }
     }
-    if (note >= 0) {
-        out.msgs[out.count++] = sc_midi_note_on(s_engine.cfg.channel, (uint8_t)note, s_engine.cfg.button_velocity);
+    if (out.count > 0) {
+        forward(&out, t_us);
     }
-    s_jingle_note = note;
+}
+
+static void jingle_apply_frame(const sc_jingle_frame_t *frame, uint32_t t_us)
+{
+    sc_engine_out_t out = {0};
+    const bool new_step = (frame->step_id != s_jingle_step_id);
+    if (new_step) {
+        for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+            if (s_jingle_notes[i] >= 0) {
+                out.msgs[out.count++] = sc_midi_note_off(s_engine.cfg.channel, (uint8_t)s_jingle_notes[i]);
+                s_jingle_notes[i] = -1;
+            }
+        }
+        s_jingle_step_id = frame->step_id;
+    }
+    for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+        const int target = frame->string_active[i] ? (int)frame->notes[i] : -1;
+        if (target == s_jingle_notes[i]) {
+            continue;
+        }
+        if (s_jingle_notes[i] >= 0) {
+            out.msgs[out.count++] = sc_midi_note_off(s_engine.cfg.channel, (uint8_t)s_jingle_notes[i]);
+            s_jingle_notes[i] = -1;
+        }
+        if (target >= 0) {
+            const uint8_t vel = (frame->velocities[i] > 0u) ? frame->velocities[i] : s_engine.cfg.button_velocity;
+            out.msgs[out.count++] = sc_midi_note_on(s_engine.cfg.channel, (uint8_t)target, vel);
+            s_jingle_notes[i] = target;
+        }
+    }
     if (out.count > 0) {
         forward(&out, t_us);
     }
@@ -67,12 +98,9 @@ static void jingle_set_note(int note, uint32_t t_us)
 
 static void jingle_stop(uint32_t t_us)
 {
-    if (!s_jingle_playing && s_jingle_note < 0) {
-        return;
-    }
-    jingle_set_note(-1, t_us);
+    jingle_all_off(t_us);
     s_jingle_playing = false;
-    s_jingle_key = -1;
+    s_jingle_step_id = 0u;
 }
 
 static void jingle_step(uint32_t now, uint32_t t_us)
@@ -80,31 +108,24 @@ static void jingle_step(uint32_t now, uint32_t t_us)
     if (!s_jingle_playing) {
         return;
     }
-    unsigned octave = 0;
-    int key = sc_jingle_key_at(s_jingle_song, (uint32_t)(now - s_jingle_start_ms), &octave);
-    if (key == SC_JINGLE_DONE) {
+    sc_jingle_frame_t frame;
+    if (!sc_jingle_eval(s_jingle_song, (uint32_t)(now - s_jingle_start_ms), &frame)) {
         if (!s_jingle_repeat) {
             jingle_stop(t_us);
             return;
         }
-        jingle_set_note(-1, t_us);
+        jingle_all_off(t_us);
+        s_jingle_step_id = 0u;
         s_jingle_start_ms = now;
-        key = sc_jingle_key_at(s_jingle_song, 0u, &octave);
-        if (key == SC_JINGLE_DONE) {
+        if (!sc_jingle_eval(s_jingle_song, 0u, &frame)) {
             jingle_stop(t_us);
             return;
         }
     }
-    if (key == SC_JINGLE_REST) {
-        s_jingle_key = -1;
-        jingle_set_note(-1, t_us);
-        return;
-    }
-    uint8_t root = 60;
-    if (sc_chord_root_note((sc_chord_t)key, &root) == SC_OK) {
-        s_jingle_key = key;
-        jingle_set_note((int)(root + 12u * octave), t_us);
-    }
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+    s_jingle_frame = frame;
+#endif
+    jingle_apply_frame(&frame, t_us);
 }
 
 static void jingle_start(unsigned song, uint32_t now, uint32_t t_us)
@@ -120,8 +141,8 @@ static void jingle_start(unsigned song, uint32_t now, uint32_t t_us)
         }
     }
     s_jingle_song = song;
-    s_jingle_next = (song + 1u) % SC_JINGLE_COUNT;
     s_jingle_start_ms = now;
+    s_jingle_step_id = 0u;
     s_jingle_playing = true;
     ESP_LOGI(TAG, "jingle %u (%s) start (repeat=%u)", song + 1u, sc_jingle_name(song), (unsigned)s_jingle_repeat);
     jingle_step(now, t_us);
@@ -184,7 +205,7 @@ static void handle_joy_button(const button_event_t *b, uint32_t now)
     s_down = false;
     const uint32_t held_ms = (uint32_t)(b->ms - s_down_ms);
     if (held_ms >= (uint32_t)CONFIG_SEVENCHORD_JOY_JINGLE_HOLD_MS) {
-        jingle_start(s_jingle_next, now, b->t_us);
+        jingle_start(sc_jingle_song_for_mode(s_engine.mode), now, b->t_us);
         return;
     }
     jingle_stop(b->t_us);
@@ -304,16 +325,19 @@ static void engine_task(void *arg)
         const int active_jingle = s_jingle_playing ? (int)s_jingle_song : -1;
         if (s_jingle_playing) {
             sc_engine_t view = s_engine;
-            view.mode = SC_MODE_NOTE;
-            view.chord = (int8_t)s_jingle_key;
-            view.shift = 0;
-            view.quality = SC_QUALITY_MAJOR;
-            for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
-                view.str[i].active = false;
+            if (s_jingle_frame.style == SC_JINGLE_STYLE_STRUM) {
+                view.mode = SC_MODE_STRUM;
+            } else if (s_jingle_frame.style == SC_JINGLE_STYLE_CHORD) {
+                view.mode = SC_MODE_BUTTON;
+            } else {
+                view.mode = SC_MODE_NOTE;
             }
-            if (s_jingle_note >= 0) {
-                view.str[0].active = true;
-                view.str[0].note = (uint8_t)s_jingle_note;
+            view.chord = s_jingle_frame.chord;
+            view.shift = s_jingle_frame.shift;
+            view.quality = s_jingle_frame.quality;
+            for (size_t i = 0; i < SC_CHORD_STRING_COUNT; i++) {
+                view.str[i].active = (s_jingle_notes[i] >= 0);
+                view.str[i].note = (s_jingle_notes[i] >= 0) ? (uint8_t)s_jingle_notes[i] : 0u;
             }
             sc_live_view_engine(&view, active_jingle, s_jingle_repeat);
         } else {

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 ASSETS = Path(__file__).resolve().parent.parent / "web"
-MAX_JINGLE_SONGS = 1
+MAX_JINGLE_SONGS = 3
 MAX_CMD_BODY_BYTES = 128
 
 

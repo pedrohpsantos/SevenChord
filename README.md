@@ -15,12 +15,12 @@ Instrumento musical eletrônico embarcado em **ESP32 (ESP-IDF v5.5.6 · C11 · F
 
 - **Acordes simultâneos na placa (6 vozes):** sintetizador PCM 16 bits @ 32 kHz (`components/sevenchord_core/sc_mix.c`) com entonação justa em acordes (`5:4`, `6:5`, `3:2`), limitador suave e saída via modulador **I2S0 Sigma-Delta PDM TX (4,096 MHz)** no pino **GPIO 33 (`D33`)** — compatível tanto com buzzer passivo quanto com alto-falante de 8 Ω via amplificador externo ([perfil `speaker`](profiles/sdkconfig.speaker)).
 - **Três modos de execução e variações no joystick:**
-  - **Acorde (`BUTTON`, modo inicial):** segure uma das 7 teclas (`C..B`) e direcione o joystick para variar em tempo real (cima = maior, baixo = menor, esquerda = sustenido, direita = bemol).
+  - **Acorde (`BUTTON`, modo inicial):** segure uma das 7 teclas (`C..B`) para soar **exatamente as 3 notas simultâneas da tríade** (sem duplicação de oitava e sem arpejo), direcionando o joystick para variar em tempo real (cima = maior, baixo = menor, esquerda = sustenido, direita = bemol).
   - **Nota (`NOTE`, clique curto):** toca a nota fundamental com alteração `♯`/`♭`.
   - **Palhetada (`STRUM`, clique longo ≥ 700 ms):** varredura dinâmica de 6 cordas em duas oitavas no eixo Y com *velocity* proporcional à velocidade do gesto.
 - **Volume com retorno sonoro proporcional (`−` / `+`):** botões em `D23` e `D27` ajustam o volume (`CC 7`) com bipes ascendentes/descendentes que acompanham tanto a **intensidade** quanto a **altura** do nível atual, distinguindo limite mínimo e máximo.
 - **BLE MIDI + espelho USB:** envia MIDI sem fio via NimBLE (`SevenChord`, serviço `03b80e5a-ede8-4b33-a751-6ce34ec4c700`) e espelha pela USB (`~M`) para tocar no sintetizador do PC (`dev.ps1 pc-synth`), com fila protegida que nunca descarta `Note Off` e timeouts de segurança (zero notas presas).
-- **Visor Web ao vivo (USB + Web Bluetooth):** interface estática em [`web/`](web/) hospedada em **[sevenchord-visor.vercel.app](https://sevenchord-visor.vercel.app/)** — alterna automaticamente entre teclado e **Violão de 6 cordas** no modo Palhetada e controla o jingle ***Noite Feliz*** (tocar, parar e repetir em loop).
+- **Visor Web ao vivo (USB + Web Bluetooth) e 3 jingles natalinos por modo:** interface estática em [`web/`](web/) hospedada em **[sevenchord-visor.vercel.app](https://sevenchord-visor.vercel.app/)** — alterna automaticamente entre teclado (destaque simultâneo das 3 notas no modo Acorde) e **Violão de 6 cordas** no modo Palhetada, e controla 3 jingles natalinos com repetição em loop: ***Noite Feliz*** (Modo Nota), ***Desejamos um Feliz Natal*** (Modo Acorde, tríades simultâneas de 3 notas) e ***Bate o Sino*** (Modo Violão, rasgueado animado nas 6 cordas).
 
 ---
 

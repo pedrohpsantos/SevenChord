@@ -135,6 +135,10 @@ Após a correção da ligação de GND do lado direito da protoboard, o log de e
 - O buzzer não soava inicialmente porque o fio estava no **GPIO 33**, não no 26. Descoberto com um teste de tom pino a pino; o padrão do projeto passou a ser o GPIO 33.
 - A 50 % de duty no LEDC o som estava alto demais; com `SEVENCHORD_BUZZER_DUTY_PERCENT=8` o volume e a palhetada ficaram adequados em avaliação subjetiva, sem medida de nível sonoro em dB SPL.
 
+### Visor Web via USB e Web Bluetooth (2026-12-02)
+- **USB (`dev.ps1 live-view -Port COM3`):** validado em navegador contra a ESP32 real — telemetria ao vivo (`~V1`), acionamento/parada e loop de jingle pela porta serial (4/4 `POST /jingle` HTTP 200, 0 erros de console).
+- **Web Bluetooth (`https://sevenchord-visor.vercel.app/`):** validado em teste funcional na bancada com o serviço GATT dedicado (`7c0d0001-...`), conectando e operando sem silenciar o áudio local em `D33` (avaliação funcional, sem medição instrumental de latência BLE).
+
 ### Defeitos de montagem achados
 1. O GND da protoboard não estava ligado ao GND da ESP32: botões e joystick sem referência (ADC preso em 4095). Corrigido na montagem.
 2. Os 7 botões de acorde estavam com as pernas no sentido errado da fileira (sempre fechados, pinos lendo 0 em repouso). Corrigido girando 90°.

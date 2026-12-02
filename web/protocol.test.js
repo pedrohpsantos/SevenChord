@@ -48,10 +48,12 @@ test("parseFrame rejects malformed or out-of-range frames", () => {
 test("formatJingleCommand encodes valid wire commands and rejects invalid ones", () => {
   assert.equal(proto.formatJingleCommand("play", 0, false), "~J 0 0\n");
   assert.equal(proto.formatJingleCommand("play", 0, true), "~J 0 1\n");
+  assert.equal(proto.formatJingleCommand("play", 1, false), "~J 1 0\n");
+  assert.equal(proto.formatJingleCommand("play", 2, true), "~J 2 1\n");
   assert.equal(proto.formatJingleCommand("stop", -1, true), "~J -1 1\n");
   assert.equal(proto.formatJingleCommand("repeat", 0, true), "~R 1\n");
   assert.equal(proto.formatJingleCommand("repeat", 0, false), "~R 0\n");
-  assert.equal(proto.formatJingleCommand("play", 1, false), null);
+  assert.equal(proto.formatJingleCommand("play", 3, false), null);
   assert.equal(proto.formatJingleCommand("play", -1, false), null);
   assert.equal(proto.formatJingleCommand("unknown", 0, false), null);
 });
