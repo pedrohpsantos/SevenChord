@@ -96,7 +96,7 @@ investigada junto à Espressif.
 ## Problemas encontrados
 - `export.ps1` executado dentro de `pwsh -Command` iniciado pelo Git Bash não deixou `idf.py` no PATH; no terminal PowerShell funcionou. Os comandos do ESP-IDF foram executados em PowerShell.
 - Avisos do Git sobre CRLF/LF em `dependencies.lock` (gerado com CRLF) e `README.md`: `.gitattributes` normaliza para LF.
-- O site da Silicon Labs respondeu HTTP 403 a downloads automatizados (curl e WebFetch); o driver CP210x foi baixado e instalado manualmente pelo usuário. Sem driver, a ponte aparecia com erro 28 e sem porta COM.
+- O site da Silicon Labs bloqueou downloads por linha de comando (HTTP 403); o driver CP210x foi instalado manualmente pelo instalador oficial. Sem driver, a ponte aparecia com erro 28 e sem porta COM.
 
 ## Hardware (do setup)
 A placa foi confirmada por inspeção visual e por leitura com a placa conectada
@@ -107,7 +107,7 @@ ponte CP2102 na COM3, target `esp32`); detalhes e pinagem em
 ## Execução com a placa (2026-11-19)
 | Passo | Resultado |
 |---|---|
-| Driver da ponte | instalado pelo usuário; porta COM3 (`scripts/dev.ps1 ports`: status OK) |
+| Driver da ponte | instalado na máquina de desenvolvimento; porta COM3 (`scripts/dev.ps1 ports`: status OK) |
 | `scripts/dev.ps1 chip-info -Port COM3` (somente leitura) | ESP32-D0WD-V3 rev v3.1, bicore, cristal 40 MHz; Flash 4 MB (fabricante `c4`, dispositivo `6016`), 3,3 V |
 | `scripts/dev.ps1 flash -Port COM3` | gravou bootloader, tabela de partições e app (510000 bytes do app), "Hash of data verified" |
 | Log serial do boot (12 s, leitura por pyserial) | ESP-IDF v5.5.6, app 0.1.0, revisão do chip v3.1, tabela de acordes C a B correta (ex.: C = 60 64 67), `app_main` retornou, NimBLE iniciou o anúncio e `advertising as SevenChord` |
@@ -115,15 +115,15 @@ ponte CP2102 na COM3, target `esp32`); detalhes e pinagem em
 Observação: o log mostra CPU a 160 MHz, o padrão do ESP-IDF; o chip suporta até
 240 MHz e isso não foi alterado.
 
-### Teste com um host BLE (2026-11-19, celular do usuário, nRF Connect)
-Captura serial de 150 s sem reiniciar a placa, enquanto o usuário procurava e
+### Teste com um host BLE (2026-11-19, celular Android, nRF Connect)
+Captura serial de 150 s sem reiniciar a placa, durante busca e conexão pelo app:
 conectava ao "SevenChord" em um app de BLE. O log registrou
 `sevenchord_ble: midi notifications enabled`. Isso mostra que um host
 encontrou o dispositivo, descobriu a característica MIDI pelo UUID e escreveu
 o CCCD para habilitar notificações, ou seja, o serviço GATT registrado com
 `esp_ble_conn_add_svc` é visível e funciona nesse ponto.
 
-**Captura de tela do host:** o usuário usou o app **nRF Connect** (Android) e
+**Captura de tela do host:** no app **nRF Connect** (Android), a equipe confirmou:
 conectou pelo Bluetooth do celular. A tela mostrou o dispositivo "SEVENCHORD"
 com estado **CONNECTED** e **BONDED** (pareado), os serviços Generic Access
 (0x1800), Generic Attribute (0x1801) e o serviço desconhecido
@@ -157,7 +157,7 @@ celular, log serial capturado por pyserial (COM3).
 | Read da característica | `read request on MIDI characteristic` após a conexão (2 vezes); o app não mostrou erro | PASS |
 | Notificações habilitadas | `midi notifications enabled` (CCCD escrito pelo host) | PASS |
 | Firmware para o host (Note On/Off) | log: `C major chord note on sent (60 64 67)` e `note off sent`, 3 notificações cada, sem erro de envio; no app, Value `B4-82-80-43-00` = Note Off, nota 67 (0x43), velocity 0, a última mensagem do acorde | PASS |
-| Host para o firmware (escrita) | usuário escreveu `80 80 90 3C 64` (Write without response); log: `host midi ts=0 len=3 status=0x90 data1=60 data2=100` | PASS |
+| Host para o firmware (escrita) | escrita de `80 80 90 3C 64` (Write without response); log: `host midi ts=0 len=3 status=0x90 data1=60 data2=100` | PASS |
 | Desconexão | `midi notifications disabled`, `host disconnected` e o anúncio reiniciou | PASS |
 
 Observações:

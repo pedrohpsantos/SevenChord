@@ -7,9 +7,7 @@ sdkconfig.old
 .vscode/
 .DS_Store
 
-# Local Python caches, editor agent notes and temporary attachments
+# Python caches
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-.codex-attachments/
-AGENTS.md

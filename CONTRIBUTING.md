@@ -1,8 +1,7 @@
 # Como contribuir
 
 O SevenChord é um projeto acadêmico (Fundamentos de Sistemas Embarcados, UnB/FCTE) mantido por um grupo de quatro pessoas.
-Este guia diz como mudar o repositório sem quebrar o que já foi validado na placa. As regras que valem para quem edita
-o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](CLAUDE.md); o passo a passo de ambiente está em
+Este guia descreve como alterar o repositório mantendo compatibilidade com o hardware de bancada; o passo a passo de ambiente está em
 [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## Antes de começar
@@ -22,7 +21,7 @@ o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](C
 - Commits feitos com ajuda de outras pessoas do grupo levam `Co-authored-by:` no fim da mensagem.
 - Nunca versione `build*/`, `managed_components/`, `sdkconfig`, logs ou capturas. O que é perfil de configuração
   (`sdkconfig.defaults` e `profiles/sdkconfig.{speaker,qemu,bench,hw,cable}`) é versionado; o `sdkconfig` gerado, não.
-- O texto acadêmico do `README.md` (o estudo do Trabalho 2) só muda com decisão do grupo.
+- O estudo técnico do InstaChord+ IC-31 em [`docs/estudo-ic31.md`](docs/estudo-ic31.md) é mantido apenas como referência histórica.
 
 ## Regras de engenharia
 

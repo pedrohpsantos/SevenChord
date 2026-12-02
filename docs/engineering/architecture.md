@@ -15,7 +15,7 @@ que depende da placa está marcado e detalhado em `bench-validation.md`.
 | `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
 | `sc_engine` | modos STRUM/BUTTON/NOTE, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
 | `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
-| `sc_mix` | sintetizador polifônico PCM 16 bits @ 32 kHz (6 vozes simultâneas, tabela de onda 256 amostras sem DC, entonação justa `5:4`/`6:5`/`3:2`, envelopes de ataque/soltura, limitador suave, modo `speaker_boost` e sobreposição prioritária de tons de status) |
+| `sc_mix` | sintetizador polifônico PCM 16 bits @ 32 kHz (6 vozes simultâneas, tabela de onda 256 amostras sem DC, entonação justa `5:4`/`6:5`/`3:2`, envelopes de ataque/soltura, limitador suave, modo `speaker_boost`, canal de status prioritário e curva de frequência/nível para feedback proporcional de volume) |
 | `sc_arp` | arpejador monofônico legado (LEDC e destaque da nota instantânea no visor web) com entonação harmônica justa e micro-articulação (`gate_ms`) |
 | `sc_jingle` | partitura de *Noite Feliz* com tempo absoluto, pausa de articulação de 25 ms e parser estrito de comandos USB/BLE (`~J` / `~R`) |
 | `sc_debounce` | debounce por N amostras estáveis |
@@ -111,23 +111,30 @@ Todos os valores de calibração são **iniciais**, não medidos.
 - `SEVENCHORD_BLE_TX_POWER` só reduz a potência do rádio; seu efeito sobre os brown-outs observados na bancada não foi comprovado.
 
 ## Divergências adicionadas depois da validação com o hardware
-- **Espelho serial do MIDI** (`SEVENCHORD_SERIAL_MIDI`, padrão ligado): a `midi_tx` imprime uma linha `~M <status> <d1> [<d2>]` (hex) por mensagem, depois do envio BLE e mesmo sem host BLE. `tools/serial_midi_synth.py` (`dev.ps1 pc-synth`) toca essas mensagens no sintetizador do Windows. Existe porque o Bluetooth do PC de desenvolvimento não conectou; a polifonia continua vindo de um sintetizador externo, não da placa. Custo: ~1 ms de UART por mensagem na `midi_tx`; a linha é formatada à mão (sem `printf`) para não gastar pilha.
-- **Oitava do buzzer** (`SEVENCHORD_BUZZER_OCTAVE_SHIFT`, padrão +1): só a frequência do buzzer sobe (`sc_arp_set_octave_shift`); as notas MIDI enviadas não mudam.
-- **Toque de boot** (`SEVENCHORD_BUZZER_BOOT_JINGLE`, padrão ligado): dó-mi-sol-dó pela `feedback`, via `sc_buzzer_status`, para conferir o buzzer de ouvido.
-- **Buzzer mudo com host BLE conectado** (`SEVENCHORD_BUZZER_MUTE_WHEN_LINKED`, padrão ligado): a `midi_tx` zera a frequência do buzzer enquanto o link MIDI está ativo; o arpejo continua contando e os bipes de status não mudam. Sem host BLE (inclusive tocando pelo espelho serial) o buzzer continua tocando. Pedido do usuário depois de ouvir o buzzer junto com o som do PC.
+- **Espelho serial do MIDI** (`SEVENCHORD_SERIAL_MIDI`, padrão ligado): a `midi_tx` imprime uma linha `~M <status> <d1> [<d2>]` (hex) por mensagem, depois do envio BLE e mesmo sem host BLE. `tools/serial_midi_synth.py` (`dev.ps1 pc-synth`) toca essas mensagens no sintetizador do Windows. Custo: ~1 ms de UART por mensagem na `midi_tx`; a linha é formatada à mão (sem `printf`) para economizar pilha.
+- **Oitava do áudio local** (`SEVENCHORD_BUZZER_OCTAVE_SHIFT`, padrão +1 no buzzer e 0 no perfil `speaker`): desloca apenas a síntese local; as notas MIDI enviadas permanecem inalteradas.
+- **Toque de boot** (`SEVENCHORD_BUZZER_BOOT_JINGLE`, padrão ligado): dó-mi-sol-dó pela `feedback`, via `sc_buzzer_status`, para confirmação imediata da saída de áudio ao energizar.
+- **Áudio local mudo com host BLE MIDI conectado** (`SEVENCHORD_BUZZER_MUTE_WHEN_LINKED`, padrão ligado): silencia a música local enquanto um sintetizador BLE MIDI assina a característica MIDI; os bipes de status e a assinatura do Visor Web Bluetooth não são silenciados.
 
-## Modos de jogo, joystick e volume (2026-11-27)
-Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variação do acorde pela direção do joystick.
+## Modos de jogo, joystick e volume
 
 | Modo (bipes) | Como se toca |
 |---|---|
-| **BUTTON** (1 bipe, modo inicial) | Segurar uma tecla soa o acorde inteiro. Com a tecla segurada, a **direção do joystick** escolhe a variação: cima = normal, baixo = menor, esquerda = sustenido, direita = bemol. Mudar de direção re-soa o acorde. O centro mantém a variação; soltar a tecla volta ao natural. |
-| **NOTE** (2 bipes) | Igual, mas só a nota-raiz soa (nota seca); esquerda/direita sobem/descem meio tom (menor não muda uma nota só). |
+| **BUTTON** (1 bipe, modo inicial) | Segurar uma tecla soa o acorde inteiro simultaneamente. Com a tecla segurada, a **direção do joystick** escolhe a variação: cima = normal, baixo = menor, esquerda = sustenido, direita = bemol. Mudar de direção re-soa o acorde. O centro mantém a variação; soltar a tecla volta ao natural. |
+| **NOTE** (2 bipes) | Igual, mas só a nota-raiz soa; esquerda/direita sobem/descem meio tom. |
 | **STRUM** (3 bipes) | Palhetada: o eixo Y toca as seis cordas (descendo = grave para aguda); o eixo X dá sustenido (esquerda) e bemol (direita). |
 
-- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. **Segurar longo** (≥ `SEVENCHORD_JOY_JINGLE_HOLD_MS`, 3000 ms): inicia o jingle *Noite Feliz* (`sc_jingle`), que também pode ser escolhido, tocado, parado ou colocado em repetição contínua (`~J` / `~R`) diretamente pelo visor web; emite `Note On`/`Note Off` reais pelo mesmo caminho de `midi_tx` (buzzer LEDC, BLE MIDI, `pc-synth` e visor web), e qualquer tecla, clique, palhetada ou troca de enlace interrompe imediatamente com `Note Off`. O clique longo para a palhetada foi escolha do desenvolvimento, para não colidir com o clique curto; não foi pedido literalmente.
-- Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
-- `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
-- **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.
-- **Perfil só-cabo** (`profiles/sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e música local silenciada; o PC toca pelo espelho serial. O firmware padrão continua com BLE e síntese simultânea PDM.
+- **Clique curto** do botão do joystick: BUTTON ↔ NOTE (de STRUM: BUTTON). **Clique longo** (≥ `SEVENCHORD_JOY_LONG_PRESS_MS`, 700 ms): STRUM ↔ BUTTON. **Segurar longo** (≥ `SEVENCHORD_JOY_JINGLE_HOLD_MS`, 3000 ms): inicia o jingle *Noite Feliz* (`sc_jingle`), que também pode ser controlado (`~J` / `~R`) diretamente pelo visor web; emite `Note On`/`Note Off` reais pelo mesmo caminho de `midi_tx`, e qualquer tecla, clique, palhetada ou troca de enlace interrompe imediatamente com `Note Off`.
+- Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa.
+- `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (inversão opcional por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
+- **Volume com retorno proporcional:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112 no padrão, 127 no perfil `speaker`). Cada aperto em `+` emite um bipe duplo curto ascendente e cada aperto em `−` um bipe duplo descendente, ambos escalados em **amplitude e altura** (`440 Hz` a `1568 Hz`) conforme o nível atual; atingir o mínimo produz dois bipes graves suaves (`330 Hz`) e atingir o teto produz dois bipes agudos firmes (`1568 Hz`).
+- **Perfil só-cabo** (`profiles/sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e música local silenciada; o PC toca pelo espelho serial.
 - **Perfil alto-falante 8 Ω** (`profiles/sdkconfig.speaker`, `dev.ps1 speaker-build/speaker-flash`): ativa `SEVENCHORD_SPEAKER_BOOST=y`, `OCTAVE_SHIFT=0` e volume até 127 no mesmo pino `D33` (ver [audio.md](audio.md)).
+
+## Limitações conhecidas
+- O QEMU da Espressif não emula Bluetooth, ADC, I2S PDM nem LEDC; o simulador valida o núcleo, as tarefas FreeRTOS e o fluxo MIDI, não os periféricos físicos.
+- O componente `espressif/ble_midi` `0.1.0~2` é pré-1.0 e não registra o serviço GATT sozinho (registrado diretamente em `main/sevenchord_ble.c`).
+- O enlace BLE não exige pareamento (ver `SECURITY.md`).
+- Em portas USB com corrente limitada, os picos do rádio BLE podem acionar o detector de *brown-out* (mantido ligado); recomenda-se fonte 5 V estável ou power bank.
+- O adaptador Bluetooth MediaTek MT7921 do notebook de desenvolvimento não concluiu conexão BLE com a ESP32; em Android Chrome e outros adaptadores BLE a conexão ocorre normalmente.
+- Latência externa (osciloscópio/analisador lógico no GPIO 32), teste contínuo de 30 minutos em fonte dedicada e sensores opcionais (impacto/MPU-6050) permanecem registrados como **Não medido** em [`bench-validation.md`](bench-validation.md).

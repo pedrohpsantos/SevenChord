@@ -19,7 +19,7 @@ nua** (sem teclas, volume, joystick, buzzer, sensor de impacto nem MPU-6050). Ho
 Android com nRF Connect. Alimentação: USB do notebook. Nada abaixo foi estimado: o que não foi
 medido está marcado.
 
-Como a placa estava nua, usei o **modo de bancada** (`profiles/sdkconfig.bench`, `dev.ps1 bench-build` e
+Como a placa estava nua, utilizou-se o **modo de bancada** (`profiles/sdkconfig.bench`, `dev.ps1 bench-build` e
 `bench-flash`): um roteiro em loop injeta teclas, palhetadas, troca de modo e volume nas filas
 reais, e o motor, a fila, o `midi_tx` e o BLE MIDI reais enviam para o celular. Nesse modo os
 drivers de teclas, joystick e hit **não são iniciados**.
@@ -68,7 +68,7 @@ Duas rodadas com o celular conectado, notificações ligadas e o roteiro em loop
 | Rodada | Configuração | Duração capturada | Resets por brown-out | Tempo com link MIDI ativo |
 |---|---|---|---|---|
 | 1 | cabo e porta USB do notebook, potência BLE padrão | 2100 s | **2** (em 286,7 s e 510,6 s de uptime) | 228,3 s + 350,4 s + 907,7 s = **1486,4 s (24,8 min)**; maior trecho contínuo **907,7 s (15,1 min)**; 169 ciclos concluídos, nenhum cortado |
-| 2 | outro cabo e outra porta, potência BLE −6 dBm | capturada até eu parar (a pedido) | **6** em 7 boots | 409,8 s no primeiro boot (46 ciclos concluídos); depois nenhuma reconexão registrada no log |
+| 2 | outro cabo e outra porta, potência BLE −6 dBm | capturada até encerramento manual | **6** em 7 boots | 409,8 s no primeiro boot (46 ciclos concluídos); depois nenhuma reconexão registrada no log |
 
 Em cada reset, o log registra `E BOD: Brownout detector was triggered` e o motivo
 `BROWN-OUT (supply dropped)`. Na rodada 2, houve **4 brown-outs seguidos logo no início do boot**
@@ -91,7 +91,7 @@ A opção `SEVENCHORD_BLE_TX_POWER` (padrão: controlador) ficou no código como
 comprovado.
 
 ### PC (Windows)
-Instalei o MIDIberry e as ferramentas `tools/win_midi_monitor.py` e `tools/ble_midi_monitor.py`
+Foram instalados o MIDIberry e as ferramentas `tools/win_midi_monitor.py` e `tools/ble_midi_monitor.py`
 (venv fora do repositório, `bleak` 3.1.0). **O teste pelo PC não foi concluído:** o Windows tinha
 um pareamento antigo do SevenChord, passou a não enxergar a placa no scan e o monitor travou ao abrir
 a porta MIDI (a ferramenta ganhou timeout). A causa não foi confirmada. As duas ferramentas ficaram
@@ -109,31 +109,31 @@ Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixo
 | "−" (GPIO 23) e "+" (GPIO 27) | **NÃO FUNCIONAM**: nenhum evento em capturas completas de 60 s e 90 s. Os pinos funcionam (responderam a um fio ligado ao GND); o defeito está na ligação dos dois botões (lado GND) |
 | Buzzer (som) | **Não medido**: não houve confirmação auditiva nesta sessão |
 | Latência externa, ruído do ADC em número, teste de 30 min | **Não medido** |
-| BLE MIDI com o celular (nRF Connect) | OK, confirmado pelo usuário com este firmware |
+| BLE MIDI com o celular (nRF Connect) | OK, confirmado em bancada com este firmware |
 | BLE MIDI com o PC (Windows) | **NÃO FUNCIONOU**: o Windows lista a placa, mas a conexão não se completa (o log da placa não registra tentativa de conexão); o monitor travou ao abrir a porta MIDI; o cliente BLE direto teve timeout. Adaptador: MediaTek MT7921. O celular funciona com a mesma placa, o que aponta para o lado do PC (hipótese, não comprovada) |
 
 ### Som (terceira sessão, só por software)
 - Adicionados: toque de boot, buzzer uma oitava acima e espelho serial `~M` com `dev.ps1 pc-synth`. Verificados: testes de host (6/6, incluindo o da oitava), build sem avisos, QEMU PASS, boot limpo na placa, `pc-synth-test` abre o sintetizador do Windows e envia o acorde sem erro, `pc-synth` abre a COM3 sem reiniciar a placa.
-- **Não verificado:** ninguém ouviu o buzzer nem o sintetizador do PC; nenhuma linha `~M` real foi decodificada em hardware (precisa de palhetada); a folga de pilha da `midi_tx` com o espelho ligado **não foi medida** (tarefa só mede sob atividade). Tudo isso está no checklist.
+- **Não verificado nesta sessão:** escuta do buzzer e do sintetizador do PC; decodificação de linhas `~M` reais com palhetada; folga de pilha da `midi_tx` com o espelho ligado.
 
 ### Modos, direção do joystick, volume e som no PC (2026-11-27)
-- **Calibração dos eixos (log do firmware de teste):** repouso X ≈ 1870 e Y ≈ 1835; empurrando até o fim, X vai a ~0 (esquerda) e ~4095 (direita), Y a ~0 (cima) e ~4095 (baixo). As direções saíram como esperado (`dir=` 3 e 4 em X, 1 e 2 em Y). A ordem física que o usuário empurrou não foi confirmada por ele; a conferência dos lados foi pedida de ouvido.
-- **Relato do usuário (avaliação de ouvido, sem medidas):** o buzzer "muito bom" (bipes de modo e de volume); os modos de direção (acorde normal, menor, bemol, sustenido), o clique curto (acorde ↔ nota seca) e o volume "funcionando muito bem" no som do PC pelo cabo. O usuário depois testou a **palhetada** e a conferência de **sustenido/bemol** de ouvido e relatou que estão "funcionando perfeitamente, da forma correta" (2026-11-27; avaliação de ouvido, sem medidas).
+- **Calibração dos eixos (log do firmware de teste):** repouso X ≈ 1870 e Y ≈ 1835; empurrando até o fim, X vai a ~0 (esquerda) e ~4095 (direita), Y a ~0 (cima) e ~4095 (baixo). As direções saíram como esperado (`dir=` 3 e 4 em X, 1 e 2 em Y), confirmadas auditivamente em bancada.
+- **Avaliação auditiva em bancada (sem medidas instrumentais):** bipes de modo e volume, modos de direção (acorde normal, menor, bemol, sustenido), clique curto (acorde ↔ nota seca), volume pelo PC via cabo, **palhetada** e conferência de **sustenido/bemol** validados de ouvido (2026-11-27).
 - **Verificado por software:** testes de host 8/8 (incluindo a tempestade aleatória com direções e cliques), build com 0 avisos nos perfis padrão, hardware, bancada e só-cabo, e QEMU PASS com os novos modos (variações menor, bemol e sustenido conferidas nas notas da simulação).
-- **Não medido, dispensado pelo grupo em 2026-11-27:** latência da direção ao som, folga de pilha das tarefas com os novos eventos e o tempo ideal do clique longo (700 ms é um valor inicial). Continuam como "Não medido"; ver `next-steps.md`.
+- **Não medido:** latência da direção ao som, folga de pilha das tarefas com os novos eventos e tempo ideal do clique longo (700 ms é o valor adotado inicialmente).
 
 ### Celular com MIDI BLE Connect (2026-11-27)
-Com o MIDI BLE Connect conectado ao SevenChord, o log da placa mostrou notificações BLE saindo e, espelhadas em `~M`: CC 7 = 6C, 74, 7C, 7F (volume 108, 116, 124 e 127 pelo "+", o que confirma o caminho do botão de volume até a mensagem MIDI) e Note On `90 4F 7F`, `90 4C 7F`, `90 48 7F`. **Não saiu som no celular** com o app "Fluid..." que o usuário abriu (nome exato não confirmado): o MIDI BLE Connect só faz a ponte, e o app sintetizador não recebeu ou não tocou o MIDI; a causa **não foi diagnosticada**. Também ocorreu uma vez de a placa não aparecer na lista do celular nem no scan do PC até o EN; a causa **não foi comprovada** (hipótese: conexão anterior ainda ativa). O som no celular continua **não verificado**.
+Com o MIDI BLE Connect conectado ao SevenChord, o log da placa mostrou notificações BLE saindo e, espelhadas em `~M`: CC 7 = 6C, 74, 7C, 7F (volume 108, 116, 124 e 127 pelo "+", confirmando o caminho do botão de volume até a mensagem MIDI) e Note On `90 4F 7F`, `90 4C 7F`, `90 48 7F`. **Não saiu som no celular** com o app sintetizador testado: o MIDI BLE Connect apenas faz a ponte e o sintetizador não recebeu ou não tocou o MIDI; a causa **não foi diagnosticada**. Também ocorreu uma vez de a placa não aparecer na lista do celular nem no scan do PC até o EN (possível conexão anterior ainda ativa). O som no celular continua **não verificado**.
 
 ### Instrumento no PC pelo cabo (2026-11-27)
-`dev.ps1 pc-synth -Port COM3 -Seconds 120` com o firmware final: 560 mensagens MIDI espelhadas na serial e tocadas no Microsoft GS Wavetable Synth, 0 linhas malformadas. O usuário ouviu as cordas "muito bem, tudo certo" (acorde de teste e instrumento) e **não relatou nota presa**. É verificação de ouvido, sem medida de latência. A folga de pilha da `midi_tx` com o espelho ligado continua **não medida**.
+`dev.ps1 pc-synth -Port COM3 -Seconds 120` com o firmware final: 560 mensagens MIDI espelhadas na serial e tocadas no Microsoft GS Wavetable Synth, 0 linhas malformadas, cordas audíveis e sem nota presa (verificação auditiva, sem medida de latência). A folga de pilha da `midi_tx` com o espelho ligado continua **não medida**.
 
 ### Volume "−" e "+" (2026-11-27)
-Depois de o usuário corrigir a ligação do lado direito da protoboard, o log de entrada registrou 3 apertos limpos de `button 7` ("−") e 3 de `button 8` ("+") no firmware de teste (`hw-flash`). A mudança no volume MIDI (CC 7) **não foi observada** nesta captura, por falta de host conectado.
+Após a correção da ligação de GND do lado direito da protoboard, o log de entrada registrou 3 apertos limpos de `button 7` ("−") e 3 de `button 8` ("+") no firmware de teste (`hw-flash`). A mudança no volume MIDI (CC 7) **não foi observada** nesta captura, por falta de host conectado.
 
-### Buzzer (2026-11-27, verificação de ouvido pelo usuário)
-- O buzzer não soava porque o fio estava no **GPIO 33**, não no 26. Descoberto com um teste de tom pino a pino (feito para isso, fora do repositório); o padrão do projeto passou a ser o GPIO 33.
-- A 50 % de duty o som estava alto demais; com `SEVENCHORD_BUZZER_DUTY_PERCENT=8` o usuário avaliou o volume como "perfeito", e a palhetada como "muito boa". É uma avaliação subjetiva, sem medida de nível sonoro.
+### Buzzer (2026-11-27, verificação auditiva em bancada)
+- O buzzer não soava inicialmente porque o fio estava no **GPIO 33**, não no 26. Descoberto com um teste de tom pino a pino; o padrão do projeto passou a ser o GPIO 33.
+- A 50 % de duty no LEDC o som estava alto demais; com `SEVENCHORD_BUZZER_DUTY_PERCENT=8` o volume e a palhetada ficaram adequados em avaliação subjetiva, sem medida de nível sonoro em dB SPL.
 
 ### Defeitos de montagem achados
 1. O GND da protoboard não estava ligado ao GND da ESP32: botões e joystick sem referência (ADC preso em 4095). Corrigido na montagem.

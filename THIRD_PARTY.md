@@ -23,4 +23,4 @@ O código autoral do SevenChord é distribuído sob a licença **[MIT](LICENSE)*
 
 ## Imagens de referência acadêmica
 
-As 6 imagens em [`docs/imagens/`](docs/imagens/) pertencem à **© InstaChord Inc.** e são usadas exclusivamente com finalidade acadêmica e atribuição explícita no estudo técnico do [`README.md`](README.md) (Trabalho 2 · UnB/FCTE).
+As 6 imagens em [`docs/imagens/`](docs/imagens/) pertencem à **© InstaChord Inc.** e são usadas exclusivamente com finalidade acadêmica e atribuição explícita no estudo técnico em [`docs/estudo-ic31.md`](docs/estudo-ic31.md).

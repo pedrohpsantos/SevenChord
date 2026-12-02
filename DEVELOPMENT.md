@@ -16,13 +16,12 @@ Com a placa ligada, a sessão de bancada começa por `.\scripts\dev.ps1 ports` e
 | Quero… | Onde |
 |---|---|
 | Entender o que está implementado e os parâmetros | [`docs/engineering/architecture.md`](docs/engineering/architecture.md) |
-| Conferir a entrega do Trabalho Final e o roteiro de vídeo | [`docs/engineering/trabalho-final.md`](docs/engineering/trabalho-final.md) |
-| Configurar áudio simultâneo em `D33` e amplificador do falante 8 Ω | [`docs/engineering/audio.md`](docs/engineering/audio.md) |
+| Configurar áudio simultâneo em `D33` e amplificador do falante `8 Ω / 0,5 W` | [`docs/engineering/audio.md`](docs/engineering/audio.md) |
 | Usar o Visor Web por USB ou Bluetooth | [`docs/engineering/site.md`](docs/engineering/site.md) |
 | Saber o que foi verificado (PC, QEMU, placa) | [`docs/engineering/setup.md`](docs/engineering/setup.md) |
 | Validar na bancada (calibração, latência, 30 min, demonstração) | [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md) |
 | Ligações e suposições de hardware | [`docs/engineering/hardware-assumptions.md`](docs/engineering/hardware-assumptions.md) |
-| O que falta | [`docs/engineering/next-steps.md`](docs/engineering/next-steps.md) |
+| Consultar o estudo inicial do InstaChord+ IC-31 | [`docs/estudo-ic31.md`](docs/estudo-ic31.md) |
 
 ## Pré-requisitos
 - Git, Python 3.12 (o instalador do ESP-IDF cria o seu próprio venv).
@@ -111,7 +110,7 @@ O firmware espelha cada mensagem MIDI na serial USB (`~M ...`) e publica quadros
 - **Visor Web ao vivo:** abra [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/) no Chrome/Edge e clique em **Conectar USB** (desktop) ou **Conectar Bluetooth** (Android Chrome / PC com BLE compatível — não silencia o áudio local em `D33`), ou execute localmente `.\scripts\dev.ps1 live-view -Port COM3` e acesse `http://127.0.0.1:8765`. Nos modos **Acorde** e **Nota** exibe o teclado; no modo **Palhetada** alterna automaticamente para um **Violão de 6 cordas**.
 - **Jingle *Noite Feliz*:** pode ser iniciado, parado ou colocado em **Repetir em loop** diretamente no site (por USB ou Bluetooth via `~J`/`~R`), ou segurando o botão do joystick por **3 segundos** e soltando; qualquer tecla interrompe imediatamente.
 
-Não use `pc-synth` e `live-view` (nem o monitor serial) ao mesmo tempo na mesma porta COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
+Não use `pc-synth` e `live-view` (nem o monitor serial) ao mesmo tempo na mesma porta COM.
 
 ## Qualidade e CI
 `.\scripts\dev.ps1 verify` roda tudo que não precisa da placa: testes de host, testes com AddressSanitizer + UndefinedBehaviorSanitizer (clang), testes das ferramentas Python (pytest), `lint` (clang-format, clang-tidy no núcleo e ruff) e a cobertura do núcleo (falha abaixo de 98 % das linhas ou 95 % dos ramos). Rode também `node --test web/protocol.test.js` para validar o protocolo do visor web. Cada verificação também existe sozinha: `test`, `test-san`, `test-tools`, `lint`, `format-check`, `coverage`; `format` corrige a formatação. As ferramentas Python (inclusive o `clang-format`) ficam fixadas em `requirements-dev.txt` e são instaladas em `build-tools\venv`; o `clang-tidy` e o compilador clang dos sanitizers vêm do MSYS2 (`SEVENCHORD_CLANG_DIR`, padrão `C:\msys64\clang64\bin`).

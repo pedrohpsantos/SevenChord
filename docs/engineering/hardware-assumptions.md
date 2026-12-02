@@ -21,7 +21,7 @@ leituras feitas com a placa conectada em 2026-11-19 (`esptool chip_id` e
 |---|---|---|
 | Revisão do silício | **ESP32-D0WD-V3, revisão v3.1** (lido com `esptool chip_id`, 2026-11-19; bicore, 240 MHz máx., cristal de 40 MHz) | confirmado |
 | Tamanho real da Flash | **4 MB** (lido com `esptool flash_id`: fabricante `c4`, dispositivo `6016`; 3,3 V por strapping) | confirmado; `CONFIG_ESPTOOLPY_FLASHSIZE_4MB` |
-| Driver da ponte no notebook | instalado pelo usuário; a ponte aparece como "Silicon Labs CP210x USB to UART Bridge" na porta **COM3** (a porta pode mudar em outro notebook ou porta USB) | confirmado |
+| Driver da ponte no notebook | instalado no notebook de bancada; a ponte aparece como "Silicon Labs CP210x USB to UART Bridge" na porta **COM3** (a porta pode mudar em outro notebook ou porta USB) | confirmado |
 | Alimentação dos módulos | módulos a **3,3 V** para que saídas analógicas não excedam a faixa do ADC | Medir com multímetro |
 | Componentes do kit | 7 botões, 2 botões de volume, joystick de 2 eixos com botão, buzzer passivo | Conferir o kit |
 | Sensor de impacto e IMU | opcionais; **não validados**, não presumir que existam | Testar quando houver o componente |
@@ -43,7 +43,7 @@ GPIO34 a 39 são só de entrada e não têm pull-up interno.
 | 35 | Joystick eixo Y (ADC1) | só entrada |
 | 39 (VN) | Sensor de impacto (opcional) | só entrada, sem pull-up interno |
 | 21 / 22 | I2C SDA / SCL (IMU opcional) | |
-| 33 | Saída de áudio: buzzer passivo ou alto-falante 8 Ω via amplificador (I2S0 PDM TX / LEDC legado) | mantido em **D33 ↔ GND** (GPIO 26 ocupado na montagem física pelo botão "+"; ver [audio.md](audio.md) para ligação do falante de 8 Ω com PAM8403) |
+| 33 | Saída de áudio: buzzer passivo ou alto-falante `8 Ω / 0,5 W` via amplificador (I2S0 PDM TX / LEDC legado) | mantido em **D33 ↔ GND** (preservando a montagem atual da protoboard; ver [audio.md](audio.md) para ligação do falante `8 Ω / 0,5 W` com PAM8403) |
 
 Observações: o botão BOOT usa o GPIO0 e o botão EN reinicia o chip; ambos
 ficam livres para uso da placa. GPIO4 (tecla Mi) e GPIO16/17 não têm função
