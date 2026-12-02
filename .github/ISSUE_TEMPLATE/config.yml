@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentação de engenharia
+    url: https://github.com/pedrohpsantos/sevenchord-380/blob/main/docs/engineering/README.md
+    about: Mapa técnico, pinagem, áudio, site e validação de bancada
+  - name: Visor Web ao vivo
+    url: https://sevenchord-visor.vercel.app/
+    about: Interface USB e Bluetooth do instrumento

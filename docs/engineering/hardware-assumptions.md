@@ -43,7 +43,7 @@ GPIO34 a 39 são só de entrada e não têm pull-up interno.
 | 35 | Joystick eixo Y (ADC1) | só entrada |
 | 39 (VN) | Sensor de impacto (opcional) | só entrada, sem pull-up interno |
 | 21 / 22 | I2C SDA / SCL (IMU opcional) | |
-| 33 | Buzzer passivo (LEDC) | era o GPIO 26 na proposta; na montagem do grupo o buzzer está no D33 (confirmado de ouvido com um teste de tom pino a pino em 2026-11-27) |
+| 33 | Saída de áudio: buzzer passivo ou alto-falante 8 Ω via amplificador (I2S0 PDM TX / LEDC legado) | mantido em **D33 ↔ GND** (GPIO 26 ocupado na montagem física pelo botão "+"; ver [audio.md](audio.md) para ligação do falante de 8 Ω com PAM8403) |
 
 Observações: o botão BOOT usa o GPIO0 e o botão EN reinicia o chip; ambos
 ficam livres para uso da placa. GPIO4 (tecla Mi) e GPIO16/17 não têm função

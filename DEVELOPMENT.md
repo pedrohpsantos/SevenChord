@@ -17,6 +17,8 @@ Com a placa ligada, a sessão de bancada começa por `.\scripts\dev.ps1 ports` e
 |---|---|
 | Entender o que está implementado e os parâmetros | [`docs/engineering/architecture.md`](docs/engineering/architecture.md) |
 | Conferir a entrega do Trabalho Final e o roteiro de vídeo | [`docs/engineering/trabalho-final.md`](docs/engineering/trabalho-final.md) |
+| Configurar áudio simultâneo em `D33` e amplificador do falante 8 Ω | [`docs/engineering/audio.md`](docs/engineering/audio.md) |
+| Usar o Visor Web por USB ou Bluetooth | [`docs/engineering/site.md`](docs/engineering/site.md) |
 | Saber o que foi verificado (PC, QEMU, placa) | [`docs/engineering/setup.md`](docs/engineering/setup.md) |
 | Validar na bancada (calibração, latência, 30 min, demonstração) | [`docs/engineering/bench-validation.md`](docs/engineering/bench-validation.md) |
 | Ligações e suposições de hardware | [`docs/engineering/hardware-assumptions.md`](docs/engineering/hardware-assumptions.md) |
@@ -89,7 +91,7 @@ python $env:IDF_PATH\tools\idf_tools.py install qemu-xtensa   # uma vez; baixa o
 .\scripts\dev.ps1 sim-build
 .\scripts\dev.ps1 sim
 ```
-`sim` imprime as estatísticas do fluxo MIDI e termina com `PASS` ou uma lista de `FAIL`. O log fica em `build-qemu\sim-run.log`. O perfil usa `sdkconfig.defaults` mais `sdkconfig.qemu`, em `build-qemu\`.
+`sim` imprime as estatísticas do fluxo MIDI e termina com `PASS` ou uma lista de `FAIL`. O log fica em `build-qemu\sim-run.log`. O perfil usa `sdkconfig.defaults` mais `profiles/sdkconfig.qemu`, em `build-qemu\`.
 
 ## Variante com todos os recursos opcionais (só para checar a compilação)
 ```powershell
@@ -103,29 +105,32 @@ CONFIG_SEVENCHORD_BLE_SELFTEST=y
 idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;$($env:TEMP -replace '\','/')/sdkconfig.allfeatures" build
 ```
 
-## Som no PC sem Bluetooth e Visor Web ao vivo
-O firmware espelha cada mensagem MIDI na serial USB (`~M ...`) e publica quadros de estado (`~V1 ...`) para o visor web (`CONFIG_SEVENCHORD_LIVE_VIEW`, ligado por padrão fora do QEMU/bench).
+## Som no PC sem Bluetooth e Visor Web ao vivo (USB + Bluetooth)
+O firmware espelha cada mensagem MIDI na serial USB (`~M ...`) e publica quadros de estado (`~V1 ...`) tanto na USB quanto no serviço GATT BLE do Visor (`CONFIG_SEVENCHORD_LIVE_VIEW`, ligado por padrão fora do QEMU/bench).
 - **Som no PC:** `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows.
-- **Visor Web ao vivo:** abra [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/) no Chrome/Edge e clique em **Conectar USB** (porta CP2102), ou execute localmente `.\scripts\dev.ps1 live-view -Port COM3` e acesse `http://127.0.0.1:8765`. Nos modos **Acorde** e **Nota** exibe o teclado (destacando a nota ativa do buzzer); no modo **Palhetada** alterna automaticamente para um **Violão de 6 cordas**.
-- **Jingle *Noite Feliz*:** pode ser iniciado, parado ou colocado em **Repetir em loop** diretamente no site (via USB bidirecional `~J`/`~R`), ou segurando o botão do joystick por **3 segundos** e soltando; qualquer tecla interrompe imediatamente.
+- **Visor Web ao vivo:** abra [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/) no Chrome/Edge e clique em **Conectar USB** (desktop) ou **Conectar Bluetooth** (Android Chrome / PC com BLE compatível — não silencia o áudio local em `D33`), ou execute localmente `.\scripts\dev.ps1 live-view -Port COM3` e acesse `http://127.0.0.1:8765`. Nos modos **Acorde** e **Nota** exibe o teclado; no modo **Palhetada** alterna automaticamente para um **Violão de 6 cordas**.
+- **Jingle *Noite Feliz*:** pode ser iniciado, parado ou colocado em **Repetir em loop** diretamente no site (por USB ou Bluetooth via `~J`/`~R`), ou segurando o botão do joystick por **3 segundos** e soltando; qualquer tecla interrompe imediatamente.
 
 Não use `pc-synth` e `live-view` (nem o monitor serial) ao mesmo tempo na mesma porta COM. O passo a passo do que depende de uma pessoa está em `docs/engineering/checklist-usuario.md`.
 
 ## Qualidade e CI
-`.\scripts\dev.ps1 verify` roda tudo que não precisa da placa: testes de host, testes com AddressSanitizer + UndefinedBehaviorSanitizer (clang), testes das ferramentas Python (pytest), `lint` (clang-format, clang-tidy no núcleo e ruff) e a cobertura do núcleo (falha abaixo de 98 % das linhas ou 95 % dos ramos). Cada uma também existe sozinha: `test`, `test-san`, `test-tools`, `lint`, `format-check`, `coverage`; `format` corrige a formatação. As ferramentas Python (inclusive o `clang-format`) ficam fixadas em `requirements-dev.txt` e são instaladas em `build-tools\venv`; o `clang-tidy` e o compilador clang dos sanitizers vêm do MSYS2 (`SEVENCHORD_CLANG_DIR`, padrão `C:\msys64\clang64\bin`).
+`.\scripts\dev.ps1 verify` roda tudo que não precisa da placa: testes de host, testes com AddressSanitizer + UndefinedBehaviorSanitizer (clang), testes das ferramentas Python (pytest), `lint` (clang-format, clang-tidy no núcleo e ruff) e a cobertura do núcleo (falha abaixo de 98 % das linhas ou 95 % dos ramos). Rode também `node --test web/protocol.test.js` para validar o protocolo do visor web. Cada verificação também existe sozinha: `test`, `test-san`, `test-tools`, `lint`, `format-check`, `coverage`; `format` corrige a formatação. As ferramentas Python (inclusive o `clang-format`) ficam fixadas em `requirements-dev.txt` e são instaladas em `build-tools\venv`; o `clang-tidy` e o compilador clang dos sanitizers vêm do MSYS2 (`SEVENCHORD_CLANG_DIR`, padrão `C:\msys64\clang64\bin`).
 
-O `.gitlab-ci.yml` roda os mesmos comandos no GitLab (somente em merge requests, tags e execução manual por falta de minutos de CI no grupo da turma) e `.github/workflows/ci.yml` executa automaticamente a suíte de qualidade, testes, sanitizers e cobertura em cada push/PR no GitHub. `git config core.hooksPath .githooks` liga o hook que recusa commit com arquivo mal formatado. Regras de contribuição: `CONTRIBUTING.md`.
+O `.gitlab-ci.yml` roda os mesmos comandos no GitLab (somente em merge requests, tags e execução manual por falta de minutos de CI no grupo da turma) e `.github/workflows/ci.yml` executa automaticamente qualidade, testes de host/sanitizers/cobertura/Python/Web, compilação dos 6 perfis de firmware e simulação QEMU em cada push/PR no GitHub. `git config core.hooksPath .githooks` liga o hook que recusa commit com arquivo mal formatado. Regras de contribuição: `CONTRIBUTING.md`.
 
-## Perfil só-cabo
-`.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`sdkconfig.cable`, `build-cable\`), com o arpejo do buzzer desligado (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
+## Perfil alto-falante de 8 Ω (`profiles/sdkconfig.speaker`)
+`.\scripts\dev.ps1 speaker-build` e `speaker-flash -Port COM3` compilam/gravam o firmware com `SEVENCHORD_SPEAKER_BOOST=y`, registro natural (`OCTAVE_SHIFT=0`) e volume até 127 no pino `D33` (mantendo BLE MIDI e Visor Web ligados). Veja o esquema de amplificador **PAM8403** em [`docs/engineering/audio.md`](docs/engineering/audio.md).
 
-## Perfil de hardware
-`.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, buzzer) com o log de entrada ligado (`sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
+## Perfil só-cabo (`profiles/sdkconfig.cable`)
+`.\scripts\dev.ps1 cable-build` e `cable-flash -Port COM3` geram o firmware sem Bluetooth (`profiles/sdkconfig.cable`, `build-cable\`), com a música local silenciada (ficam os bipes de estado). Toque pelo PC com `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600`. Para voltar ao firmware padrão com BLE: `.\scripts\dev.ps1 flash -Port COM3`.
+
+## Perfil de hardware (`profiles/sdkconfig.hw`)
+`.\scripts\dev.ps1 hw-build` e `hw-flash -Port COM3` geram o firmware real (teclas, joystick, áudio em D33) com o log de entrada ligado (`profiles/sdkconfig.hw`, `build-hw\`): eventos de teclas e o ADC do joystick a cada 200 ms. Para calibrar. Regrave a produção com `flash` ao terminar.
 
 ## Modo de bancada e ferramentas de PC
 Para validar o BLE MIDI e o motor com a placa nua (sem teclas, joystick nem buzzer):
 ```powershell
-.\scripts\dev.ps1 bench-build                 # build-bench\, com sdkconfig.defaults + sdkconfig.bench
+.\scripts\dev.ps1 bench-build                 # build-bench\, com sdkconfig.defaults + profiles/sdkconfig.bench
 .\scripts\dev.ps1 bench-flash -Port COM3      # grava a build de bancada
 .\scripts\dev.ps1 log -Port COM3 -Seconds 120 -Reset -LogFile bench.log   # captura serial com limite de tempo
 ```
@@ -146,7 +151,7 @@ A placa é uma ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32). Com a plac
 esptool.py -p COMx chip_id
 esptool.py -p COMx flash_id
 ```
-Confirme revisão e tamanho da Flash (a placa do projeto foi lida em 2026-11-19: ESP32-D0WD-V3 rev v3.1, 4 MB, o que `sdkconfig.defaults` já reflete). Então (o firmware padrão é o instrumento: sobe as tarefas, anuncia como "SevenChord" e toca conforme teclas e joystick; o autoteste BLE só roda se `SEVENCHORD_BLE_SELFTEST` estiver ligado). **O instrumento completo ainda não foi validado na placa;** siga `docs/engineering/bench-validation.md`:
+Confirme revisão e tamanho da Flash (a placa do projeto foi lida em 2026-11-19: ESP32-D0WD-V3 rev v3.1, 4 MB, o que `sdkconfig.defaults` já reflete). O firmware padrão é o instrumento completo (acordes simultâneos PDM em `D33`, BLE MIDI, serviço GATT do Visor Web e espelho serial; veja `docs/engineering/bench-validation.md` para o histórico de validação e pendências):
 ```powershell
 idf.py -p COMx flash monitor
 ```

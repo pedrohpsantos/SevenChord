@@ -136,6 +136,13 @@ Precisa de analisador lógico ou osciloscópio. O pino de depuração é o GPIO 
 
 **Pronto quando:** a página inicial do projeto abre em `main`.
 
+## 10. Conferências finais desta revisão (2026-12-02)
+
+1. **Acordes simultâneos no buzzer em `D33`:** com o firmware padrão gravado (`.\scripts\dev.ps1 flash -Port COM3`), segure cada tecla (C..B) no modo `BUTTON` e confirme de ouvido que as **3 notas do acorde soam juntas** (simultâneas, sem arpejar uma de cada vez) e variam de altura/qualidade com o joystick.
+2. **Alto-falante de 8 Ω + amplificador PAM8403 (quando montar):** siga o esquema RC em [`audio.md`](audio.md), grave `.\scripts\dev.ps1 speaker-flash -Port COM3` e teste o volume e os acordes simultâneos na oitava natural.
+3. **Visor Web por USB e Bluetooth:** abra [sevenchord-visor.vercel.app](https://sevenchord-visor.vercel.app/) no desktop (**Conectar USB**) e no Chrome do Android (**Conectar Bluetooth** → `SevenChord`), confirme a troca para o **Violão de 6 cordas** no modo Palhetada e o controle de *Noite Feliz* (tocar / parar / repetir).
+4. **Proteção de branch no GitHub e gravação do vídeo:** ative *Branch protection* na `main` exigindo o workflow `CI` e grave o vídeo de 10–12 min seguindo o roteiro de [`trabalho-final.md`](trabalho-final.md).
+
 ---
 
 ## O que não precisa de você

@@ -19,7 +19,7 @@ nua** (sem teclas, volume, joystick, buzzer, sensor de impacto nem MPU-6050). Ho
 Android com nRF Connect. Alimentação: USB do notebook. Nada abaixo foi estimado: o que não foi
 medido está marcado.
 
-Como a placa estava nua, usei o **modo de bancada** (`sdkconfig.bench`, `dev.ps1 bench-build` e
+Como a placa estava nua, usei o **modo de bancada** (`profiles/sdkconfig.bench`, `dev.ps1 bench-build` e
 `bench-flash`): um roteiro em loop injeta teclas, palhetadas, troca de modo e volume nas filas
 reais, e o motor, a fila, o `midi_tx` e o BLE MIDI reais enviam para o celular. Nesse modo os
 drivers de teclas, joystick e hit **não são iniciados**.
@@ -99,7 +99,7 @@ no repositório como código, validadas apenas pelo decodificador (pacotes reais
 uso real contra a placa.
 
 ## Resultados com os componentes montados (2026-11-26, segunda sessão)
-Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixos do joystick, buzzer passivo e a ESP32. Perfil `sdkconfig.hw` (`dev.ps1 hw-build` e `hw-flash`): drivers reais com o log de entrada. Medições por captura serial com limite de tempo e por um programa temporário de leitura crua dos GPIOs (fora do repositório).
+Montagem em protoboard: 7 teclas de acorde, "−" e "+" de volume, botão e eixos do joystick, buzzer passivo e a ESP32. Perfil `profiles/sdkconfig.hw` (`dev.ps1 hw-build` e `hw-flash`): drivers reais com o log de entrada. Medições por captura serial com limite de tempo e por um programa temporário de leitura crua dos GPIOs (fora do repositório).
 
 | Item | Resultado |
 |---|---|

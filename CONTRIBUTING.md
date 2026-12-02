@@ -21,7 +21,7 @@ o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](C
   mudou; o corpo diz **por quê**.
 - Commits feitos com ajuda de outras pessoas do grupo levam `Co-authored-by:` no fim da mensagem.
 - Nunca versione `build*/`, `managed_components/`, `sdkconfig`, logs ou capturas. O que é perfil de configuração
-  (`sdkconfig.defaults`, `.qemu`, `.bench`, `.hw`, `.cable`) é versionado; o `sdkconfig` gerado, não.
+  (`sdkconfig.defaults` e `profiles/sdkconfig.{speaker,qemu,bench,hw,cable}`) é versionado; o `sdkconfig` gerado, não.
 - O texto acadêmico do `README.md` (o estudo do Trabalho 2) só muda com decisão do grupo.
 
 ## Regras de engenharia
@@ -43,8 +43,9 @@ o código (inclusive ferramentas automáticas) também estão em [`CLAUDE.md`](C
 | Cobertura do núcleo (≥ 98 % das linhas, ≥ 95 % dos ramos) | `.\scripts\dev.ps1 coverage` | local e CI |
 | Formatação e análise estática (clang-format, clang-tidy, ruff) | `.\scripts\dev.ps1 lint` | local e CI |
 | Testes das ferramentas Python | `.\scripts\dev.ps1 test-tools` | local e CI |
+| Testes do protocolo do visor web | `node --test web/protocol.test.js` | local e CI |
 | Tudo acima de uma vez | `.\scripts\dev.ps1 verify` | local |
-| Firmware padrão e perfis (0 avisos) | `.\scripts\dev.ps1 build`, `hw-build`, `bench-build`, `cable-build` | local e CI |
+| Firmware padrão e perfis (0 avisos) | `.\scripts\dev.ps1 build`, `speaker-build`, `hw-build`, `bench-build`, `cable-build` | local e CI |
 | Simulação QEMU (nenhuma nota presa, nenhum erro) | `.\scripts\dev.ps1 sim-build` e `sim` | local e CI |
 
 `.\scripts\dev.ps1 format` corrige a formatação sozinho. Mudou o firmware? Rode também `all`, `sim-build` e `sim`.

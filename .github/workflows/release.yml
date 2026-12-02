@@ -1,0 +1,71 @@
+name: Release Firmware
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build release binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: espressif/idf:v5.5.6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build default, speaker and cable firmware packages
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          source "$IDF_PATH/export.sh" > /dev/null
+          mkdir -p release-dist
+
+          idf.py build
+          tar -czf "release-dist/sevenchord-${GITHUB_REF_NAME}-default.tar.gz" \
+            -C build sevenchord.bin bootloader/bootloader.bin partition_table/partition-table.bin flash_args
+
+          for profile in speaker cable; do
+            idf.py -B "build-${profile}" \
+              -D "SDKCONFIG=build-${profile}/sdkconfig" \
+              -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.${profile}" build
+            tar -czf "release-dist/sevenchord-${GITHUB_REF_NAME}-${profile}.tar.gz" \
+              -C "build-${profile}" sevenchord.bin bootloader/bootloader.bin partition_table/partition-table.bin flash_args
+          done
+
+          (cd release-dist && sha256sum *.tar.gz > SHA256SUMS.txt)
+
+      - name: Upload release bundles
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-dist
+          retention-days: 7
+          path: release-dist/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download release bundles
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-dist
+          path: release-dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-dist/* \
+            --title "SevenChord $GITHUB_REF_NAME" \
+            --generate-notes

@@ -155,11 +155,11 @@ firmware-profile:
   extends: .idf
   parallel:
     matrix:
-      - PROFILE: [cable, hw, bench, qemu]
+      - PROFILE: [speaker, cable, hw, bench, qemu]
   script:
     - >
       idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$PROFILE" build
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.$PROFILE" build
     - idf.py -B build-$PROFILE -D SDKCONFIG=build-$PROFILE/sdkconfig size
   artifacts:
     expire_in: 2 weeks
@@ -179,10 +179,10 @@ simulation:
     - . $IDF_PATH/export.sh > /dev/null
     - >
       idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" build
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu" build
     - >
       timeout --kill-after=10 120 idf.py -B build-qemu -D SDKCONFIG=build-qemu/sdkconfig
-      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu" qemu > build-qemu/sim-run.log 2>&1 || true
+      -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu" qemu > build-qemu/sim-run.log 2>&1 || true
     - pkill qemu-system-xtensa || true
     - python tools/sim_check.py build-qemu/sim-run.log --seconds 120
   artifacts:

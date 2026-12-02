@@ -22,7 +22,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 `docs/engineering/bench-validation.md`, com tabelas em branco onde nada foi medido:
 **nunca preencha medições que não foram feitas**.
 
-**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. **Projeto concluído para o escopo combinado (2026-11-27); o estado e o que sobra estão em `docs/engineering/next-steps.md`.** O firmware hoje na placa é o perfil **só-cabo** (sem BLE): para a build padrão com BLE use `dev.ps1 flash`.
+**Modos de jogo (2026-11-27, o usuário testou modos, direções, palhetada e volume e relatou "funcionando perfeitamente"; avaliação de ouvido, sem medidas):** modo inicial BUTTON (segurar a tecla soa o acorde; a direção do joystick escolhe normal/menor/sustenido/bemol), clique curto alterna acorde ↔ nota seca, clique longo entra e sai da palhetada (detalhes em `docs/engineering/architecture.md`). Volume com teto de 112 e bipes de feedback no buzzer. **Áudio simultâneo polifônico em D33 + perfil alto-falante + Visor Web USB/Bluetooth (2026-12-02):** o firmware padrão usa `sc_mix` + `sc_audio_pdm` (I2S0 PDM TX, 6 vozes simultâneas no GPIO 33) e expõe o serviço GATT do visor ao vivo (`7c0d0001-...`) ao lado do BLE MIDI; o perfil de alto-falante de 8 Ω fica em `profiles/sdkconfig.speaker` (`dev.ps1 speaker-build/speaker-flash`). O estado consolidado e o que sobra estão em `docs/engineering/next-steps.md`.
 
 ## Stack
 - ESP-IDF **v5.5.6** (nativo, não Arduino), target `esp32`. Placa: ESP32 DevKit V1 (DOIT, 30 pinos, USB-C, ESP-WROOM-32): ESP32-D0WD-V3 rev v3.1, Flash de 4 MB, ponte CP2102 (porta COM3 neste notebook).
@@ -31,18 +31,18 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 - Testes de host: CMake + CTest, sem frameworks externos. Simulação: QEMU da Espressif (`qemu-xtensa`).
 
 ## Estrutura
-- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes, cordas e curva acústica do buzzer (`sevenchord_core`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador com entonação justa e gate (`sc_arp`), jingle *Noite Feliz* e parser USB (`sc_jingle`), debounce (`sc_debounce`), hit (`sc_hit`).
-- `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_buzzer`, `sc_feedback`, `sc_live_view`, `sc_hit_task` (opcional), `sevenchord_ble`, `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
-- `web/` — visor web ao vivo (`index.html`, `view.css`, `view.js`), compatível com Web Serial (`https://sevenchord-visor.vercel.app/`) e `tools/live_view.py` (`dev.ps1 live-view`), com visualização de Violão (Palhetada) e controle/loop de *Noite Feliz*.
+- `components/sevenchord_core/` — lógica pura, **sem** ESP-IDF, FreeRTOS, GPIO, ADC ou BLE: acordes, cordas e curva acústica (`sevenchord_core`), sintetizador polifônico PCM de 6 vozes (`sc_mix`), palhetada (`sc_strum`), seletor de eixo (`sc_xsel`) e direção do joystick (`sc_dir`), motor de acordes (`sc_engine`), mensagens MIDI e fila de transmissão (`sc_midi`), arpejador legado (`sc_arp`), jingle *Noite Feliz* e parser USB/BLE (`sc_jingle`), debounce (`sc_debounce`), hit (`sc_hit`).
+- `main/` — tarefas e drivers: `sc_buttons`, `sc_strum_task`, `sc_engine_task`, `sc_midi_tx`, `sc_audio_pdm` (I2S0 PDM TX polifônico em D33, padrão), `sc_buzzer` (LEDC legado / QEMU), `sc_feedback`, `sc_live_view`, `sc_hit_task` (opcional), `sevenchord_ble` (BLE MIDI + GATT Live View), `sc_sim` (só no QEMU); `sc_config.h` (prioridades, núcleos, pilhas) e `Kconfig.projbuild` (pinos, calibração, recursos).
+- `web/` — visor web ao vivo (`index.html`, `view.css`, `protocol.js`, `protocol.test.js`, `view.js`), compatível com Web Serial, Web Bluetooth (`https://sevenchord-visor.vercel.app/`) e `tools/live_view.py` (`dev.ps1 live-view`), com visualização de Violão (Palhetada) e controle/loop de *Noite Feliz*.
 - `tests/host/` — testes do core executados no PC.
-- `sdkconfig.defaults` (padrão), `sdkconfig.qemu` (simulação) e `sdkconfig.bench` (bancada com a placa nua: roteiro automático, `SEVENCHORD_BENCH_SCRIPT`).
+- `sdkconfig.defaults` (padrão, na raiz) e `profiles/sdkconfig.{speaker,qemu,bench,hw,cable}` (perfis especializados).
 - `tests/tools/` — testes em Python das ferramentas e do oráculo da simulação (`tools/sim_check.py`).
-- `.gitlab-ci.yml` (CI), `.clang-format`, `.clang-tidy`, `pyproject.toml` (ruff e pytest), `requirements-dev.txt` (ferramentas fixadas), `.githooks/` (pré-commit), `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
-- `tools/` — captura serial com limite de tempo, monitores BLE MIDI e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/checklist-usuario.md`.
-- `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — setup, arquitetura, hardware, validação de bancada, próximos passos.
+- `.github/workflows/{ci,release}.yml` e `.gitlab-ci.yml` (CI), `.clang-format`, `.clang-tidy`, `pyproject.toml`, `requirements-dev.txt`, `.githooks/`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `THIRD_PARTY.md`, `CHANGELOG.md`.
+- `tools/` — captura serial com limite de tempo, monitores BLE MIDI, ponte local do visor e `serial_midi_synth.py` (som no PC pelo cabo; `dev.ps1 pc-synth`). Pendências para uma pessoa: `docs/engineering/checklist-usuario.md`.
+- `scripts/dev.ps1` — tarefas comuns. `docs/engineering/` — arquitetura, áudio/amplificador, site, hardware, validação de bancada, Trabalho Final, próximos passos; `docs/imagens/` — imagens acadêmicas do estudo.
 
 ## Restrições (não violar)
-- Sem sintetizador polifônico local: a polifonia vem do celular/PC via BLE MIDI (ou, no PC, pelo espelho serial `~M` + `tools/serial_midi_synth.py`).
+- A saída de áudio local permanece em **GPIO 33 (`D33` ↔ `GND`)** (GPIO 26 está ocupado pelo botão `+`). O backend padrão usa I2S0 PDM TX polifônico (`sc_audio_pdm.c`), estacionando o pino em `0 V` no silêncio; o fallback LEDC e o simulador QEMU continuam suportados via `sc_buzzer.c`.
 - Sem display e sem LEDs na arquitetura principal; retorno ao usuário pelo buzzer passivo.
 - Sensor de impacto e IMU são opcionais, desligados por padrão e não validados; não presumir que existam. O IMU assumido é o MPU-6050 (escolha do grupo, não confirmada no kit).
 - Sem USB-MIDI: a ESP32 clássica não tem USB nativo.
@@ -72,6 +72,7 @@ placa reiniciou por brown-out na alimentação USB do notebook (maior trecho con
 .\scripts\dev.ps1 all                    # check + test + build
 .\scripts\dev.ps1 chip-info -Port COM3   # somente leitura
 .\scripts\dev.ps1 flash -Port COM3       # grava (sem apagar a Flash inteira)
+.\scripts\dev.ps1 speaker-build / speaker-flash -Port COM3 # perfil alto-falante 8 Ω em D33 (boost + oitava 0)
 .\scripts\dev.ps1 bench-build / bench-flash -Port COM3   # perfil de bancada (regrave a produção ao terminar)
 .\scripts\dev.ps1 cable-build / cable-flash -Port COM3   # só-cabo: sem BLE, o PC toca por .\scripts\dev.ps1 pc-synth -Port COM3
 .\scripts\dev.ps1 hw-build / hw-flash -Port COM3         # drivers reais com o log de entrada (calibração)

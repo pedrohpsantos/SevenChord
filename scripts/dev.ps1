@@ -14,13 +14,15 @@
       chip-info  Read-only: esptool chip_id and flash_id. Requires -Port.
       flash      Flash the firmware (no erase). Requires -Port.
       monitor    Open the serial monitor (needs an interactive terminal). Requires -Port.
-      sim-build  Build the QEMU simulation profile (build-qemu, sdkconfig.qemu).
+      sim-build  Build the QEMU simulation profile (build-qemu, profiles/sdkconfig.qemu).
       sim        Run the simulation in QEMU and check the MIDI stream for stuck notes.
-      bench-build  Build the bench profile (build-bench, sdkconfig.bench): scripted input + diagnostics.
+      speaker-build Build the 8-ohm speaker profile (build-speaker, profiles/sdkconfig.speaker): PDM boost + octave 0.
+      speaker-flash Flash the speaker build. Requires -Port.
+      bench-build  Build the bench profile (build-bench, profiles/sdkconfig.bench): scripted input + diagnostics.
       bench-flash  Flash the bench build. Requires -Port.
-      hw-build   Build the hardware-diagnostic profile (build-hw, sdkconfig.hw): real drivers + input log.
+      hw-build   Build the hardware-diagnostic profile (build-hw, profiles/sdkconfig.hw): real drivers + input log.
       hw-flash   Flash the hardware-diagnostic build. Requires -Port.
-      cable-build  Build the cable profile (build-cable, sdkconfig.cable): no Bluetooth, PC plays through the cable.
+      cable-build  Build the cable profile (build-cable, profiles/sdkconfig.cable): no Bluetooth, PC plays through the cable.
       cable-flash  Flash the cable build. Requires -Port.
       log        Time-limited serial capture: -Port COMx -Seconds N [-Reset] [-LogFile f].
       midi-monitor PC BLE MIDI monitor (-Seconds N [-LogFile f]); needs bleak, phone disconnected.
@@ -48,7 +50,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'live-view', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
+    [ValidateSet('check', 'ports', 'test', 'build', 'sim-build', 'sim', 'sim-check', 'speaker-build', 'speaker-flash', 'bench-build', 'bench-flash', 'hw-build', 'hw-flash', 'cable-build', 'cable-flash', 'log', 'midi-monitor', 'pc-synth', 'pc-synth-test', 'live-view', 'format', 'format-check', 'lint', 'test-san', 'coverage', 'test-tools', 'verify', 'chip-info', 'flash', 'monitor', 'all')]
     [string]$Task,
 
     [string]$Port,
@@ -170,7 +172,7 @@ $SimBuildDir = 'build-qemu'
 function Get-SimIdfArgs {
     # Layered configuration: the normal defaults, then the simulation overrides.
     return @('-B', $SimBuildDir, '-D', "SDKCONFIG=$SimBuildDir/sdkconfig",
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.qemu')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.qemu')
 }
 
 function Invoke-SimBuild {
@@ -225,15 +227,32 @@ function Invoke-Sim {
 
 $BenchBuildDir = 'build-bench'
 
+function Get-SpeakerIdfArgs {
+    return @('-B', 'build-speaker', '-D', 'SDKCONFIG=build-speaker/sdkconfig',
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.speaker')
+}
+
+function Invoke-SpeakerBuild {
+    . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-SpeakerIdfArgs) + @('build')) } finally { Pop-Location }
+}
+
+function Invoke-SpeakerFlash {
+    Assert-Port; . Initialize-Idf
+    Push-Location $Root
+    try { Invoke-Native idf.py ((Get-SpeakerIdfArgs) + @('-p', $Port, 'flash')) } finally { Pop-Location }
+}
+
 function Get-BenchIdfArgs {
     # sdkconfig.defaults first, then the bench overrides (scripted input + diagnostics).
     return @('-B', $BenchBuildDir, '-D', "SDKCONFIG=$BenchBuildDir/sdkconfig",
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bench')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.bench')
 }
 
 function Get-HwIdfArgs {
     return @('-B', 'build-hw', '-D', 'SDKCONFIG=build-hw/sdkconfig',
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.hw')
 }
 
 function Invoke-HwBuild {
@@ -250,7 +269,7 @@ function Invoke-HwFlash {
 
 function Get-CableIdfArgs {
     return @('-B', 'build-cable', '-D', 'SDKCONFIG=build-cable/sdkconfig',
-             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.cable')
+             '-D', 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;profiles/sdkconfig.cable')
 }
 
 function Invoke-CableBuild {
@@ -468,6 +487,8 @@ switch ($Task) {
     'test'      { Invoke-HostTests }
     'build'     { Invoke-FirmwareBuild }
     'sim-build' { Invoke-SimBuild }
+    'speaker-build' { Invoke-SpeakerBuild }
+    'speaker-flash' { Invoke-SpeakerFlash }
     'bench-build' { Invoke-BenchBuild }
     'bench-flash' { Invoke-BenchFlash }
     'hw-build'  { Invoke-HwBuild }

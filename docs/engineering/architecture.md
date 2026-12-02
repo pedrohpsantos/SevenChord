@@ -6,17 +6,18 @@ que depende da placa está marcado e detalhado em `bench-validation.md`.
 
 ## Camadas
 - **`components/sevenchord_core`** (C11, sem ESP-IDF, FreeRTOS, GPIO, ADC nem BLE): toda a lógica que pode ser testada no PC.
-- **`main/`**: tarefas FreeRTOS, drivers (GPIO, ADC1, LEDC, I2C) e o transporte BLE. Só traduz hardware em eventos e eventos em hardware.
+- **`main/`**: tarefas FreeRTOS, drivers (GPIO, ADC1, I2S0 PDM, LEDC legado, I2C) e o transporte BLE (MIDI + Live View). Só traduz hardware em eventos e eventos em hardware.
 
 ### Núcleo puro
 | Módulo | Responsabilidade |
 |---|---|
-| `sevenchord_core` | 7 acordes maiores/menores com acidentes (`60 + {0,2,4,5,7,9,11}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência e curva de duty compensada por frequência/volume para o buzzer (`sc_buzzer_duty_for_hz`) |
+| `sevenchord_core` | 7 acordes maiores/menores com acidentes (`60 + {0,2,4,5,7,9,11}`), 6 cordas por acorde (`base + intervalo[i%3] + 12*(i/3)`), nota MIDI para frequência e curva de duty do modo LEDC legado (`sc_buzzer_duty_for_hz`) |
 | `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
 | `sc_engine` | modos STRUM/BUTTON/NOTE, volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
 | `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
-| `sc_arp` | arpejador monofônico do buzzer com entonação harmônica justa em acordes (`5:4`, `6:5`, `3:2`) e micro-articulação (`gate_ms`) |
-| `sc_jingle` | partitura de *Noite Feliz* com tempo absoluto, pausa de articulação de 25 ms e parser estrito de comandos USB (`~J` / `~R`) |
+| `sc_mix` | sintetizador polifônico PCM 16 bits @ 32 kHz (6 vozes simultâneas, tabela de onda 256 amostras sem DC, entonação justa `5:4`/`6:5`/`3:2`, envelopes de ataque/soltura, limitador suave, modo `speaker_boost` e sobreposição prioritária de tons de status) |
+| `sc_arp` | arpejador monofônico legado (LEDC e destaque da nota instantânea no visor web) com entonação harmônica justa e micro-articulação (`gate_ms`) |
+| `sc_jingle` | partitura de *Noite Feliz* com tempo absoluto, pausa de articulação de 25 ms e parser estrito de comandos USB/BLE (`~J` / `~R`) |
 | `sc_debounce` | debounce por N amostras estáveis |
 | `sc_hit` | detecção de impacto: limiar, janela de pico, período refratário, velocity |
 
@@ -27,19 +28,20 @@ são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 | Tarefa | Núcleo | Prio. | Gatilho | Entradas | Saídas |
 |---|---|---|---|---|---|
 | `scan_buttons` | 1 | 5 | ISR de borda acorda; `esp_timer` de 1 ms só enquanto há atividade (para após 20 varreduras quietas) | 10 GPIOs (7 teclas, "−", "+", botão do joystick) | `button_event_t` em `q_button` (16) |
-| `strum` | 1 | 6 | `vTaskDelayUntil` a 1 kHz | ADC1 (eixo Y) com `adc_oneshot_read` | `gesture_event_t` em `q_gesture` (32) |
+| `strum` | 1 | 6 | `vTaskDelayUntil` a 1 kHz | ADC1 (eixo Y e X) com `adc_oneshot_read` | `gesture_event_t` em `q_gesture` (32) |
+| `audio_pdm` (padrão fora do QEMU) | 1 | 5 | notificação ao receber notas/status; DMA 256 amostras (8 ms) enquanto ativo | `sc_mix_t` sob mutex (`sc_audio_pdm.c`) | I2S0 Sigma-Delta PDM TX (4,096 MHz) no GPIO 33 (`D33`); estaciona pino em `0 V` no silêncio |
 | `hit` (opcional) | 1 | 5 | ISR do sensor de impacto e/ou amostragem do MPU-6050 a 250 Hz | GPIO 39, I2C 21/22 | `gesture_event_t` (tipo HIT) em `q_gesture` |
-| `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo no grupo de eventos |
-| `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi` (um lote por notificação); arpejador e buzzer |
-| `feedback` | livre | 2 | bits `LINK_CHANGED`/`MODE_CHANGED` do grupo de eventos | grupo de eventos | padrões de bipe |
-| `live_view` | livre | 1 | `xQueuePeek` (20 ms) / *heartbeat* de 500 ms + leitura não-bloqueante de `STDIN` | estado do motor, nota do arpejador e comandos USB `~J`/`~R` | linhas `~V1` (14 campos) para o visor web (`web/`) e `sc_jingle_cmd_t` em `q_jingle` (4) |
-| host NimBLE | núcleo do Kconfig | — | criada pela pilha | eventos GATT | `CONNECTED`, `DISCONNECTED`, CCCD → grupo de eventos e `q_link` |
+| `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`, `q_jingle`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo/volume no grupo de eventos |
+| `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi`; eventos polifônicos para `sc_audio_pdm` (ou `sc_arp`/`sc_buzzer`); espelho `~M` |
+| `feedback` | livre | 2 | bits `LINK_CHANGED`/`MODE_CHANGED`/`VOL_*` do grupo de eventos | grupo de eventos | padrões de bipe (`sc_buzzer_status`) |
+| `live_view` | livre | 1 | `xQueuePeek` (20 ms) / *heartbeat* de 500 ms + leitura não-bloqueante de `STDIN` | estado do motor, nota ativa e comandos USB `~J`/`~R` | linhas `~V1` (14 campos) via USB e BLE GATT (`sevenchord_ble_notify_view`); `sc_jingle_cmd_t` em `q_jingle` (4) |
+| host NimBLE | núcleo do Kconfig | — | criada pela pilha | eventos GATT (serviços BLE MIDI + Live View) | `CONNECTED`, `DISCONNECTED`, CCCD MIDI → `q_link`; escrita Live View CMD → `q_jingle` |
 | `sim_input` (só no QEMU) | livre | 5 | script | — | eventos nas filas reais |
 | `bench` (só no perfil de bancada) | livre | 5 | script em loop, só roda com o link MIDI ativo | — | eventos nas filas reais (substitui `scan_buttons`, `strum` e `hit`, que não são iniciadas) |
 
-A `chord_engine` é a única escritora do estado musical. O buzzer tem um único
-dono (`sc_buzzer`): os bipes de estado seguram um mutex e têm prioridade; a
-música (arpejador) nunca espera e retoma sozinha na atualização seguinte.
+A `chord_engine` é a única escritora do estado musical. A saída de áudio em `GPIO 33` tem um único
+dono (`sc_audio_pdm` no modo polifônico padrão, ou `sc_buzzer` no fallback LEDC): os bipes de status
+sempre têm prioridade e a música retoma suavemente ao fim do padrão. Detalhes do áudio em [audio.md](audio.md) e do visor web em [site.md](site.md).
 
 ### Fluxo
 ```mermaid
@@ -85,7 +87,7 @@ flowchart TB
 ## Parâmetros do Kconfig (`idf.py menuconfig` > SevenChord)
 | Grupo | Opções (padrão) |
 |---|---|
-| Recursos | `SEVENCHORD_BLE` (y), `SEVENCHORD_SERIAL_MIDI` (y), `SEVENCHORD_LIVE_VIEW` (y fora do QEMU/bench), `SEVENCHORD_BUZZER_BOOT_JINGLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
+| Recursos | `SEVENCHORD_BLE` (y), `SEVENCHORD_AUDIO_PDM_POLY` (y fora do QEMU; alternativa `SEVENCHORD_AUDIO_LEDC_ARP`), `SEVENCHORD_SPEAKER_BOOST` (n; y em `profiles/sdkconfig.speaker`), `SEVENCHORD_SERIAL_MIDI` (y), `SEVENCHORD_LIVE_VIEW` (y fora do QEMU/bench), `SEVENCHORD_BUZZER_BOOT_JINGLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `profiles/sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
 | Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 33; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
 | Palhetada | centro 2048, zona morta 300, histerese 60, `IIR_SHIFT` 1, velocidade mín./máx. 10/200 (décimos de código/ms), velocity 20..127 |
 | Motor | canal MIDI 0, passo de volume 8, volume inicial 100, Program Change 0, velocity do BUTTON 100, timeout de nota 10000 ms, sustain da palhetada 800 ms |
@@ -99,10 +101,10 @@ Todos os valores de calibração são **iniciais**, não medidos.
 - `CONFIG_FREERTOS_HZ=1000` está nos defaults: a amostragem de 1 ms do joystick depende dele (há `_Static_assert` no código).
 - `REQUIRES` do `main` lista sempre os componentes BLE: o CMake avalia `REQUIRES` antes do sdkconfig; só as fontes (`sevenchord_ble.c`) dependem do Kconfig.
 - O `ble_midi` 0.1.0~2 não tem `esp_ble_midi_svc_init()`; o serviço GATT BLE-MIDI é registrado em `main/sevenchord_ble.c` com `esp_ble_conn_add_svc()` (ver `setup.md`).
-- Os autotestes e a simulação **não** dependem de hardware, mas o QEMU da Espressif não emula Bluetooth, ADC nem LEDC: o perfil de simulação (`sdkconfig.qemu`) troca esses drivers por um script e por logs.
+- Os autotestes e a simulação **não** dependem de hardware, mas o QEMU da Espressif não emula Bluetooth, ADC, I2S PDM nem LEDC: o perfil de simulação (`profiles/sdkconfig.qemu`) troca esses drivers por um script e por logs.
 
 ## Modo de bancada e telemetria
-- `SEVENCHORD_BENCH_SCRIPT` (perfil `sdkconfig.bench`) existe para exercitar motor, fila e BLE MIDI reais com a placa nua. O roteiro injeta eventos nas mesmas filas que os drivers usam; ele não valida teclas, ADC nem buzzer.
+- `SEVENCHORD_BENCH_SCRIPT` (perfil `profiles/sdkconfig.bench`) existe para exercitar motor, fila e BLE MIDI reais com a placa nua. O roteiro injeta eventos nas mesmas filas que os drivers usam; ele não valida teclas, ADC nem buzzer.
 - `SEVENCHORD_DIAG_INPUT_LOG` registra a cada 10 s os contadores da `sc_txq`, a pilha livre mínima de cada tarefa (registro em `sc_app_register_task`) e a latência **interna** (da criação do evento até o retorno de `esp_ble_midi_send_multi`). Ela não inclui ISR, debounce nem o intervalo de conexão BLE e não substitui a latência externa.
 - O motivo do último reset é registrado no boot (`reset reason`).
 - O buzzer fixa o relógio APB do LEDC. Com a seleção automática, o timer de 10 bits usava 1 MHz e não gerava notas acima de ~976 Hz (achado na bancada).
@@ -127,4 +129,5 @@ Pedido do usuário depois da bancada: tocar sem palhetar, escolhendo a variaçã
 - Núcleo: `sc_xsel` (um eixo vira −1/0/+1 com limiar, histerese e confirmação), `sc_dir` (combina X e Y em cima/baixo/esquerda/direita/centro; na diagonal vale o que já estava escolhido) e `sc_engine_direction`/`sc_engine_joy_click`. O Note Off usa sempre a nota que foi iniciada, então mudar a direção não deixa nota presa (a tempestade aleatória do teste de host cobre as novas operações).
 - `strum_task` lê X e Y a cada 5 ms e envia `SC_GESTURE_DIR` só quando a direção muda (com nova tentativa se a fila estiver cheia). Medido na bancada: baixo do ADC em X = esquerda, alto = direita; baixo em Y = cima, alto = baixo (padrão do firmware; inversão por `SEVENCHORD_XSEL_INVERT` / `SEVENCHORD_YSEL_INVERT`).
 - **Volume:** limites `SEVENCHORD_VOLUME_MIN` (0) e `SEVENCHORD_VOLUME_MAX` (112, teto para o alto-falante futuro). Sem mensagem ao apertar = no limite. O buzzer dá um bipe agudo no "+", um grave no "−" e dois graves no limite.
-- **Perfil só-cabo** (`sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e arpejo do buzzer desligado; o PC toca pelo espelho serial. O firmware padrão continua com BLE.
+- **Perfil só-cabo** (`profiles/sdkconfig.cable`, `dev.ps1 cable-build/cable-flash`): BLE desligado e música local silenciada; o PC toca pelo espelho serial. O firmware padrão continua com BLE e síntese simultânea PDM.
+- **Perfil alto-falante 8 Ω** (`profiles/sdkconfig.speaker`, `dev.ps1 speaker-build/speaker-flash`): ativa `SEVENCHORD_SPEAKER_BOOST=y`, `OCTAVE_SHIFT=0` e volume até 127 no mesmo pino `D33` (ver [audio.md](audio.md)).

@@ -22,8 +22,10 @@ Ficam registrados como **Não medido**, sem pendência:
 |---|---|---|
 | Teste de 30 minutos contínuos, sem brown-out | usuário (2026-11-28) | alimentar a placa por carregador de parede ou power bank com cabo curto; `.\scripts\dev.ps1 log -Port COM3 -Seconds 1900 -Reset -LogFile teste30.log`; registrar a duração exata |
 | Branch padrão `main` no GitLab | Maintainer do projeto | a conta do usuário não tem permissão; `main` e `chore/setup-firmware` estão idênticas |
-| Alto-falante do PC futuro | grupo | o teto de volume (`SEVENCHORD_VOLUME_MAX`, 112) é ajustável quando as peças chegarem |
-| Minutos de CI do GitLab | quem administra o grupo da disciplina | todos os 11 jobs falharam em 2026-11-27 com "no more compute minutes available"; o pipeline foi restrito a merge requests, tags e execução manual. O `.gitlab-ci.yml` foi aceito (os 11 jobs foram criados) e os comandos foram validados localmente, mas o pipeline **nunca foi visto rodando** em um runner; a job `simulation` está como `allow_failure` até ser vista verde |
+| Alto-falante de 8 Ω no `D33` | grupo | perfil `profiles/sdkconfig.speaker` (`dev.ps1 speaker-flash`) já pronto; ligar via amplificador **PAM8403** + filtro RC (`1 kΩ` + `10 nF`) e capacitor de acoplamento `1–10 µF` (ver [`audio.md`](audio.md)) |
+| Validação de ouvido dos acordes simultâneos PDM em `D33` e Web Bluetooth no celular | usuário | conferir acordes simultâneos no buzzer/speaker após `dev.ps1 flash` e abrir [sevenchord-visor.vercel.app](https://sevenchord-visor.vercel.app/) via **Conectar Bluetooth** no Android Chrome |
+| Vídeo final (≤ 15 min) e proteção de branch no GitHub | grupo / dono do repo | seguir o roteiro em [`trabalho-final.md`](trabalho-final.md) e habilitar *Branch protection* na `main` do GitHub exigindo o check `CI` |
+| Minutos de CI do GitLab | quem administra o grupo da disciplina | os 11 jobs falharam em 2026-11-27 por falta de minutos; o espelho no GitHub (`.github/workflows/ci.yml`) executa automaticamente qualidade, testes, cobertura, testes do visor, todos os 6 perfis de firmware e simulação QEMU |
 
 ## Limitações conhecidas
 - O QEMU da Espressif não emula Bluetooth, ADC nem LEDC; o simulador valida a lógica, as tarefas e o fluxo MIDI, não os periféricos.
@@ -40,7 +42,7 @@ O `trabalho.md` descreve o Trabalho 2 (estudo e proposta). Conferido em 2026-11-
 | Item | Situação |
 |---|---|
 | Nome completo e matrícula dos integrantes | presentes no `README.md` |
-| Descrição do produto, fotos e diagramas (§3.1) | presentes; as 6 imagens referenciadas existem em `imagens/` |
+| Descrição do produto, fotos e diagramas (§3.1) | presentes; as 6 imagens referenciadas existem em `docs/imagens/` |
 | Características com fonte (§3.2) e tecnologias críticas | presentes, com referência por item |
 | Proposta de reprodução com ESP32 (§3.3) | presente, e **implementada** neste repositório e **validada na bancada** (em parte por avaliação de ouvido) |
 | 4 artigos sobre as tecnologias e 4 sobre a aplicação (§3.4) | presentes (A1–A4 e B1–B4), com resumo e link; nenhum PDF versionado |

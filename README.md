@@ -1,5 +1,35 @@
-> **SevenChord (ESP-IDF):** [**Abrir o visor ao vivo**](https://sevenchord-visor.vercel.app/) · [Entrega do Trabalho Final](docs/engineering/trabalho-final.md) · [Engenharia](docs/engineering/README.md) · [Compilar, testar e gravar](DEVELOPMENT.md) · [Validação de bancada](docs/engineering/bench-validation.md)
-> O texto abaixo é o estudo acadêmico do Trabalho 2, mantido sem alterações. Licença do código: [MIT](LICENSE).
+[![CI](https://github.com/pedrohpsantos/sevenchord-380/actions/workflows/ci.yml/badge.svg)](https://github.com/pedrohpsantos/sevenchord-380/actions/workflows/ci.yml)
+[![ESP-IDF v5.5.6](https://img.shields.io/badge/ESP--IDF-v5.5.6-E7352C?logo=espressif&logoColor=white)](DEVELOPMENT.md)
+[![Licença: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-17362c)](LICENSE)
+[![Visor Web](https://img.shields.io/badge/Visor%20Web-USB%20%2B%20Bluetooth-235347)](https://sevenchord-visor.vercel.app/)
+
+> **SevenChord (ESP32 · ESP-IDF v5.5.6 · FreeRTOS SMP · NimBLE)** — reprodução simplificada do InstaChord+ IC-31 com **acordes simultâneos polifônicos (6 vozes via I2S PDM em `D33`)**, perfil dedicado para **alto-falante de 8 Ω**, **BLE MIDI**, **espelho MIDI por USB** e **Visor Web ao vivo (USB + Web Bluetooth)** com modo **Violão de 6 cordas** e controle do jingle ***Noite Feliz***.
+>
+> **Início rápido (PowerShell 7, Windows):**
+> 1. `.\scripts\dev.ps1 verify` — testes de host (GCC + ASan/UBSan), cobertura do núcleo (≥ 98 % linhas / ≥ 95 % ramos), lint e testes Python.
+> 2. `node --test web/protocol.test.js` — testes unitários do protocolo do visor web (USB + BLE).
+> 3. `.\scripts\dev.ps1 build` (buzzer em `D33`) ou `.\scripts\dev.ps1 speaker-build` (alto-falante 8 Ω em `D33`).
+> 4. `.\scripts\dev.ps1 sim-build` e `.\scripts\dev.ps1 sim` — simulação QEMU (0 notas presas).
+> 5. `.\scripts\dev.ps1 flash -Port COM3` e abra [**sevenchord-visor.vercel.app**](https://sevenchord-visor.vercel.app/) (**Conectar USB** ou **Conectar Bluetooth**).
+>
+> | Guia | Conteúdo |
+> | --- | --- |
+> | [**Trabalho Final (Categoria B)**](docs/engineering/trabalho-final.md) | Matriz dos 7 critérios de nota, foto real da montagem, 7 cenários reproduzíveis e roteiro de vídeo |
+> | [**Áudio Polifônico e Amplificador**](docs/engineering/audio.md) | Síntese simultânea PDM em `D33`, perfil `speaker` e guia PAM8403 / MAX98357A para falante 8 Ω |
+> | [**Visor Web (USB + Bluetooth)**](docs/engineering/site.md) | Web Serial, Web Bluetooth (GATT), modo Violão e protocolo `~V1` / `~J` / `~R` |
+> | [**Arquitetura e Hardware**](docs/engineering/architecture.md) | Camadas, tarefas FreeRTOS, pinagem ([`hardware-assumptions.md`](docs/engineering/hardware-assumptions.md)) e validação ([`bench-validation.md`](docs/engineering/bench-validation.md)) |
+> | [**Desenvolvimento e Governança**](DEVELOPMENT.md) | Setup, perfis em [`profiles/`](profiles/), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md) e [`THIRD_PARTY.md`](THIRD_PARTY.md) |
+>
+> <details>
+> <summary>English overview</summary>
+>
+> **SevenChord** is an ESP32 (ESP-IDF v5.5.6, C11, FreeRTOS SMP, NimBLE) open-source musical instrument inspired by the InstaChord+ IC-31. It features hardware-independent core logic (`components/sevenchord_core`, ≥ 98 % line / ≥ 95 % branch coverage), real-time 6-voice polyphonic I2S0 PDM audio on GPIO 33 (with an 8 Ω speaker profile and PAM8403 amplifier guide), BLE MIDI + dedicated Web Bluetooth GATT Live View (`web/`), USB MIDI mirroring, and QEMU simulation with zero stuck notes.
+>
+> </details>
+>
+> *O texto acadêmico abaixo é o estudo técnico do Trabalho 2, preservado integralmente (somente os caminhos das imagens foram atualizados para `docs/imagens/`).*
+
+---
 
 # InstaChord+ IC-31 — estudo técnico e proposta SevenChord com ESP32
 
@@ -110,31 +140,31 @@ O kit de peças custa ¥ 2.860 e a troca em fábrica ¥ 9.350 [\[3\]][r3]. O gui
 
 ### 3.1.7 Fotos e ilustrações
 
-Direitos das imagens: **© InstaChord Inc. / fabricante**. Os arquivos foram copiados dos sites oficiais citados, **com finalidade acadêmica e atribuição de fonte**, e estão em [`imagens/`](imagens/). A foto da parte interna é do guia oficial de desmontagem do **IC-30**, que compartilha as placas com o IC-31 salvo as peças substituídas [\[3\]][r3] [\[8\]][r8].
+Direitos das imagens: **© InstaChord Inc. / fabricante**. Os arquivos foram copiados dos sites oficiais citados, **com finalidade acadêmica e atribuição de fonte**, e estão em [`docs/imagens/`](docs/imagens/). A foto da parte interna é do guia oficial de desmontagem do **IC-30**, que compartilha as placas com o IC-31 salvo as peças substituídas [\[3\]][r3] [\[8\]][r8].
 
 **Foto 1 — Visão geral do instrumento.** Fonte: página de especificações [\[1\]][r1].
 
-![Foto 1 — InstaChord, vista geral](imagens/ic31_produto.jpg)
+![Foto 1 — InstaChord, vista geral](docs/imagens/ic31_produto.jpg)
 
 **Foto 2 — InstaChord+ IC-31 (botões numerados, display e pads).** Fonte: página “Sobre o InstaChord” [\[6\]][r6].
 
-![Foto 2 — InstaChord+ IC-31](imagens/ic31_loja.jpg)
+![Foto 2 — InstaChord+ IC-31](docs/imagens/ic31_loja.jpg)
 
 **Foto 3 — Nome das partes (vista superior e painel de conexões: entrada de fone, dial de energia e volume, USB-C).** Fonte: manual oficial [\[2\]][r2].
 
-![Foto 3 — Nome das partes](imagens/ic31_partes.png)
+![Foto 3 — Nome das partes](docs/imagens/ic31_partes.png)
 
 **Foto 4 — Informações do display: tom, armadura, volume e estado de carga.** Fonte: manual oficial [\[2\]][r2].
 
-![Foto 4 — Display](imagens/ic31_display.png)
+![Foto 4 — Display](docs/imagens/ic31_display.png)
 
 **Foto 5 — Parte interna do IC-30: placa de botões, display OLED, placa dos pads, placa principal, alto-falante e bateria.** Fonte: guia de desmontagem [\[8\]][r8].
 
-![Foto 5 — Parte interna: placas, OLED, alto-falante e bateria](imagens/ic31_interno_placas.jpg)
+![Foto 5 — Parte interna: placas, OLED, alto-falante e bateria](docs/imagens/ic31_interno_placas.jpg)
 
 **Foto 6 — Os seis elementos de “borracha condutiva sensível à pressão” na placa dos pads.** Fonte: guia de desmontagem [\[8\]][r8].
 
-![Foto 6 — Borracha condutiva sensível à pressão](imagens/ic31_pad_borracha_condutiva.jpg)
+![Foto 6 — Borracha condutiva sensível à pressão](docs/imagens/ic31_pad_borracha_condutiva.jpg)
 
 ### 3.1.8 Tecnologias de comunicação e controle embarcadas
 

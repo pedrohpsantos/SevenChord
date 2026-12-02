@@ -6,24 +6,23 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 ## [Não lançado]
 
 ### Adicionado
-- **Afinação e timbre do buzzer passivo:** entonação harmônica justa em acordes (`5:4`, `6:5`, `3:2` em `sc_arp`), curva de duty compensada por frequência (`sc_buzzer_duty_for_hz`, até 33 % nas graves e atenuação nos agudos próximos a ~2,2 kHz), resposta real do buzzer ao volume (`CC 7`) e passo de 55 ms com micro-articulação de 6 ms.
-- **Visor Web ao vivo com modo Violão e controle de jingle:** página estática em `web/` (`https://sevenchord-visor.vercel.app/`) alterna automaticamente para **Violão de 6 cordas** no modo Palhetada, destaca a nota instantânea no teclado e controla o jingle **Noite Feliz** (tocar, parar e repetir em loop via protocolo USB `~J`/`~R` e `POST /jingle` em `tools/live_view.py`).
-- **Governança e CI:** workflow `.github/workflows/ci.yml` (GitHub Actions com permissões mínimas), `.github/PULL_REQUEST_TEMPLATE.md`, índice `docs/engineering/README.md` (com orientação de amplificador externo futuro para o alto-falante de 8 Ω) e atualização do modelo de ameaças em `SECURITY.md`.
+- **Acordes simultâneos polifônicos no GPIO 33 (`D33`) e perfil de alto-falante de 8 Ω:** novo sintetizador puro de 6 vozes (`components/sevenchord_core/sc_mix.c`, PCM 16 bits @ 32 kHz com tabela de onda sem DC, entonação harmônica justa `5:4`/`6:5`/`3:2`, envelopes sem clique e limitador suave, validado espectralmente por Goertzel em `tests/host/test_mix.c`), driver hardware I2S0 Sigma-Delta PDM TX em `D33` (`main/sc_audio_pdm.c`, 4,096 MHz, estacionando o pino em `0 V` no silêncio) e perfil dedicado `profiles/sdkconfig.speaker` (`dev.ps1 speaker-build` / `speaker-flash`) acompanhado do guia de amplificação **PAM8403 / MAX98357A** em `docs/engineering/audio.md`.
+- **Visor Web ao vivo via USB + Web Bluetooth:** serviço GATT dedicado (`7c0d0001-...`) registrado ao lado do BLE MIDI em `main/sevenchord_ble.c` (fragmentação automática por ATT MTU e sem silenciar o áudio local quando o visor se conecta), protocolo extraído para `web/protocol.js` com testes em `web/protocol.test.js` (`node --test`), botões lado a lado **Conectar USB** e **Conectar Bluetooth** em `web/` (`https://sevenchord-visor.vercel.app/`), visualização **Violão de 6 cordas** no modo Palhetada e controle de *Noite Feliz* (tocar, parar e repetir em loop).
+- **CI completo no GitHub e governança de repositório:** `.github/workflows/ci.yml` com Actions fixadas por SHA, `clang-tidy==23.1.4`, `shellcheck`, verificação de links Markdown, testes Web (`node --test`), matriz de compilação ESP-IDF v5.5.6 dos 6 perfis e simulação QEMU; `.github/workflows/release.yml`, `.github/dependabot.yml`, `.github/CODEOWNERS`, modelos de *issue*, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `THIRD_PARTY.md`, reorganização de `profiles/` e `docs/imagens/` e novos guias `docs/engineering/audio.md` e `docs/engineering/site.md`.
+- **Fallback LEDC aprimorado:** entonação harmônica justa (`sc_arp`), curva de duty compensada por frequência (`sc_buzzer_duty_for_hz`), resposta ao volume (`CC 7`) e passo de 55 ms / gate de 6 ms preservados sob `CONFIG_SEVENCHORD_AUDIO_LEDC_ARP`.
 - **Entrega do Trabalho Final:** `docs/engineering/trabalho-final.md` com matriz de critérios (Categoria B), foto da montagem (`docs/engineering/evidencias/montagem-devkit.jpg`), sete cenários reproduzíveis e roteiro de vídeo.
-- Testes: sanitizers (AddressSanitizer + UndefinedBehaviorSanitizer), cobertura do núcleo (99,4 % das linhas, 100 % das
-  funções, 97,3 % dos ramos), avisos mais rígidos (`-Wconversion`, `-Wshadow` e outros) no código do núcleo e testes em
-  Python das ferramentas, incluindo o oráculo da simulação com controles negativos.
-- Qualidade: `.clang-format`, `.clang-tidy`, `ruff`, `.editorconfig`, hook de pré-commit e as tarefas `format`, `lint`,
-  `test-san`, `coverage`, `test-tools` e `verify` no `scripts/dev.ps1`.
-- CI do GitLab (`.gitlab-ci.yml`, só em merge requests, tags e execução manual porque a turma ficou sem minutos de CI): formatação e análise estática, testes de host, sanitizers, cobertura, testes das
-  ferramentas, builds de todos os perfis do firmware e a simulação QEMU.
+- Testes: sanitizers (AddressSanitizer + UndefinedBehaviorSanitizer), cobertura do núcleo (≥ 99 % das linhas, 100 % das funções, ≥ 96 % dos ramos), avisos mais rígidos (`-Wconversion`, `-Wshadow` e outros) no código do núcleo e testes em Python das ferramentas, incluindo o oráculo da simulação com controles negativos.
+- Qualidade: `.clang-format`, `.clang-tidy`, `ruff`, `.editorconfig`, hook de pré-commit e as tarefas `format`, `lint`, `test-san`, `coverage`, `test-tools`, `speaker-build`, `speaker-flash` e `verify` no `scripts/dev.ps1`.
+- CI do GitLab (`.gitlab-ci.yml`, só em merge requests, tags e execução manual porque a turma ficou sem minutos de CI): formatação e análise estática, testes de host, sanitizers, cobertura, testes das ferramentas, builds de todos os perfis do firmware e a simulação QEMU.
 - Governança: `CONTRIBUTING.md`, `SECURITY.md` e modelos de *merge request* e de *issues*.
 
 ### Corrigido
+- Corrigido aviso de narrowing (`bugprone-narrowing-conversions`) em `components/sevenchord_core/sc_xsel.c:30` que falhava no `clang-tidy` do GitHub Actions.
 - Corrigido vazamento de mutex em `sc_buzzer_init()` caso `hw_init()` retorne erro.
 
 ### Alterado
-- Restaurada a base musical e de áudio de `45cebc45` (acordes de 6 cordas em duas oitavas e buzzer passivo acionado por LEDC PWM em frequência musical no GPIO 33, removendo a síntese I2S fixa de 48 kHz que uniformizava o tom no buzzer da montagem), mantendo o visor web, os jingles e a documentação do Trabalho Final.
+- Perfis secundários movidos para `profiles/sdkconfig.{bench,cable,hw,qemu,speaker}` (mantendo `sdkconfig.defaults` na raiz) e fotos acadêmicas movidas de `imagens/` para `docs/imagens/`.
+- Restaurada a base musical de 6 cordas em duas oitavas de `45cebc45`, evoluída para síntese simultânea PDM de 16 bits em `D33` (mantendo o fallback LEDC e o simulador QEMU), visor web (USB + Bluetooth), jingle *Noite Feliz* e documentação do Trabalho Final.
 - Todo o código C foi formatado com `clang-format` (somente estilo, sem mudança de comportamento).
 - O oráculo da simulação passou do PowerShell para `tools/sim_check.py`, o mesmo que o CI usa.
 
