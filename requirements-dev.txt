@@ -4,5 +4,5 @@
 # the CI pipeline installs clang-tidy==23.1.4 itself.
 gcovr==8.8
 pytest==9.1.1
-ruff==0.16.7
+ruff==0.17.6
 clang-format==23.1.5
