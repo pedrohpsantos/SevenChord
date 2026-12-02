@@ -13,7 +13,7 @@ Instrumento musical eletrônico embarcado em **ESP32 (ESP-IDF v5.5.6 · C11 · F
 
 ## Principais recursos
 
-- **Acordes simultâneos na placa (6 vozes):** sintetizador PCM 16 bits @ 32 kHz (`components/sevenchord_core/sc_mix.c`) com entonação justa em acordes (`5:4`, `6:5`, `3:2`), limitador suave e saída via modulador **I2S0 Sigma-Delta PDM TX (4,096 MHz)** no pino **GPIO 33 (`D33`)** — compatível tanto com buzzer passivo quanto com alto-falante de 8 Ω via amplificador externo ([perfil `speaker`](profiles/sdkconfig.speaker)).
+- **Áudio local no GPIO 33 (`D33`) para buzzer passivo e alto-falante `8 Ω`:** no perfil padrão (`build` / `flash`), o buzzer passivo direto em `D33 ↔ GND` usa **LEDC PWM** (afinação 12-TET de `45cebc45`, duty base `8 %` escalado pelo volume `CC 7`, oitava `+1`, arpejo contínuo de `40 ms`); no [perfil `speaker`](profiles/sdkconfig.speaker) (`speaker-build` / `speaker-flash`), o sintetizador PCM 16 bits @ 32 kHz (`components/sevenchord_core/sc_mix.c`) toca **acordes simultâneos reais (até 6 vozes)** via **I2S0 Sigma-Delta PDM TX (4,096 MHz)** para alto-falante `8 Ω / 0,5 W` com filtro RC e amplificador PAM8403.
 - **Três modos de execução e variações no joystick:**
   - **Acorde (`BUTTON`, modo inicial):** segure uma das 7 teclas (`C..B`) para soar **exatamente as 3 notas simultâneas da tríade** (sem duplicação de oitava e sem arpejo), direcionando o joystick para variar em tempo real (cima = maior, baixo = menor, esquerda = sustenido, direita = bemol).
   - **Nota (`NOTE`, clique curto):** toca a nota fundamental com alteração `♯`/`♭`.
@@ -82,7 +82,7 @@ Com a placa ligada, abra **[sevenchord-visor.vercel.app](https://sevenchord-viso
 <details>
 <summary>English summary</summary>
 
-**SevenChord** is an ESP32 (ESP-IDF v5.5.6, C11, FreeRTOS SMP, NimBLE) electronic chord instrument inspired by the InstaChord+ IC-31. It features a hardware-independent C11 music core (≥ 98 % line / ≥ 95 % branch coverage), 6-voice simultaneous polyphonic I2S0 PDM audio on GPIO 33 (with an 8 Ω speaker profile), proportional volume feedback, BLE MIDI + Web Bluetooth GATT Live View (`web/`), USB MIDI mirroring, and QEMU verification with zero stuck notes.
+**SevenChord** is an ESP32 (ESP-IDF v5.5.6, C11, FreeRTOS SMP, NimBLE) electronic chord instrument inspired by the InstaChord+ IC-31. It features a hardware-independent C11 music core (≥ 98 % line / ≥ 95 % branch coverage), direct LEDC PWM audio on GPIO 33 for the passive buzzer plus a 6-voice simultaneous I2S0 PDM polyphonic profile for an amplified 8 Ω speaker, proportional volume feedback, BLE MIDI + Web Bluetooth GATT Live View (`web/`), USB MIDI mirroring, and QEMU verification with zero stuck notes.
 
 </details>
 

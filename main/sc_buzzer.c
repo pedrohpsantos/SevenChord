@@ -5,7 +5,6 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
-#include "sevenchord_core.h"
 #include "sevenchord_pins.h"
 
 #if !CONFIG_SEVENCHORD_SIM_SCRIPTED_INPUT
@@ -96,6 +95,26 @@ static void hw_play(uint32_t hz, uint16_t duty)
 
 #endif
 
+/* Linear scaling around CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT (8 % at volume 100, matching
+ * 45cebc45), preserving loudness control on '-' / '+' without frequency-dependent overdrive. */
+static uint16_t buzzer_duty_for_volume(uint8_t volume)
+{
+    if (volume == 0u) {
+        return 0u;
+    }
+    const uint32_t vol = (volume > 127u) ? 127u : volume;
+    const uint32_t max_safe = BUZZER_MAX_DUTY / 2u; /* <= 50 % */
+    uint32_t duty =
+        ((uint32_t)BUZZER_MAX_DUTY * (uint32_t)CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT * vol + 5000u) / 10000u;
+    if (duty == 0u) {
+        duty = 1u;
+    }
+    if (duty > max_safe) {
+        duty = max_safe;
+    }
+    return (uint16_t)duty;
+}
+
 esp_err_t sc_buzzer_init(void)
 {
     s_mutex = xSemaphoreCreateMutex();
@@ -110,6 +129,9 @@ esp_err_t sc_buzzer_init(void)
         return err;
     }
     hw_stop();
+    ESP_LOGI(TAG, "LEDC buzzer ready on GPIO %d (duty=%d%%, octave=%+d, step=%d ms, gate=%d ms)", SC_PIN_BUZZER,
+             CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT,
+             CONFIG_SEVENCHORD_ARP_STEP_MS, CONFIG_SEVENCHORD_ARP_GATE_MS);
     return ESP_OK;
 }
 
@@ -123,8 +145,7 @@ void sc_buzzer_music(float hz, uint8_t volume)
         return;
     }
     const bool audible = (hz >= BUZZER_MIN_HZ && hz <= BUZZER_MAX_HZ);
-    const uint16_t duty =
-        audible ? sc_buzzer_duty_for_hz(hz, volume, CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, BUZZER_MAX_DUTY) : 0u;
+    const uint16_t duty = audible ? buzzer_duty_for_volume(volume) : 0u;
     if (duty == 0u) {
         if (s_applied_hz != 0.0f || s_applied_duty != 0u) {
             hw_stop();
@@ -145,10 +166,9 @@ void sc_buzzer_status_at_level(const sc_beep_t *pattern, size_t count, uint8_t l
         return;
     }
     const uint8_t eff_level = (level < 18u) ? 18u : (level > 127u ? 127u : level);
+    const uint16_t duty = buzzer_duty_for_volume(eff_level);
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     for (size_t i = 0; i < count; i++) {
-        const uint16_t duty = sc_buzzer_duty_for_hz((float)pattern[i].hz, eff_level,
-                                                    CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, BUZZER_MAX_DUTY);
         hw_play(pattern[i].hz, duty);
         vTaskDelay(pdMS_TO_TICKS(pattern[i].on_ms));
         hw_stop();

@@ -351,19 +351,21 @@ menu "SevenChord"
 
         choice SEVENCHORD_AUDIO_BACKEND
             prompt "Local audio output backend (GPIO 33)"
-            default SEVENCHORD_AUDIO_LEDC_ARP if SEVENCHORD_SIM_SCRIPTED_INPUT
-            default SEVENCHORD_AUDIO_PDM_POLY
+            default SEVENCHORD_AUDIO_LEDC_ARP
             help
+                LEDC PWM is the default for the bare passive buzzer wired directly between GPIO 33
+                and GND (45cebc45 tuning: 12-TET, 8 % duty, +1 octave, 40 ms continuous arpeggio).
                 PDM polyphonic synthesis uses ESP32 hardware I2S0 Sigma-Delta PDM TX (16-bit PCM
-                at 32 kHz -> 4.096 MHz 1-bit PDM on GPIO 33) to sound all chord notes simultaneously.
-                LEDC arpeggio is the legacy monophonic fallback (also used in QEMU simulation).
-
-            config SEVENCHORD_AUDIO_PDM_POLY
-                bool "Simultaneous polyphonic chords (I2S PDM TX on GPIO 33)"
-                depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
+                at 32 kHz -> 4.096 MHz 1-bit PDM on GPIO 33) for simultaneous chords through an
+                external RC low-pass filter and amplifier (PAM8403 + 8-ohm speaker; enabled by
+                profiles/sdkconfig.speaker).
 
             config SEVENCHORD_AUDIO_LEDC_ARP
-                bool "Monophonic arpeggio fallback (LEDC PWM)"
+                bool "Direct PWM for bare passive buzzer (LEDC, default)"
+
+            config SEVENCHORD_AUDIO_PDM_POLY
+                bool "Simultaneous polyphonic chords (I2S PDM TX for amplified speaker)"
+                depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
         endchoice
 
         config SEVENCHORD_SPEAKER_BOOST
@@ -378,22 +380,23 @@ menu "SevenChord"
         config SEVENCHORD_ARP_STEP_MS
             int "Buzzer arpeggio step (ms)"
             range 5 1000
-            default 55
+            default 40
 
         config SEVENCHORD_ARP_GATE_MS
             int "Buzzer arpeggio articulation gap (ms, 0 = continuous)"
             range 0 50
-            default 6
+            default 0
             help
-                Short silence at the end of each chord arpeggio step so strings articulate cleanly.
-                Single notes (NOTE mode and jingles) always sustain continuously with no gap.
+                Short silence at the end of each chord arpeggio step. 0 matches the continuous
+                45cebc45 tuning; single notes (NOTE mode and jingles) always sustain continuously.
 
         config SEVENCHORD_BUZZER_JUST_INTONATION
-            bool "Tune buzzer chord intervals in just intonation (5:4, 6:5, 3:2)"
-            default y
+            bool "Tune local chord intervals in just intonation (5:4, 6:5, 3:2)"
+            default n
             help
-                Eliminates the +13.7 / -15.6 cent 12-TET third error when arpeggiating chords on
-                the passive buzzer. MIDI output and single notes remain standard 12-TET.
+                Uses pure 5:4 / 6:5 / 3:2 intervals when sounding chords locally. Off by default
+                so the passive buzzer matches standard 12-TET (45cebc45) and external MIDI synths;
+                enabled in profiles/sdkconfig.speaker for simultaneous PDM chords.
 
         config SEVENCHORD_BUZZER_ARPEGGIO
             bool "Buzzer plays the notes (arpeggio)"

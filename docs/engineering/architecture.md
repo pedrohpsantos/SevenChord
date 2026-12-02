@@ -29,7 +29,7 @@ são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 |---|---|---|---|---|---|
 | `scan_buttons` | 1 | 5 | ISR de borda acorda; `esp_timer` de 1 ms só enquanto há atividade (para após 20 varreduras quietas) | 10 GPIOs (7 teclas, "−", "+", botão do joystick) | `button_event_t` em `q_button` (16) |
 | `strum` | 1 | 6 | `vTaskDelayUntil` a 1 kHz | ADC1 (eixo Y e X) com `adc_oneshot_read` | `gesture_event_t` em `q_gesture` (32) |
-| `audio_pdm` (padrão fora do QEMU) | 1 | 5 | notificação ao receber notas/status; DMA 256 amostras (8 ms) enquanto ativo | `sc_mix_t` sob mutex (`sc_audio_pdm.c`) | I2S0 Sigma-Delta PDM TX (4,096 MHz) no GPIO 33 (`D33`); estaciona pino em `0 V` no silêncio |
+| `audio_pdm` (no perfil `speaker`) | 1 | 5 | notificação ao receber notas/status; DMA 256 amostras (8 ms) enquanto ativo | `sc_mix_t` sob mutex (`sc_audio_pdm.c`) | I2S0 Sigma-Delta PDM TX (4,096 MHz) no GPIO 33 (`D33`); estaciona pino em `0 V` no silêncio |
 | `hit` (opcional) | 1 | 5 | ISR do sensor de impacto e/ou amostragem do MPU-6050 a 250 Hz | GPIO 39, I2C 21/22 | `gesture_event_t` (tipo HIT) em `q_gesture` |
 | `chord_engine` | livre | 4 | bloqueia em um `QueueSet` (`q_button`, `q_gesture`, `q_link`, `q_jingle`) com limite de 10 ms para os timeouts | eventos acima | mensagens MIDI para `midi_tx`; bits de modo/volume no grupo de eventos |
 | `midi_tx` | livre | 4 | notificação a cada envio e tick de 5 ms | fila `sc_txq` | `esp_ble_midi_send_multi`; eventos polifônicos para `sc_audio_pdm` (ou `sc_arp`/`sc_buzzer`); espelho `~M` |
@@ -40,8 +40,9 @@ são **valores iniciais, a validar na bancada** (ver `bench-validation.md` §7).
 | `bench` (só no perfil de bancada) | livre | 5 | script em loop, só roda com o link MIDI ativo | — | eventos nas filas reais (substitui `scan_buttons`, `strum` e `hit`, que não são iniciadas) |
 
 A `chord_engine` é a única escritora do estado musical. A saída de áudio em `GPIO 33` tem um único
-dono (`sc_audio_pdm` no modo polifônico padrão, ou `sc_buzzer` no fallback LEDC): os bipes de status
-sempre têm prioridade e a música retoma suavemente ao fim do padrão. Detalhes do áudio em [audio.md](audio.md) e do visor web em [site.md](site.md).
+dono (`sc_buzzer` via LEDC no perfil padrão do buzzer passivo, ou `sc_audio_pdm` via I2S0 PDM no
+perfil `speaker`): os bipes de status sempre têm prioridade e a música retoma suavemente ao fim do
+padrão. Detalhes do áudio em [audio.md](audio.md) e do visor web em [site.md](site.md).
 
 ### Fluxo
 ```mermaid
@@ -87,7 +88,7 @@ flowchart TB
 ## Parâmetros do Kconfig (`idf.py menuconfig` > SevenChord)
 | Grupo | Opções (padrão) |
 |---|---|
-| Recursos | `SEVENCHORD_BLE` (y), `SEVENCHORD_AUDIO_PDM_POLY` (y fora do QEMU; alternativa `SEVENCHORD_AUDIO_LEDC_ARP`), `SEVENCHORD_SPEAKER_BOOST` (n; y em `profiles/sdkconfig.speaker`), `SEVENCHORD_SERIAL_MIDI` (y), `SEVENCHORD_LIVE_VIEW` (y fora do QEMU/bench), `SEVENCHORD_BUZZER_BOOT_JINGLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `profiles/sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
+| Recursos | `SEVENCHORD_BLE` (y), `SEVENCHORD_AUDIO_LEDC_ARP` (padrão para buzzer passivo; `SEVENCHORD_AUDIO_PDM_POLY` + `SEVENCHORD_SPEAKER_BOOST` + `SEVENCHORD_BUZZER_JUST_INTONATION` no perfil `profiles/sdkconfig.speaker`), `SEVENCHORD_SERIAL_MIDI` (y), `SEVENCHORD_LIVE_VIEW` (y fora do QEMU/bench), `SEVENCHORD_BUZZER_BOOT_JINGLE` (y), `BLE_SELFTEST` (n), `HIT_IMPACT` (n), `HIT_IMPACT_ACTIVE_LOW` (n), `HIT_MPU6050` (n), `DEBUG_LATENCY_PIN` (n), `DIAG_INPUT_LOG` (n), `SIM_SCRIPTED_INPUT` (n; só no perfil QEMU), `BENCH_SCRIPT` (n; só com BLE e fora do QEMU, perfil `profiles/sdkconfig.bench`), `BLE_TX_POWER` (padrão do controlador; 0, −6 ou −12 dBm) |
 | Pinos | teclas 13, 14, 4, 16, 17, 18, 19; volume − 23, + 27; botão do joystick 25; joystick Y 35, X 34; buzzer 33; impacto 39; I2C SDA 21, SCL 22; pino de latência 32 |
 | Palhetada | centro 2048, zona morta 300, histerese 60, `IIR_SHIFT` 1, velocidade mín./máx. 10/200 (décimos de código/ms), velocity 20..127 |
 | Motor | canal MIDI 0, passo de volume 8, volume inicial 100, Program Change 0, velocity do BUTTON 100, timeout de nota 10000 ms, sustain da palhetada 800 ms |

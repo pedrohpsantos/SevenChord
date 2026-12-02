@@ -324,13 +324,8 @@ static void midi_tx_task(void *arg)
         sc_buzzer_set_muted(mute);
         sc_buzzer_music(hz, s_volume);
 #if CONFIG_SEVENCHORD_LIVE_VIEW
-#if CONFIG_SEVENCHORD_AUDIO_PDM_POLY
-        /* All active notes sound simultaneously in PDM mode (no single-note arpeggio cursor). */
+        /* Keep all active chord notes lit simultaneously on the web keyboard (no arpeggio cursor). */
         sc_live_view_pitch(-1);
-#else
-        const uint8_t cur = sc_arp_current_note(&s_arp);
-        sc_live_view_pitch(cur == SC_ARP_NO_NOTE ? -1 : (int)cur);
-#endif
 #endif
         last_ms = now;
 #if CONFIG_SEVENCHORD_DIAG_INPUT_LOG
