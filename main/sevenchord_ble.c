@@ -385,7 +385,11 @@ esp_err_t sevenchord_ble_start(void)
     err = esp_ble_midi_profile_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "midi profile init failed: %s", esp_err_to_name(err));
+#if CONFIG_SEVENCHORD_LIVE_VIEW
         goto err_remove_view_svc;
+#else
+        goto err_remove_svc;
+#endif
     }
 
 #if CONFIG_SEVENCHORD_BLE_SELFTEST
@@ -404,8 +408,8 @@ esp_err_t sevenchord_ble_start(void)
 
 err_profile_deinit:
     (void)esp_ble_midi_profile_deinit();
-err_remove_view_svc:
 #if CONFIG_SEVENCHORD_LIVE_VIEW
+err_remove_view_svc:
     (void)esp_ble_conn_remove_svc(&s_view_svc);
 err_view_lock:
     if (s_view_lock != NULL) {
