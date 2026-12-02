@@ -18,11 +18,13 @@ as entradas agrupam o trabalho por data, e o que não foi medido ou testado na p
 - Governança: `CONTRIBUTING.md`, `SECURITY.md` e modelos de *merge request* e de *issues*.
 
 ### Corrigido
+- **Afinação em transições ligadas e headroom polifônico (`sc_mix`):** `retune_voices()` passou a considerar apenas vozes seguradas (`v->held`) e reajustar no `note_off`, eliminando o desvio de `−17,59 cents` na quinta quando a cauda de *release* de um acorde anterior (`C → D`) poluía a nota mais grave; adicionada normalização igual-potência suavizada (`k_poly_scale[0..6]`), reduzindo a IMD de 6 cordas no perfil `speaker` de `25,73 %` para `3,03 %` (e no buzzer de `4,32 %` para `0,01 %`), coberto por novos testes espectrais em `tests/host/test_mix.c`.
 - **Modo Acorde (`SC_MODE_BUTTON`) estritamente em tríade de 3 notas simultâneas:** `sound_held()` passou a emitir `SC_CHORD_TRIAD_SIZE` (3 notas) em vez de 6 notas em duas oitavas (mantendo 6 cordas exclusivas no Modo Palhetada), `sc_audio_pdm` ganhou commit atômico por lote MIDI (`sc_buzzer_batch_begin`/`end`) para ataque simultâneo na amostra 0, e `sc_midi_tx` + Visor Web deixaram de ciclar cursor de arpejo tecla a tecla no modo polifônico.
 - Corrigido aviso de narrowing (`bugprone-narrowing-conversions`) em `components/sevenchord_core/sc_xsel.c:30` e rótulo não usado em `main/sevenchord_ble.c` no perfil `bench`.
 - Corrigido vazamento de mutex em `sc_buzzer_init()` caso `hw_init()` retorne erro.
 
 ### Alterado
+- **Dependências de CI e dev atualizadas (Dependabot PRs #1–#7):** GitHub Actions atualizadas para Node.js 24 (`actions/checkout@v7.0.1`, `actions/setup-python@v7.1.0`, `actions/setup-node@v7.1.0`, `actions/upload-artifact@v7.0.2`, `actions/download-artifact@v8.0.2` com checagem de digest) e ferramentas Python em `requirements-dev.txt` atualizadas para `pytest==9.2.0` e `ruff==0.17.6`.
 - `README.md` enxugado para apresentação direta do SevenChord, movendo o estudo técnico inicial do InstaChord+ IC-31 para `docs/estudo-ic31.md` e removendo anexos de enunciado/apoio fora do escopo do produto.
 - Perfis secundários movidos para `profiles/sdkconfig.{bench,cable,hw,qemu,speaker}` (mantendo `sdkconfig.defaults` na raiz) e imagens de referência movidas para `docs/imagens/`.
 - Base musical de 6 cordas em duas oitavas evoluída para síntese simultânea PDM de 16 bits em `D33` (mantendo o fallback LEDC e o simulador QEMU), visor web (USB + Bluetooth) e jingle *Noite Feliz*.

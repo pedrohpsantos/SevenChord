@@ -33,8 +33,9 @@ static const int16_t k_wave[256] = {
 };
 
 #define ENV_MAX 32767u
-#define GAIN_NORMAL 100
-#define GAIN_SPEAKER 220
+#define GAIN_NORMAL 105
+#define GAIN_SPEAKER 175
+#define POLY_GAIN_UNITY 256u
 #define STATUS_AMP_NORMAL 12000
 #define STATUS_AMP_SPEAKER 24000
 #define STATUS_LEVEL_MIN 18u
@@ -43,6 +44,9 @@ static const int16_t k_wave[256] = {
 #define VOL_FB_MAX_HZ 1568u
 #define LIMIT_KNEE 24576
 #define LIMIT_HEADROOM 8191
+
+/* Equal-power polyphonic headroom scaling (Q8, ~256 / sqrt(voices)) to prevent 6-voice clipping/IMD. */
+static const uint16_t k_poly_scale[SC_MIX_MAX_VOICES + 1u] = {256u, 256u, 181u, 148u, 128u, 114u, 105u};
 
 static uint32_t freq_to_inc(float hz, uint32_t sample_rate_hz)
 {
@@ -122,7 +126,7 @@ static void retune_voices(sc_mix_t *m)
     size_t active = 0u;
     for (size_t i = 0; i < SC_MIX_MAX_VOICES; i++) {
         const sc_mix_voice_t *v = &m->voices[i];
-        if (v->held || v->env > 0u) {
+        if (v->held) {
             if (v->note < lowest) {
                 lowest = v->note;
             }
@@ -131,7 +135,7 @@ static void retune_voices(sc_mix_t *m)
     }
     for (size_t i = 0; i < SC_MIX_MAX_VOICES; i++) {
         sc_mix_voice_t *v = &m->voices[i];
-        if (v->held || v->env > 0u) {
+        if (v->held) {
             v->inc = freq_to_inc(voice_tuned_hz(m, v->note, lowest, active), m->sample_rate_hz);
         }
     }
@@ -145,6 +149,7 @@ void sc_mix_init(sc_mix_t *m, uint32_t sample_rate_hz)
     memset(m, 0, sizeof(*m));
     m->sample_rate_hz = (sample_rate_hz == 0u) ? SC_MIX_DEFAULT_SAMPLE_RATE : sample_rate_hz;
     m->volume = 100u;
+    m->poly_gain = POLY_GAIN_UNITY;
     m->just_intonation = true;
     m->status_level = STATUS_LEVEL_MAX;
 }
@@ -239,10 +244,15 @@ void sc_mix_note_off(sc_mix_t *m, uint8_t note)
     if (m == NULL) {
         return;
     }
+    bool released = false;
     for (size_t i = 0; i < SC_MIX_MAX_VOICES; i++) {
         if (m->voices[i].held && m->voices[i].note == note) {
             m->voices[i].held = false;
+            released = true;
         }
+    }
+    if (released) {
+        retune_voices(m);
     }
 }
 
@@ -358,20 +368,29 @@ void sc_mix_render(sc_mix_t *m, int16_t *out, size_t frames)
         }
 
         int32_t acc = 0;
+        size_t sounding = 0u;
         for (size_t v = 0; v < SC_MIX_MAX_VOICES; v++) {
             sc_mix_voice_t *voice = &m->voices[v];
             const bool want_on = music_enabled && voice->held;
             if (!want_on && voice->env == 0u) {
                 continue;
             }
+            sounding++;
             voice->env = ramp_env(voice->env, want_on, attack_step, release_step);
             const int32_t w = sample_wave(voice->phase);
             voice->phase += voice->inc;
             const int32_t env_s = (w * (int32_t)voice->env) >> 15;
             acc += (env_s * (int32_t)voice->velocity) / 127;
         }
+        const uint16_t target_poly = k_poly_scale[sounding];
+        if (m->poly_gain < target_poly) {
+            m->poly_gain++;
+        } else if (m->poly_gain > target_poly) {
+            m->poly_gain--;
+        }
         const int32_t scaled =
-            (int32_t)(((int64_t)acc * (int64_t)m->volume * (int64_t)gain_num) / (int64_t)(127 * 256));
+            (int32_t)(((int64_t)acc * (int64_t)m->volume * (int64_t)gain_num * (int64_t)m->poly_gain) /
+                      (int64_t)(127 * 256 * 256));
         out[i] = soft_limit(scaled);
     }
 }

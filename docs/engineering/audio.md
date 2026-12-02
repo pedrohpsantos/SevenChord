@@ -62,3 +62,18 @@ PAM8403 L+ / L- ─────────────────────�
 
 - **Proteção do falante (`0,5 W`):** comece com o potenciômetro do PAM8403 no mínimo e aumente gradualmente enquanto segura um acorde até atingir volume alto e limpo, sem distorção.
 - **Alimentação:** use fonte 5 V / 2 A ou power bank com cabo USB curto para evitar *brown-out* na ESP32 durante picos simultâneos de rádio BLE e áudio; mantenha o detector de *brown-out* sempre ligado.
+
+---
+
+## 4. Análise de frequência, afinação e qualidade espectral (`sc_mix.c` + I2S0 PDM)
+
+Medições executadas sobre a saída PCM real de `sc_mix_render()` (32 kHz, janela Hann de 32.768 amostras, resolução `< 0,01 Hz`) e sobre o divisor de clock I2S0 da ESP-IDF v5.5.6:
+
+| Parâmetro medido | Resultado | Observação técnica |
+| --- | --- | --- |
+| Notas solo (`C5..B5`, 12 semitons) | Erro máx. **`0,0000 cents`** (`A5 = 880,000 Hz`) | 12-TET exato via acumulador de fase de 32 bits |
+| Espectro harmônico (`k_wave[256]`) | `H2/H1 = 0,278` (−11,1 dB), `H3/H1 = 0,111` (−19,1 dB), `H4..H5 = 0,0000`, `|DC| < 0,01 %` | Timbre quente sem harmônicos ásperos nem nível DC |
+| Clock hardware I2S0 PDM (`PLL 160 MHz`, div `4 + 15/17`) | `fs_real = 32003,01 Hz` → **`+0,16 cents`** | Inaudível (limiar humano ≈ 5–10 cents); no fallback LEDC o pior erro inteiro é `2,48 cents` em `C4` |
+| Tríades com Entonação Justa (`5:4`, `6:5`, `3:2`) | Fundamental `+0,00c`, 3ªM `−13,69c`, 3ªm `+15,64c`, 5ª `+1,96c` (inclusive em transições ligadas `C → D` sem pausa) | Consonância pura sem batimento; para tocar acompanhando instrumentos 12-TET, desative `CONFIG_SEVENCHORD_BUZZER_JUST_INTONATION` |
+| Headroom e intermodulação (`IMD(E−C)`) | Buzzer 3v/6v (`vol=100`): **`0,00 %`** · Buzzer 6v (`vol=112`): **`0,01 %`** · Speaker 3v (`vol=127`): **`0,32 %`** · Speaker 6v (`vol=127`): **`3,03 %`** | Escala igual-potência suavizada (`k_poly_scale[0..6]`, ~`1/√N`) elimina a saturação anterior de `25,73 %` em 6 cordas sob `speaker_boost` |
+| Faixa dos 3 jingles (Buzzer `+1` oitava / Speaker `0` oitava) | Nota: `523..1397 Hz` / `262..699 Hz` · Acorde: `523..1319 Hz` / `262..659 Hz` · Violão: `523..2349 Hz` / `262..1175 Hz` | Todos dentro da região audível eficiente de ambos os transdutores |

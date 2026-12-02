@@ -91,6 +91,29 @@ static void test_simultaneous_major_and_minor_chords(void)
     const double f_eb5_ji = f_c5 * 6.0 / 5.0;
     CHECK(goertzel_mag(buf, 4096u, 32000u, f_eb5_ji) > 1500.0);
     CHECK(goertzel_mag(buf, 4096u, 32000u, f_e5_ji) < 200.0);
+
+    /* Legato chord transition C minor -> D major without waiting for release tail:
+     * releasing C must never pull D major's fifth (A5) down to 5:3 of C5 (-17.59 cents).
+     * 16384 samples at 32 kHz (df = 1.95 Hz) resolves the 8.9 Hz gap well past the Hann main lobe. */
+    sc_mix_note_off(&m, 60u);
+    sc_mix_note_off(&m, 63u);
+    sc_mix_note_off(&m, 67u);
+    sc_mix_note_on(&m, 62u, 100u);
+    sc_mix_note_on(&m, 66u, 100u);
+    sc_mix_note_on(&m, 69u, 100u);
+    sc_mix_render(&m, settle, 1024u);
+    static int16_t long_buf[16384];
+    sc_mix_render(&m, long_buf, 16384u);
+    const double f_d5 = (double)sc_midi_note_freq_hz(62u) * 2.0;
+    const double f_fs5_ji = f_d5 * 5.0 / 4.0;
+    const double f_a5_ji = f_d5 * 3.0 / 2.0;
+    const double f_a5_buggy = f_c5 * 5.0 / 3.0; /* 872.09 Hz (-17.59 cents) if release tail polluted lowest */
+    const double mag_d5 = goertzel_mag(long_buf, 16384u, 32000u, f_d5);
+    const double mag_fs5 = goertzel_mag(long_buf, 16384u, 32000u, f_fs5_ji);
+    const double mag_a5_ji = goertzel_mag(long_buf, 16384u, 32000u, f_a5_ji);
+    const double mag_a5_bug = goertzel_mag(long_buf, 16384u, 32000u, f_a5_buggy);
+    CHECK(mag_d5 > 1500.0 && mag_fs5 > 1500.0 && mag_a5_ji > 1500.0);
+    CHECK(mag_a5_ji > 10.0 * mag_a5_bug);
 }
 
 static void test_six_string_polyphony_and_soft_limiter(void)
@@ -116,9 +139,18 @@ static void test_six_string_polyphony_and_soft_limiter(void)
             peak = a;
         }
     }
-    /* High output under speaker boost, strictly bounded without overflow/wraparound. */
+    /* High output under speaker boost, strictly bounded without overflow/wraparound,
+     * and equal-power headroom keeps 6-voice intermodulation distortion (E-C) well below 6%. */
     CHECK(peak > 24000);
     CHECK(peak <= 32767);
+    int16_t steady[4096];
+    sc_mix_render(&m, steady, 4096u);
+    const double f_c4 = (double)sc_midi_note_freq_hz(60u);
+    const double f_imd_ec = f_c4 * 0.25; /* f_E(5:4) - f_C(1:1) */
+    const double mag_c4 = goertzel_mag(steady, 4096u, 32000u, f_c4);
+    const double mag_imd = goertzel_mag(steady, 4096u, 32000u, f_imd_ec);
+    CHECK(mag_c4 > 1000.0);
+    CHECK(mag_imd < mag_c4 * 0.06);
 
     /* 7th note steals a slot cleanly without overflowing SC_MIX_MAX_VOICES. */
     sc_mix_note_on(&m, 74u, 100u);

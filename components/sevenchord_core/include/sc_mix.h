@@ -39,6 +39,7 @@ typedef struct {
     bool speaker_boost;
     bool muted;
     uint8_t volume;
+    uint16_t poly_gain;
     sc_mix_voice_t voices[SC_MIX_MAX_VOICES];
     uint16_t status_hz;
     uint16_t status_env;
