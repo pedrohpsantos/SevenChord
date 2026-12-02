@@ -12,6 +12,10 @@
 #include "sc_app.h"
 #include "sc_config.h"
 #include "sc_jingle.h"
+#include "sdkconfig.h"
+#if CONFIG_SEVENCHORD_BLE
+#include "sevenchord_ble.h"
+#endif
 
 typedef struct {
     int8_t mode;
@@ -95,9 +99,17 @@ static void view_task(void *arg)
             const TickType_t now = xTaskGetTickCount();
             if (pitch != last_pitch || memcmp(&v, &previous, sizeof(v)) != 0 ||
                 now - last_frame >= pdMS_TO_TICKS(500)) {
-                printf("~V1 %d %d %d %d %d %d %d %d %d %d %d %d %u\n", v.mode, v.chord, v.shift, v.quality, pitch,
-                       v.notes[0], v.notes[1], v.notes[2], v.notes[3], v.notes[4], v.notes[5], v.jingle,
-                       (unsigned)v.repeat);
+                char frame[64];
+                const int n = snprintf(frame, sizeof(frame), "~V1 %d %d %d %d %d %d %d %d %d %d %d %d %u\n", v.mode,
+                                       v.chord, v.shift, v.quality, pitch, v.notes[0], v.notes[1], v.notes[2],
+                                       v.notes[3], v.notes[4], v.notes[5], v.jingle, (unsigned)v.repeat);
+                if (n > 0 && (size_t)n < sizeof(frame)) {
+                    (void)fwrite(frame, 1u, (size_t)n, stdout);
+                    (void)fflush(stdout);
+#if CONFIG_SEVENCHORD_BLE
+                    sevenchord_ble_notify_view(frame, (size_t)n);
+#endif
+                }
                 previous = v;
                 last_pitch = pitch;
                 last_frame = now;

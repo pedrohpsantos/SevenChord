@@ -1,20 +1,38 @@
 #include "sevenchord_ble.h"
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_ble_conn_mgr.h"
-#include "esp_bt.h"
 #include "esp_ble_midi.h"
+#include "esp_bt.h"
 #include "esp_event.h"
 #include "esp_log.h"
-#include "sc_app.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "nvs_flash.h"
+#include "sc_app.h"
+#include "sc_jingle.h"
 #include "sdkconfig.h"
 #include "sevenchord_core.h"
 
 #define SC_BLE_DEVICE_NAME "SevenChord"
+
+/*
+ * SevenChord Live View GATT Service (Web Bluetooth telemetry + jingle control).
+ * UUIDs stored in little-endian byte order as expected by NimBLE / ble_conn_mgr:
+ *   Service: 7c0d0001-3800-4f53-8e00-736576656e63
+ *   State:   7c0d0002-3800-4f53-8e00-736576656e63  (Read + Notify: "~V1 ...\n")
+ *   Command: 7c0d0003-3800-4f53-8e00-736576656e63  (Write / Write-No-Rsp: "~J ...", "~R ...")
+ */
+#define SC_BLE_VIEW_SVC_UUID128 \
+    {0x63, 0x6e, 0x65, 0x76, 0x65, 0x73, 0x00, 0x8e, 0x53, 0x4f, 0x00, 0x38, 0x01, 0x00, 0x0d, 0x7c}
+#define SC_BLE_VIEW_STATE_UUID128 \
+    {0x63, 0x6e, 0x65, 0x76, 0x65, 0x73, 0x00, 0x8e, 0x53, 0x4f, 0x00, 0x38, 0x02, 0x00, 0x0d, 0x7c}
+#define SC_BLE_VIEW_CMD_UUID128 \
+    {0x63, 0x6e, 0x65, 0x76, 0x65, 0x73, 0x00, 0x8e, 0x53, 0x4f, 0x00, 0x38, 0x03, 0x00, 0x0d, 0x7c}
 
 static const char *TAG = "sevenchord_ble";
 
@@ -55,6 +73,91 @@ static esp_ble_conn_svc_t s_midi_svc = {
     .uuid = {.uuid128 = BLE_MIDI_SERVICE_UUID128},
     .nu_lookup = &s_midi_chr,
 };
+
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+#define SC_BLE_VIEW_FRAME_MAX 64u
+#define SC_BLE_VIEW_CMD_MAX 31u
+#define SC_BLE_VIEW_LOCK_MS 50u
+
+static SemaphoreHandle_t s_view_lock;
+static char s_view_frame[SC_BLE_VIEW_FRAME_MAX] = "~V1 1 -1 0 0 -1 -1 -1 -1 -1 -1 -1 -1 0\n";
+static size_t s_view_len = 39u;
+static volatile bool s_view_notify;
+static uint32_t s_view_notify_errs;
+
+static esp_err_t view_state_cb(const uint8_t *inbuf, uint16_t inlen, uint8_t **outbuf, uint16_t *outlen,
+                               void *priv_data, uint8_t *att_status)
+{
+    (void)inbuf;
+    (void)inlen;
+    (void)priv_data;
+
+    *outbuf = NULL;
+    *outlen = 0;
+    *att_status = ESP_IOT_ATT_SUCCESS;
+    if (s_view_lock == NULL || xSemaphoreTake(s_view_lock, pdMS_TO_TICKS(SC_BLE_VIEW_LOCK_MS)) != pdTRUE) {
+        return ESP_OK;
+    }
+    const size_t len = s_view_len;
+    uint8_t *copy = (len > 0u) ? (uint8_t *)malloc(len) : NULL;
+    if (copy != NULL) {
+        memcpy(copy, s_view_frame, len);
+        *outbuf = copy;
+        *outlen = (uint16_t)len;
+    }
+    xSemaphoreGive(s_view_lock);
+    return ESP_OK;
+}
+
+static esp_err_t view_cmd_cb(const uint8_t *inbuf, uint16_t inlen, uint8_t **outbuf, uint16_t *outlen, void *priv_data,
+                             uint8_t *att_status)
+{
+    (void)priv_data;
+
+    *outbuf = NULL;
+    *outlen = 0;
+    *att_status = ESP_IOT_ATT_SUCCESS;
+    if (inbuf == NULL || inlen == 0u) {
+        return ESP_OK;
+    }
+    char line[SC_BLE_VIEW_CMD_MAX + 1u];
+    size_t len = (inlen < SC_BLE_VIEW_CMD_MAX) ? (size_t)inlen : SC_BLE_VIEW_CMD_MAX;
+    memcpy(line, inbuf, len);
+    while (len > 0u && (line[len - 1u] == '\n' || line[len - 1u] == '\r')) {
+        len--;
+    }
+    line[len] = '\0';
+    sc_jingle_cmd_t cmd;
+    if (sc_jingle_parse_cmd(line, &cmd)) {
+        sc_app_post_jingle_cmd(&cmd);
+    }
+    return ESP_OK;
+}
+
+static esp_ble_conn_character_t s_view_chrs[2] = {
+    {
+        .name = "view_state",
+        .type = BLE_CONN_UUID_TYPE_128,
+        .flag = BLE_CONN_GATT_CHR_READ | BLE_CONN_GATT_CHR_NOTIFY,
+        .uuid = {.uuid128 = SC_BLE_VIEW_STATE_UUID128},
+        .uuid_fn = view_state_cb,
+    },
+    {
+        .name = "view_cmd",
+        .type = BLE_CONN_UUID_TYPE_128,
+        .flag = BLE_CONN_GATT_CHR_WRITE | BLE_CONN_GATT_CHR_WRITE_NO_RSP,
+        .uuid = {.uuid128 = SC_BLE_VIEW_CMD_UUID128},
+        .uuid_fn = view_cmd_cb,
+    },
+};
+
+static esp_ble_conn_svc_t s_view_svc = {
+    .type = BLE_CONN_UUID_TYPE_128,
+    .nu_lookup_count = 2,
+    .uuid = {.uuid128 = SC_BLE_VIEW_SVC_UUID128},
+    .nu_lookup = s_view_chrs,
+};
+#endif /* CONFIG_SEVENCHORD_LIVE_VIEW */
 
 #if CONFIG_SEVENCHORD_BLE_SELFTEST
 #define SELFTEST_CHANNEL 0
@@ -139,6 +242,9 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
     case ESP_BLE_CONN_EVENT_DISCONNECTED:
         ESP_LOGI(TAG, "host disconnected");
         (void)esp_ble_midi_set_notify_enabled(false);
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+        s_view_notify = false;
+#endif
         sc_app_set_connected(false);
         sc_app_post_midi_link(false);
         break;
@@ -161,6 +267,15 @@ static void ble_event_handler(void *arg, esp_event_base_t base, int32_t id, void
 #endif
             }
         }
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+        else if (cccd->uuid_type == BLE_CONN_UUID_TYPE_128) {
+            static const uint8_t view_chr_uuid[BLE_UUID128_VAL_LEN] = SC_BLE_VIEW_STATE_UUID128;
+            if (memcmp(cccd->uuid.uuid128, view_chr_uuid, sizeof(view_chr_uuid)) == 0) {
+                s_view_notify = cccd->notify_enable;
+                ESP_LOGI(TAG, "live view notifications %s", cccd->notify_enable ? "enabled" : "disabled");
+            }
+        }
+#endif
         break;
     }
     default: break;
@@ -254,10 +369,23 @@ esp_err_t sevenchord_ble_start(void)
         goto err_conn_deinit;
     }
 
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+    s_view_lock = xSemaphoreCreateMutex();
+    if (s_view_lock == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto err_remove_svc;
+    }
+    err = esp_ble_conn_add_svc(&s_view_svc);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "add live view service failed: %s", esp_err_to_name(err));
+        goto err_view_lock;
+    }
+#endif
+
     err = esp_ble_midi_profile_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "midi profile init failed: %s", esp_err_to_name(err));
-        goto err_remove_svc;
+        goto err_remove_view_svc;
     }
 
 #if CONFIG_SEVENCHORD_BLE_SELFTEST
@@ -276,6 +404,15 @@ esp_err_t sevenchord_ble_start(void)
 
 err_profile_deinit:
     (void)esp_ble_midi_profile_deinit();
+err_remove_view_svc:
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+    (void)esp_ble_conn_remove_svc(&s_view_svc);
+err_view_lock:
+    if (s_view_lock != NULL) {
+        vSemaphoreDelete(s_view_lock);
+        s_view_lock = NULL;
+    }
+#endif
 err_remove_svc:
     (void)esp_ble_conn_remove_svc(&s_midi_svc);
 err_conn_deinit:
@@ -283,4 +420,54 @@ err_conn_deinit:
 err_unregister:
     (void)esp_event_handler_unregister(BLE_CONN_MGR_EVENTS, ESP_EVENT_ANY_ID, ble_event_handler);
     return err;
+}
+
+void sevenchord_ble_notify_view(const char *line, size_t len)
+{
+#if CONFIG_SEVENCHORD_LIVE_VIEW
+    if (line == NULL || len == 0u || len >= SC_BLE_VIEW_FRAME_MAX) {
+        return;
+    }
+    if (s_view_lock != NULL && xSemaphoreTake(s_view_lock, pdMS_TO_TICKS(SC_BLE_VIEW_LOCK_MS)) == pdTRUE) {
+        memcpy(s_view_frame, line, len);
+        s_view_frame[len] = '\0';
+        s_view_len = len;
+        xSemaphoreGive(s_view_lock);
+    }
+    if (!s_view_notify) {
+        return;
+    }
+    uint16_t mtu = 23u;
+    (void)esp_ble_conn_get_mtu(&mtu);
+    size_t max_chunk = (mtu > 3u) ? (size_t)(mtu - 3u) : 20u;
+    if (max_chunk > 180u) {
+        max_chunk = 180u;
+    }
+
+    static const uint8_t view_chr_uuid[BLE_UUID128_VAL_LEN] = SC_BLE_VIEW_STATE_UUID128;
+    for (size_t off = 0u; off < len; off += max_chunk) {
+        const size_t chunk = (len - off < max_chunk) ? (len - off) : max_chunk;
+        uint8_t chunk_buf[SC_BLE_VIEW_FRAME_MAX];
+        memcpy(chunk_buf, line + off, chunk);
+        esp_ble_conn_data_t pkt = {
+            .type = BLE_CONN_UUID_TYPE_128,
+            .write_conn_id = BLE_CONN_HANDLE_INVALID,
+            .data = chunk_buf,
+            .data_len = (uint16_t)chunk,
+        };
+        memcpy(pkt.uuid.uuid128, view_chr_uuid, sizeof(view_chr_uuid));
+        const esp_err_t err = esp_ble_conn_notify(&pkt);
+        if (err != ESP_OK) {
+            s_view_notify_errs++;
+            if ((s_view_notify_errs & 0x1Fu) == 1u) {
+                ESP_LOGW(TAG, "live view notify failed (%s), %u error(s)", esp_err_to_name(err),
+                         (unsigned)s_view_notify_errs);
+            }
+            break;
+        }
+    }
+#else
+    (void)line;
+    (void)len;
+#endif
 }

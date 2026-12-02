@@ -10,7 +10,8 @@
     <div class="brand"><span class="mark" aria-hidden="true">Ⅲ</span> SevenChord</div>
     <div class="connection">
       <span id="status" role="status" aria-live="polite">Aguardando instrumento</span>
-      <button id="connect" type="button" hidden>Conectar USB</button>
+      <button id="connect-usb" type="button" hidden>Conectar USB</button>
+      <button id="connect-ble" type="button" class="btn-ble" hidden>Conectar Bluetooth</button>
     </div>
   </header>
 
@@ -32,7 +33,7 @@
   <section class="jingle-bar" aria-labelledby="jingle-heading">
     <div class="jingle-info">
       <h2 id="jingle-heading">Jingle natalino</h2>
-      <p id="jingle-state" role="status" aria-live="polite">Conecte via USB para tocar ou repetir na placa</p>
+      <p id="jingle-state" role="status" aria-live="polite">Conecte via USB ou Bluetooth para tocar ou repetir na placa</p>
     </div>
     <div class="jingle-controls">
       <div class="field">
@@ -76,7 +77,7 @@
 
     <div class="legend" id="legend-keys">
       <span><i></i>Nota do acorde</span>
-      <span><i></i>Soando no buzzer</span>
+      <span><i></i>Soando agora</span>
     </div>
     <div class="legend" id="legend-guitar" hidden>
       <span><i></i>Corda afinada</span>
@@ -89,5 +90,6 @@
     <ol id="strings"></ol>
   </section>
 </main>
+<script src="./protocol.js" defer></script>
 <script src="./view.js" defer></script>
 </html>

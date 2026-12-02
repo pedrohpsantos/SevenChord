@@ -1,4 +1,5 @@
 "use strict";
+const proto = globalThis.SevenChordProtocol;
 const el = id => document.getElementById(id);
 const sharp = ["Dó", "Dó♯", "Ré", "Ré♯", "Mi", "Fá", "Fá♯", "Sol", "Sol♯", "Lá", "Lá♯", "Si"];
 const flat = ["Dó", "Ré♭", "Ré", "Mi♭", "Mi", "Fá", "Sol♭", "Sol", "Lá♭", "Lá", "Si♭", "Si"];
@@ -74,7 +75,15 @@ for (const degree of degrees) {
 let previewGuitar = false;
 let lastLiveState = null;
 let currentJingle = -1;
+let activeTransport = null; // null | "bridge" | "usb" | "ble"
 let serialPort = null;
+let bleCmdChar = null;
+
+function transportLabel() {
+  if (activeTransport === "ble") return "Instrumento conectado (Bluetooth)";
+  if (activeTransport === "usb") return "Instrumento conectado (USB)";
+  return "Instrumento conectado";
+}
 
 function setInstrumentView(showGuitar, live) {
   el("keys-wrap").hidden = showGuitar;
@@ -116,8 +125,8 @@ function draw(state) {
     return names[n % 12] + (Math.floor(n / 12) - 1);
   }
 
-  el("status").textContent = live ? "Instrumento conectado" :
-    state.status === "offline" ? "USB desconectado ou ocupado" : "Aguardando instrumento";
+  el("status").textContent = live ? transportLabel() :
+    state.status === "offline" ? "Instrumento desconectado" : "Aguardando instrumento";
   el("status").classList.toggle("live", live);
   el("choice").textContent = single ? "Nota selecionada" : "Acorde selecionado";
   el("chord").textContent = selected ? letters[state.chord] + accidental + (state.minor && !single ? "m" : "") : "—";
@@ -166,7 +175,11 @@ function draw(state) {
   const jingleId = live && typeof state.jingle === "number" ? state.jingle : -1;
   const repeatOn = live && Boolean(state.repeat);
   currentJingle = jingleId;
-  const canControl = live && (isLocalBridge || Boolean(serialPort && serialPort.writable));
+  const canControl = live && (
+    activeTransport === "bridge" ||
+    (activeTransport === "usb" && Boolean(serialPort && serialPort.writable)) ||
+    (activeTransport === "ble" && Boolean(bleCmdChar))
+  );
   el("jingle-select").disabled = !canControl;
   el("jingle-play").disabled = !canControl;
   el("jingle-repeat").disabled = !canControl;
@@ -181,34 +194,17 @@ function draw(state) {
     el("jingle-play").classList.remove("playing");
     el("jingle-state").textContent = canControl ?
       (repeatOn ? "Pronto · repetição em loop ativada" : "Pronto para tocar Noite Feliz na placa") :
-      "Conecte via USB para tocar ou repetir na placa";
+      "Conecte via USB ou Bluetooth para tocar ou repetir na placa";
   }
   if (live) {
     el("jingle-repeat").checked = repeatOn;
   }
 }
 
-// A public HTTPS page reads and writes the user's port locally. The Python server explicitly
-// identifies itself in the HTML and supplies the local HTTP/SSE USB bridge.
 const isLocalBridge = document.documentElement.hasAttribute("data-local-bridge");
 
-function parseUsbLine(line) {
-  const fields = line.trim().split(/\s+/);
-  if ((fields.length !== 12 && fields.length !== 14) || fields.shift() !== "~V1" ||
-      !fields.every(f => /^-?\d{1,3}$/.test(f))) return null;
-  const nums = fields.map(Number);
-  const [mode, chord, shift, minor, pitch] = nums;
-  const notes = nums.slice(5, 11);
-  const jingle = nums.length === 13 ? nums[11] : -1;
-  const repeat = nums.length === 13 ? nums[12] : 0;
-  if (mode < 0 || mode > 2 || chord < -1 || chord > 6 || Math.abs(shift) > 1 ||
-      minor < 0 || minor > 1 || ![pitch, ...notes].every(n => n >= -1 && n <= 127) ||
-      jingle < -1 || jingle > 8 || (repeat !== 0 && repeat !== 1)) return null;
-  return { status: "live", mode, chord, shift, minor, pitch, notes, jingle, repeat };
-}
-
 async function sendJingleCommand(action, song, repeat) {
-  if (isLocalBridge) {
+  if (activeTransport === "bridge") {
     const res = await fetch("/jingle", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -219,25 +215,24 @@ async function sendJingleCommand(action, song, repeat) {
     }
     return;
   }
-  if (!serialPort || !serialPort.writable) {
+  const wire = proto.formatJingleCommand(action, song, repeat);
+  if (!wire) return;
+  const bytes = new TextEncoder().encode(wire);
+  if (activeTransport === "usb" && serialPort && serialPort.writable) {
+    const writer = serialPort.writable.getWriter();
+    try {
+      await writer.write(bytes);
+    } finally {
+      writer.releaseLock();
+    }
     return;
   }
-  let wire = "";
-  const rep = repeat ? 1 : 0;
-  if (action === "play") {
-    wire = `~J ${song} ${rep}\n`;
-  } else if (action === "stop") {
-    wire = `~J -1 ${rep}\n`;
-  } else if (action === "repeat") {
-    wire = `~R ${rep}\n`;
-  } else {
-    return;
-  }
-  const writer = serialPort.writable.getWriter();
-  try {
-    await writer.write(new TextEncoder().encode(wire));
-  } finally {
-    writer.releaseLock();
+  if (activeTransport === "ble" && bleCmdChar) {
+    if (typeof bleCmdChar.writeValueWithoutResponse === "function") {
+      await bleCmdChar.writeValueWithoutResponse(bytes);
+    } else {
+      await bleCmdChar.writeValue(bytes);
+    }
   }
 }
 
@@ -258,7 +253,7 @@ el("jingle-play").addEventListener("click", async () => {
       await sendJingleCommand("play", song, repeat);
     }
   } catch {
-    el("jingle-state").textContent = "Falha ao comunicar com a porta USB.";
+    el("jingle-state").textContent = "Falha ao enviar o comando para a placa.";
   }
 });
 
@@ -267,79 +262,201 @@ el("jingle-repeat").addEventListener("change", async () => {
   try {
     await sendJingleCommand("repeat", 0, repeat);
   } catch {
-    el("jingle-state").textContent = "Falha ao atualizar a repetição na porta USB.";
+    el("jingle-state").textContent = "Falha ao atualizar a repetição na placa.";
   }
 });
 
-function startBrowserUsb() {
-  const button = el("connect");
-  if (!navigator.serial) {
-    el("status").textContent = "Para usar USB, abra no Chrome ou Edge no computador.";
+function syncConnectionButtons() {
+  const usbBtn = el("connect-usb");
+  const bleBtn = el("connect-ble");
+  const usbActive = activeTransport === "usb";
+  const bleActive = activeTransport === "ble";
+  usbBtn.textContent = usbActive ? "Desconectar USB" : "Conectar USB";
+  usbBtn.classList.toggle("active-link", usbActive);
+  bleBtn.textContent = bleActive ? "Desconectar Bluetooth" : "Conectar Bluetooth";
+  bleBtn.classList.toggle("active-link", bleActive);
+  usbBtn.disabled = bleActive;
+  bleBtn.disabled = usbActive;
+}
+
+function startBrowserTransports() {
+  const usbBtn = el("connect-usb");
+  const bleBtn = el("connect-ble");
+  const hasUsb = Boolean(navigator.serial);
+  const hasBle = Boolean(navigator.bluetooth);
+
+  if (!hasUsb && !hasBle) {
+    el("status").textContent = "Abra no Chrome ou Edge (desktop ou Android) para conectar via USB ou Bluetooth.";
     return;
   }
-  button.hidden = false;
-  let reader = null;
-  button.onclick = async () => {
-    button.disabled = true;
-    if (reader) {
-      try { await reader.cancel(); } catch { /* USB may already be unplugged. */ }
-      return;
-    }
-    let port, timer, opened = false;
-    let message = "USB desconectado";
-    try {
-      port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x10c4, usbProductId: 0xea60 }] });
-      await port.open({ baudRate: 115200 });
-      opened = true;
-      serialPort = port;
-      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-      reader = port.readable.getReader();
-      button.textContent = "Desconectar";
-      button.disabled = false;
-      draw({ status: "waiting" });
-      const decoder = new TextDecoder();
-      let tail = "", last = Date.now();
-      timer = setInterval(() => {
-        if (Date.now() - last > 2000) draw({ status: "waiting" });
-      }, 500);
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        const lines = (tail + decoder.decode(value, { stream: true })).split("\n");
-        tail = lines.pop();
-        if (tail.length > 256) tail = "";
-        for (const line of lines) {
-          const state = parseUsbLine(line);
+
+  let usbReader = null;
+  if (hasUsb) {
+    usbBtn.hidden = false;
+    usbBtn.onclick = async () => {
+      usbBtn.disabled = true;
+      if (usbReader) {
+        try { await usbReader.cancel(); } catch { /* USB may already be unplugged. */ }
+        return;
+      }
+      let port, timer, opened = false;
+      let message = "USB desconectado";
+      try {
+        port = await navigator.serial.requestPort({
+          filters: [
+            { usbVendorId: 0x10c4, usbProductId: 0xea60 },
+            { usbVendorId: 0x1a86, usbProductId: 0x7523 },
+          ],
+        });
+        await port.open({ baudRate: 115200 });
+        opened = true;
+        serialPort = port;
+        activeTransport = "usb";
+        syncConnectionButtons();
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        usbReader = port.readable.getReader();
+        draw({ status: "waiting" });
+        const decoder = new TextDecoder();
+        let last = Date.now();
+        const assembler = proto.createLineAssembler(line => {
+          const state = proto.parseFrame(line);
           if (state) {
             last = Date.now();
             draw(state);
           }
+        });
+        timer = setInterval(() => {
+          if (Date.now() - last > 2000) draw({ status: "waiting" });
+        }, 500);
+        for (;;) {
+          const { value, done } = await usbReader.read();
+          if (done) break;
+          assembler.push(decoder.decode(value, { stream: true }));
         }
+      } catch (error) {
+        message = error.name === "NotFoundError" ? "Nenhuma porta USB selecionada" :
+          "USB indisponível. Feche outros visores desta placa e reconecte.";
+      } finally {
+        clearInterval(timer);
+        if (usbReader) usbReader.releaseLock();
+        usbReader = null;
+        serialPort = null;
+        activeTransport = null;
+        if (opened) {
+          try { await port.close(); } catch { /* A removed device is already closed. */ }
+        }
+        draw({ status: "offline" });
+        el("status").textContent = message;
+        syncConnectionButtons();
       }
-    } catch (error) {
-      message = error.name === "NotFoundError" ? "Nenhuma porta selecionada" :
-        "USB indisponível. Feche outros visores desta placa e reconecte.";
-    } finally {
-      clearInterval(timer);
-      if (reader) reader.releaseLock();
-      reader = null;
-      serialPort = null;
-      if (opened) {
-        try { await port.close(); } catch { /* A removed device is already closed. */ }
-      }
-      draw({ status: "offline" });
-      el("status").textContent = message;
-      button.textContent = "Conectar USB";
-      button.disabled = false;
+    };
+  }
+
+  let bleDevice = null;
+  let bleStateChar = null;
+  let bleTimer = null;
+  let bleNotifyHandler = null;
+
+  function cleanupBle(message) {
+    clearInterval(bleTimer);
+    bleTimer = null;
+    if (bleStateChar && bleNotifyHandler) {
+      try {
+        bleStateChar.removeEventListener("characteristicvaluechanged", bleNotifyHandler);
+      } catch { /* Ignore cleanup on closed GATT link. */ }
     }
-  };
+    bleStateChar = null;
+    bleCmdChar = null;
+    bleNotifyHandler = null;
+    bleDevice = null;
+    if (activeTransport === "ble") {
+      activeTransport = null;
+    }
+    draw({ status: "offline" });
+    el("status").textContent = message;
+    syncConnectionButtons();
+  }
+
+  if (hasBle) {
+    bleBtn.hidden = false;
+    bleBtn.onclick = async () => {
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        bleBtn.disabled = true;
+        bleDevice.gatt.disconnect();
+        return;
+      }
+      bleBtn.disabled = true;
+      usbBtn.disabled = true;
+      el("status").textContent = "Procurando SevenChord via Bluetooth...";
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [
+            { name: "SevenChord" },
+            { services: [proto.BLE_MIDI_SERVICE_UUID] },
+          ],
+          optionalServices: [proto.BLE_VIEW_SERVICE_UUID, proto.BLE_MIDI_SERVICE_UUID],
+        });
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(proto.BLE_VIEW_SERVICE_UUID);
+        const stateChar = await service.getCharacteristic(proto.BLE_VIEW_STATE_UUID);
+        const cmdChar = await service.getCharacteristic(proto.BLE_VIEW_CMD_UUID);
+
+        bleDevice = device;
+        bleStateChar = stateChar;
+        bleCmdChar = cmdChar;
+        activeTransport = "ble";
+        syncConnectionButtons();
+
+        const decoder = new TextDecoder();
+        let last = Date.now();
+        const assembler = proto.createLineAssembler(line => {
+          const state = proto.parseFrame(line);
+          if (state) {
+            last = Date.now();
+            draw(state);
+          }
+        });
+
+        device.addEventListener("gattserverdisconnected", () => {
+          cleanupBle("Bluetooth desconectado");
+        }, { once: true });
+
+        bleNotifyHandler = event => {
+          const dv = event.target.value;
+          if (!dv) return;
+          assembler.push(decoder.decode(dv));
+        };
+        stateChar.addEventListener("characteristicvaluechanged", bleNotifyHandler);
+        await stateChar.startNotifications();
+
+        try {
+          const initial = await stateChar.readValue();
+          assembler.push(decoder.decode(initial));
+        } catch { /* Notifications will populate on the next heartbeat. */ }
+
+        bleTimer = setInterval(() => {
+          if (Date.now() - last > 3000) draw({ status: "waiting" });
+        }, 1000);
+      } catch (error) {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+        const message = error.name === "NotFoundError" ? "Nenhum dispositivo Bluetooth selecionado" :
+          "Bluetooth indisponível. Verifique se a placa está ligada e próxima (ou use USB).";
+        cleanupBle(message);
+      }
+    };
+  }
+
+  syncConnectionButtons();
 }
 
 draw({ status: "waiting" });
 if (isLocalBridge) {
+  activeTransport = "bridge";
   const events = new EventSource("/events");
   events.onmessage = event => draw(JSON.parse(event.data));
   events.onerror = () => draw({ status: "offline" });
 } else {
-  startBrowserUsb();
+  startBrowserTransports();
 }

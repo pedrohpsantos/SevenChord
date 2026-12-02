@@ -1,4 +1,4 @@
-"""SevenChord local live view bridge (SSE telemetry + validated jingle control).
+r"""SevenChord local live view bridge (SSE telemetry + validated jingle control).
 
 Run with the ESP-IDF Python interpreter (`.\scripts\dev.ps1 live-view -Port COM3`).
 """
@@ -195,6 +195,7 @@ def serve(port: str, http_port: int) -> None:
             files = {
                 "/": ("index.html", "text/html"),
                 "/view.css": ("view.css", "text/css"),
+                "/protocol.js": ("protocol.js", "application/javascript"),
                 "/view.js": ("view.js", "application/javascript"),
             }
             if self.path not in files:
