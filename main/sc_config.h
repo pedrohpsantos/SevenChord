@@ -16,6 +16,7 @@
 /* Priorities (higher = more urgent). Sensor tasks outrank the engine so that
  * input is never delayed by MIDI work. */
 #define SC_PRIO_STRUM 6
+#define SC_PRIO_AUDIO 5
 #define SC_PRIO_BUTTONS 5
 #define SC_PRIO_HIT 5
 #define SC_PRIO_ENGINE 4
@@ -29,12 +30,13 @@
 
 /* Stack sizes in bytes. */
 #define SC_STACK_STRUM 4096
+#define SC_STACK_AUDIO 4096
 #define SC_STACK_BUTTONS 3072
 #define SC_STACK_HIT 4096
 #define SC_STACK_ENGINE 4096
 #define SC_STACK_MIDI_TX 4096
 #define SC_STACK_FEEDBACK 3072
-#define SC_STACK_LIVE_VIEW 3072
+#define SC_STACK_LIVE_VIEW 4096
 #define SC_STACK_SIM 4096
 
 #endif /* SC_CONFIG_H */

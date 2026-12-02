@@ -159,3 +159,28 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
     s_applied_duty = 0u;
     xSemaphoreGive(s_mutex);
 }
+
+void sc_buzzer_note_on(uint8_t note, uint8_t velocity)
+{
+    (void)note;
+    (void)velocity;
+}
+
+void sc_buzzer_note_off(uint8_t note)
+{
+    (void)note;
+}
+
+void sc_buzzer_all_notes_off(void)
+{
+}
+
+void sc_buzzer_set_volume(uint8_t volume)
+{
+    (void)volume;
+}
+
+void sc_buzzer_set_muted(bool muted)
+{
+    (void)muted;
+}

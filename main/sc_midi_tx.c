@@ -98,13 +98,21 @@ static size_t drain(sc_midi_msg_t *out, size_t max)
 static void update_arp(const sc_midi_msg_t *m)
 {
     switch (m->type) {
-    case SC_MIDI_NOTE_ON: sc_arp_note_on(&s_arp, m->d1); break;
-    case SC_MIDI_NOTE_OFF: sc_arp_note_off(&s_arp, m->d1); break;
+    case SC_MIDI_NOTE_ON:
+        sc_arp_note_on(&s_arp, m->d1);
+        sc_buzzer_note_on(m->d1, m->d2);
+        break;
+    case SC_MIDI_NOTE_OFF:
+        sc_arp_note_off(&s_arp, m->d1);
+        sc_buzzer_note_off(m->d1);
+        break;
     case SC_MIDI_CC:
         if (m->d1 == SC_MIDI_CC_ALL_NOTES_OFF) {
             sc_arp_clear(&s_arp);
+            sc_buzzer_all_notes_off();
         } else if (m->d1 == SC_MIDI_CC_VOLUME) {
             s_volume = m->d2;
+            sc_buzzer_set_volume(s_volume);
         }
         break;
     default: break;
@@ -300,14 +308,18 @@ static void midi_tx_task(void *arg)
 
         const uint32_t now = sc_now_ms();
         float hz = sc_arp_tick(&s_arp, now - last_ms); /* keep the arpeggio clock running */
+        bool mute = false;
 #if !CONFIG_SEVENCHORD_BUZZER_ARPEGGIO
         hz = 0.0f; /* status beeps only */
+        mute = true;
 #endif
 #if CONFIG_SEVENCHORD_BUZZER_MUTE_WHEN_LINKED
         if (s_link_up) {
-            hz = 0.0f; /* a host is playing the real sound: the buzzer would only add noise */
+            hz = 0.0f; /* a host is playing the real sound: the local audio would only add noise */
+            mute = true;
         }
 #endif
+        sc_buzzer_set_muted(mute);
         sc_buzzer_music(hz, s_volume);
 #if CONFIG_SEVENCHORD_LIVE_VIEW
         const uint8_t cur = sc_arp_current_note(&s_arp);

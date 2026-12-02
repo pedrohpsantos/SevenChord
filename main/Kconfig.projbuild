@@ -166,11 +166,12 @@ menu "SevenChord"
             int "Joystick X axis (ADC1, spare, diagnostics only)"
             default 34
         config SEVENCHORD_PIN_BUZZER
-            int "Passive buzzer (LEDC)"
+            int "Audio output pin: passive buzzer or speaker/amplifier (PDM / LEDC)"
             default 33
             help
-                The bench wiring has the buzzer on GPIO 33 (found with a one-pin-at-a-time tone
-                sweep on 2026-11-27); the first pin map proposed GPIO 26.
+                The bench wiring has the buzzer/speaker output on GPIO 33 (D33 -> GND; GPIO 26 is
+                used on the bench by the "+" button). Hardware I2S0 PDM TX routes through the GPIO
+                matrix to GPIO 33 for simultaneous polyphonic chords.
         config SEVENCHORD_PIN_IMPACT
             int "Impact sensor (input only, no internal pull-up)"
             default 39
@@ -347,6 +348,32 @@ menu "SevenChord"
             int "How long a strummed string rings (ms)"
             range 10 60000
             default 800
+
+        choice SEVENCHORD_AUDIO_BACKEND
+            prompt "Local audio output backend (GPIO 33)"
+            default SEVENCHORD_AUDIO_LEDC_ARP if SEVENCHORD_SIM_SCRIPTED_INPUT
+            default SEVENCHORD_AUDIO_PDM_POLY
+            help
+                PDM polyphonic synthesis uses ESP32 hardware I2S0 Sigma-Delta PDM TX (16-bit PCM
+                at 32 kHz -> 4.096 MHz 1-bit PDM on GPIO 33) to sound all chord notes simultaneously.
+                LEDC arpeggio is the legacy monophonic fallback (also used in QEMU simulation).
+
+            config SEVENCHORD_AUDIO_PDM_POLY
+                bool "Simultaneous polyphonic chords (I2S PDM TX on GPIO 33)"
+                depends on !SEVENCHORD_SIM_SCRIPTED_INPUT
+
+            config SEVENCHORD_AUDIO_LEDC_ARP
+                bool "Monophonic arpeggio fallback (LEDC PWM)"
+        endchoice
+
+        config SEVENCHORD_SPEAKER_BOOST
+            bool "High-output speaker boost (8-ohm speaker / amplifier on GPIO 33)"
+            depends on SEVENCHORD_AUDIO_PDM_POLY
+            default n
+            help
+                Raises the polyphonic mixer gain and enables smooth soft-limiting for an 8-ohm
+                speaker (with series resistor or external PAM8403/Class-D amplifier) on GPIO 33.
+                Enabled automatically by profiles/sdkconfig.speaker.
 
         config SEVENCHORD_ARP_STEP_MS
             int "Buzzer arpeggio step (ms)"
