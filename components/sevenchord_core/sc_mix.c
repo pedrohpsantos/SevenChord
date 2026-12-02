@@ -37,6 +37,10 @@ static const int16_t k_wave[256] = {
 #define GAIN_SPEAKER 220
 #define STATUS_AMP_NORMAL 12000
 #define STATUS_AMP_SPEAKER 24000
+#define STATUS_LEVEL_MIN 18u
+#define STATUS_LEVEL_MAX 127u
+#define VOL_FB_MIN_HZ 440u
+#define VOL_FB_MAX_HZ 1568u
 #define LIMIT_KNEE 24576
 #define LIMIT_HEADROOM 8191
 
@@ -142,6 +146,7 @@ void sc_mix_init(sc_mix_t *m, uint32_t sample_rate_hz)
     m->sample_rate_hz = (sample_rate_hz == 0u) ? SC_MIX_DEFAULT_SAMPLE_RATE : sample_rate_hz;
     m->volume = 100u;
     m->just_intonation = true;
+    m->status_level = STATUS_LEVEL_MAX;
 }
 
 bool sc_mix_set_octave_shift(sc_mix_t *m, int octaves)
@@ -251,18 +256,44 @@ void sc_mix_all_notes_off(sc_mix_t *m)
     }
 }
 
-void sc_mix_set_status_tone(sc_mix_t *m, uint16_t hz)
+void sc_mix_set_status_tone_level(sc_mix_t *m, uint16_t hz, uint8_t level)
 {
     if (m == NULL) {
         return;
     }
     m->status_hz = hz;
     if (hz > 0u) {
+        uint8_t clamped = (level > STATUS_LEVEL_MAX) ? STATUS_LEVEL_MAX : level;
+        if (clamped < STATUS_LEVEL_MIN) {
+            clamped = STATUS_LEVEL_MIN;
+        }
+        m->status_level = clamped;
         m->status_inc = freq_to_inc((float)hz, m->sample_rate_hz);
         if (m->status_env == 0u) {
             m->status_phase = 0u;
         }
     }
+}
+
+void sc_mix_set_status_tone(sc_mix_t *m, uint16_t hz)
+{
+    sc_mix_set_status_tone_level(m, hz, STATUS_LEVEL_MAX);
+}
+
+uint16_t sc_mix_volume_feedback_hz(uint8_t volume, uint8_t min_vol, uint8_t max_vol)
+{
+    if (min_vol >= max_vol) {
+        return 880u;
+    }
+    uint8_t v = volume;
+    if (v < min_vol) {
+        v = min_vol;
+    } else if (v > max_vol) {
+        v = max_vol;
+    }
+    const uint32_t span = (uint32_t)(max_vol - min_vol);
+    const uint32_t pos = (uint32_t)(v - min_vol);
+    return (uint16_t)(VOL_FB_MIN_HZ + ((VOL_FB_MAX_HZ - VOL_FB_MIN_HZ) * pos) / span);
 }
 
 size_t sc_mix_active_count(const sc_mix_t *m)
@@ -315,7 +346,8 @@ void sc_mix_render(sc_mix_t *m, int16_t *out, size_t frames)
             m->status_env = ramp_env(m->status_env, m->status_hz > 0u, status_step, status_step);
             const int32_t w = sample_wave(m->status_phase);
             m->status_phase += m->status_inc;
-            const int32_t s = (int32_t)(((int64_t)w * (int64_t)m->status_env * (int64_t)status_amp) >> 30);
+            const int32_t scaled_amp = (status_amp * (int32_t)m->status_level) / (int32_t)STATUS_LEVEL_MAX;
+            const int32_t s = (int32_t)(((int64_t)w * (int64_t)m->status_env * (int64_t)scaled_amp) >> 30);
             out[i] = soft_limit(s);
             for (size_t v = 0; v < SC_MIX_MAX_VOICES; v++) {
                 if (m->voices[v].env > 0u) {

@@ -270,7 +270,7 @@ void sc_buzzer_set_muted(bool muted)
     }
 }
 
-void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
+void sc_buzzer_status_at_level(const sc_beep_t *pattern, size_t count, uint8_t level)
 {
     if (s_mix_lock == NULL || s_status_lock == NULL || pattern == NULL) {
         return;
@@ -278,7 +278,7 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
     xSemaphoreTake(s_status_lock, portMAX_DELAY);
     for (size_t i = 0; i < count; i++) {
         if (xSemaphoreTake(s_mix_lock, portMAX_DELAY) == pdTRUE) {
-            sc_mix_set_status_tone(&s_mix, pattern[i].hz);
+            sc_mix_set_status_tone_level(&s_mix, pattern[i].hz, level);
             xSemaphoreGive(s_mix_lock);
             wake_audio();
         }
@@ -293,4 +293,9 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
         }
     }
     xSemaphoreGive(s_status_lock);
+}
+
+void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
+{
+    sc_buzzer_status_at_level(pattern, count, 127u);
 }

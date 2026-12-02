@@ -162,10 +162,10 @@ static void announce_mode(void)
     xEventGroupSetBits(g_sc_events, set);
 }
 
-/* No message means the volume is at its limit: the feedback task beeps differently. */
-static void announce_volume(bool changed, EventBits_t direction)
+/* No message means the volume is at its limit: signal whether it hit minimum or maximum. */
+static void announce_volume(bool changed, EventBits_t direction, EventBits_t limit_bit)
 {
-    xEventGroupSetBits(g_sc_events, changed ? direction : SC_EVT_VOL_LIMIT);
+    xEventGroupSetBits(g_sc_events, changed ? direction : limit_bit);
 }
 
 /* Joystick button: acts on the release, so the duration of the press tells short, long and jingle apart. */
@@ -217,12 +217,14 @@ static void handle_button(const button_event_t *b, uint32_t now)
     case SC_BTN_VOL_DOWN:
         sc_engine_volume(&s_engine, -1, &out);
         forward(&out, b->t_us);
-        announce_volume(out.count > 0, SC_EVT_VOL_DOWN);
+        sc_app_set_volume_level(s_engine.volume);
+        announce_volume(out.count > 0, SC_EVT_VOL_DOWN, SC_EVT_VOL_LIMIT_MIN);
         break;
     case SC_BTN_VOL_UP:
         sc_engine_volume(&s_engine, +1, &out);
         forward(&out, b->t_us);
-        announce_volume(out.count > 0, SC_EVT_VOL_UP);
+        sc_app_set_volume_level(s_engine.volume);
+        announce_volume(out.count > 0, SC_EVT_VOL_UP, SC_EVT_VOL_LIMIT_MAX);
         break;
     default: break;
     }
@@ -339,6 +341,7 @@ esp_err_t sc_engine_task_start(void)
         ESP_LOGE(TAG, "invalid engine configuration (check the SevenChord > Calibration menu)");
         return ESP_ERR_INVALID_ARG;
     }
+    sc_app_set_volume_level(s_engine.volume);
 
     s_set = xQueueCreateSet(SC_Q_BUTTON_LEN + SC_Q_GESTURE_LEN + SC_Q_LINK_LEN + SC_Q_JINGLE_LEN);
     if (s_set == NULL) {

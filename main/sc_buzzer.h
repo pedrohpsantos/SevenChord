@@ -46,6 +46,12 @@ void sc_buzzer_set_muted(bool muted);
 /** Play a status pattern, blocking until it ends. Takes priority over the music. */
 void sc_buzzer_status(const sc_beep_t *pattern, size_t count);
 
+/**
+ * Play a status pattern scaled by a MIDI volume level (0..127, with a soft audible floor),
+ * used for proportional volume up/down feedback.
+ */
+void sc_buzzer_status_at_level(const sc_beep_t *pattern, size_t count, uint8_t level);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,8 +1,11 @@
 #include "sc_app.h"
 
+#include <stdatomic.h>
+
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "sc_config.h"
+#include "sdkconfig.h"
 
 static const char *TAG = "sc_app";
 
@@ -11,6 +14,7 @@ QueueHandle_t g_q_gesture;
 QueueHandle_t g_q_link;
 QueueHandle_t g_q_jingle;
 EventGroupHandle_t g_sc_events;
+static atomic_uint_fast8_t s_volume_level = CONFIG_SEVENCHORD_VOLUME_INIT;
 
 esp_err_t sc_app_init(void)
 {
@@ -72,6 +76,16 @@ void sc_app_post_jingle_cmd(const sc_jingle_cmd_t *cmd)
             ESP_LOGW(TAG, "jingle command queue full, command dropped");
         }
     }
+}
+
+void sc_app_set_volume_level(uint8_t volume)
+{
+    atomic_store_explicit(&s_volume_level, volume > 127u ? 127u : volume, memory_order_relaxed);
+}
+
+uint8_t sc_app_get_volume_level(void)
+{
+    return (uint8_t)atomic_load_explicit(&s_volume_level, memory_order_relaxed);
 }
 
 uint32_t sc_now_us(void)

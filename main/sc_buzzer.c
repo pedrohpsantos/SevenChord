@@ -139,14 +139,15 @@ void sc_buzzer_music(float hz, uint8_t volume)
     xSemaphoreGive(s_mutex);
 }
 
-void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
+void sc_buzzer_status_at_level(const sc_beep_t *pattern, size_t count, uint8_t level)
 {
     if (s_mutex == NULL || pattern == NULL) {
         return;
     }
+    const uint8_t eff_level = (level < 18u) ? 18u : (level > 127u ? 127u : level);
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     for (size_t i = 0; i < count; i++) {
-        const uint16_t duty = sc_buzzer_duty_for_hz((float)pattern[i].hz, CONFIG_SEVENCHORD_VOLUME_INIT,
+        const uint16_t duty = sc_buzzer_duty_for_hz((float)pattern[i].hz, eff_level,
                                                     CONFIG_SEVENCHORD_BUZZER_DUTY_PERCENT, BUZZER_MAX_DUTY);
         hw_play(pattern[i].hz, duty);
         vTaskDelay(pdMS_TO_TICKS(pattern[i].on_ms));
@@ -158,6 +159,11 @@ void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
     s_applied_hz = -1.0f; /* force the music path to re-drive the buzzer */
     s_applied_duty = 0u;
     xSemaphoreGive(s_mutex);
+}
+
+void sc_buzzer_status(const sc_beep_t *pattern, size_t count)
+{
+    sc_buzzer_status_at_level(pattern, count, CONFIG_SEVENCHORD_VOLUME_INIT);
 }
 
 void sc_buzzer_note_on(uint8_t note, uint8_t velocity)

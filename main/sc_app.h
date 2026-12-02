@@ -35,10 +35,11 @@ extern "C" {
 /* State: position of the mode, 0..2 (BUTTON, NOTE, STRUM); the feedback task beeps position + 1 times. */
 #define SC_EVT_MODE_POS0 (1u << 5)
 #define SC_EVT_MODE_POS1 (1u << 6)
-/* One-shot: a volume button was pressed (the beep tells which, or that the limit was reached). */
+/* One-shot: a volume button was pressed (chirp reflects level, double-beep signals min/max). */
 #define SC_EVT_VOL_UP (1u << 7)
 #define SC_EVT_VOL_DOWN (1u << 8)
-#define SC_EVT_VOL_LIMIT (1u << 9)
+#define SC_EVT_VOL_LIMIT_MIN (1u << 9)
+#define SC_EVT_VOL_LIMIT_MAX (1u << 10)
 
 /* Buttons 0..6 are the chord keys (C..B), in sc_chord_t order. */
 typedef enum {
@@ -102,8 +103,12 @@ void sc_app_set_connected(bool connected);
  */
 void sc_app_post_midi_link(bool up);
 
-/** Queue a validated jingle command from the USB live view (newest wins, never blocks). */
+/** Queue a validated jingle command from the live view (newest wins, never blocks). */
 void sc_app_post_jingle_cmd(const sc_jingle_cmd_t *cmd);
+
+/** Share the current MIDI volume (0..127) with the feedback task for proportional volume beeps. */
+void sc_app_set_volume_level(uint8_t volume);
+uint8_t sc_app_get_volume_level(void);
 
 #ifdef __cplusplus
 }

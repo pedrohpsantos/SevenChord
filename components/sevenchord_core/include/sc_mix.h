@@ -42,6 +42,7 @@ typedef struct {
     sc_mix_voice_t voices[SC_MIX_MAX_VOICES];
     uint16_t status_hz;
     uint16_t status_env;
+    uint8_t status_level;
     uint32_t status_phase;
     uint32_t status_inc;
 } sc_mix_t;
@@ -84,10 +85,22 @@ void sc_mix_note_off(sc_mix_t *m, uint8_t note);
 void sc_mix_all_notes_off(sc_mix_t *m);
 
 /**
- * Override music with a single status tone in Hz (boot jingle, BLE, mode, volume beeps).
- * Pass 0 to end the tone (ramps smoothly back to music/silence).
+ * Override music with a single status tone in Hz (boot jingle, BLE, mode, volume beeps) at full
+ * status level (127). Pass 0 to end the tone (ramps smoothly back to music/silence).
  */
 void sc_mix_set_status_tone(sc_mix_t *m, uint16_t hz);
+
+/**
+ * Like sc_mix_set_status_tone, scaling the tone amplitude by @p level (0..127, with a soft audible
+ * floor so volume-zero limit beeps can still be heard). Used for proportional volume feedback.
+ */
+void sc_mix_set_status_tone_level(sc_mix_t *m, uint16_t hz, uint8_t level);
+
+/**
+ * Map a MIDI volume level within [@p min_vol, @p max_vol] to a feedback tone frequency from
+ * 440 Hz (minimum) to 1568 Hz (maximum). Returns 880 Hz when @p min_vol >= @p max_vol.
+ */
+uint16_t sc_mix_volume_feedback_hz(uint8_t volume, uint8_t min_vol, uint8_t max_vol);
 
 /** Number of currently held music voices (0..SC_MIX_MAX_VOICES). */
 size_t sc_mix_active_count(const sc_mix_t *m);

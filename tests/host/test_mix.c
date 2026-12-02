@@ -190,6 +190,31 @@ static void test_release_mute_volume_and_status_override(void)
     sc_mix_render(&m, buf, 512u);
     sc_mix_render(&m, buf, 512u);
     CHECK(goertzel_mag(buf, 512u, 32000u, 1000.0) > 1500.0);
+    const double status_rms_full = rms_of(buf, 512u);
+
+    /* Proportional status level: lower level produces audibly quieter feedback; 0 keeps soft floor. */
+    sc_mix_set_status_tone_level(&m, 1000u, 32u);
+    sc_mix_render(&m, buf, 512u);
+    const double status_rms_low = rms_of(buf, 512u);
+    CHECK(status_rms_low > 100.0);
+    CHECK(status_rms_full > status_rms_low * 3.0);
+
+    sc_mix_set_status_tone_level(&m, 440u, 0u);
+    sc_mix_render(&m, buf, 512u);
+    CHECK(rms_of(buf, 512u) > 50.0);
+
+    sc_mix_set_status_tone_level(&m, 1568u, 200u); /* clamped to 127 */
+    sc_mix_render(&m, buf, 512u);
+    CHECK(rms_of(buf, 512u) > status_rms_low * 3.0);
+
+    /* Volume feedback pitch mapping: strictly monotonic across [min, max] plus edge cases. */
+    CHECK(sc_mix_volume_feedback_hz(0u, 0u, 112u) == 440u);
+    CHECK(sc_mix_volume_feedback_hz(112u, 0u, 112u) == 1568u);
+    CHECK(sc_mix_volume_feedback_hz(56u, 0u, 112u) > 440u);
+    CHECK(sc_mix_volume_feedback_hz(56u, 0u, 112u) < 1568u);
+    CHECK(sc_mix_volume_feedback_hz(5u, 10u, 100u) == 440u);
+    CHECK(sc_mix_volume_feedback_hz(120u, 10u, 100u) == 1568u);
+    CHECK(sc_mix_volume_feedback_hz(50u, 50u, 50u) == 880u);
 
     /* Status tone while unmuted music is ringing fades music cleanly. */
     sc_mix_set_muted(&m, false);
@@ -215,6 +240,7 @@ static void test_defensive_edges(void)
     sc_mix_note_off(NULL, 60u);
     sc_mix_all_notes_off(NULL);
     sc_mix_set_status_tone(NULL, 440u);
+    sc_mix_set_status_tone_level(NULL, 440u, 64u);
     CHECK(sc_mix_active_count(NULL) == 0u);
     CHECK(!sc_mix_is_active(NULL));
     int16_t buf[8];
