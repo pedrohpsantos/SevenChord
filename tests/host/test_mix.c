@@ -82,11 +82,11 @@ static void test_simultaneous_major_and_minor_chords(void)
     CHECK(mag_e > 10.0 * mag_d);
     CHECK(mag_g > 10.0 * mag_d);
 
-    /* Switch to C minor (60, 63, 67) and verify Eb5 (6:5) replaces E5 after smooth ~165 ms tail. */
+    /* Switch to C minor (60, 63, 67) and verify Eb5 (6:5) replaces E5 after smooth ~215 ms tail. */
     sc_mix_note_off(&m, 64u);
     sc_mix_note_on(&m, 63u, 100u);
-    static int16_t settle[6144];
-    sc_mix_render(&m, settle, 6144u);
+    static int16_t settle[8192];
+    sc_mix_render(&m, settle, 8192u);
     sc_mix_render(&m, buf, 4096u);
     const double f_eb5_ji = f_c5 * 6.0 / 5.0;
     CHECK(goertzel_mag(buf, 4096u, 32000u, f_eb5_ji) > 1500.0);
@@ -101,7 +101,7 @@ static void test_simultaneous_major_and_minor_chords(void)
     sc_mix_note_on(&m, 62u, 100u);
     sc_mix_note_on(&m, 66u, 100u);
     sc_mix_note_on(&m, 69u, 100u);
-    sc_mix_render(&m, settle, 6144u);
+    sc_mix_render(&m, settle, 8192u);
     static int16_t long_buf[16384];
     sc_mix_render(&m, long_buf, 16384u);
     const double f_d5 = (double)sc_midi_note_freq_hz(62u) * 2.0;
@@ -181,7 +181,7 @@ static void test_release_mute_volume_and_status_override(void)
     sc_mix_render(&m, buf, 512u);
     CHECK(rms_of(buf, 512u) > 500.0);
 
-    /* Velocity 0 releases a note; all_notes_off glides smoothly (~165 ms acoustic tail) to silence. */
+    /* Velocity 0 releases a note; all_notes_off glides smoothly (~215 ms acoustic tail) to silence. */
     sc_mix_note_on(&m, 60u, 0u);
     sc_mix_all_notes_off(&m);
     CHECK(sc_mix_active_count(&m) == 0u);
@@ -190,7 +190,7 @@ static void test_release_mute_volume_and_status_override(void)
     }
     CHECK(sc_mix_is_active(&m));
     CHECK(rms_of(buf, 512u) > 100.0);
-    for (int k = 0; k < 14; k++) {
+    for (int k = 0; k < 18; k++) {
         sc_mix_render(&m, buf, 512u);
     }
     CHECK(!sc_mix_is_active(&m));
@@ -312,8 +312,8 @@ static void test_plucked_string_timbre_and_decay(void)
     sc_mix_set_just_intonation(&m, false);
     sc_mix_note_on(&m, 60u, 112u); /* C4 = 261.63 Hz */
 
-    int16_t warmup[256];
-    sc_mix_render(&m, warmup, 256u); /* 8 ms: right on initial string pluck */
+    int16_t warmup[512];
+    sc_mix_render(&m, warmup, 512u); /* 16 ms: past 11 ms silky nylon attack */
     int16_t early[1024];
     sc_mix_render(&m, early, 1024u); /* 8..40 ms: bright string transient */
 

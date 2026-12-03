@@ -26,8 +26,12 @@ typedef struct {
 #define NOTE_REST_MS 15u
 #define CHORD_REST_MS 10u
 #define STRUM_REST_MS 10u
-#define STRUM_CASCADE_MS 32u
+#define STRUM_CASCADE_MS 38u
 #define NOTE_DEFAULT_VEL 100u
+
+/* Gentle per-string velocity taper for 6-string guitar strums so upper-octave treble strings
+ * shimmer softly without overpowering the warm lower triad on small speakers. */
+static const uint8_t k_strum_vel_pct[SC_CHORD_STRING_COUNT] = {100u, 95u, 88u, 76u, 66u, 58u};
 
 /* Song 0 (Modo Nota): One complete stanza of Silent Night ("Noite Feliz").
  * Degrees >= SC_CHORD_COUNT are in the upper octave. */
@@ -80,97 +84,91 @@ static const note_step_t k_silent_night[] = {
     {SC_CHORD_C, 12},
 };
 
-/* Song 1 (Modo Acorde): "All I Want for Christmas Is You" in G major, simultaneous 3-note triads
- * featuring the signature G -> Em -> C -> Cm -> G -> B -> Em -> Cm -> G -> E -> Am -> D -> G
- * Christmas progression with soft dynamic phrasing. Unit = 220 ms. */
+/* Song 1 (Modo Acorde): "All I Want for Christmas Is You" (Mariah Carey) in G major (~150 BPM,
+ * unit = 200 ms = 1 eighth-note) verified against official sheet music / Cifra Club:
+ *   Intro:   G -> Em -> C -> D
+ *   Verse 1: G (G/B) -> C -> Cm ("I don't want a lot for Christmas...")
+ *   Chorus:  G -> B (B7) -> Em -> Cm -> G -> E (E7) -> Am -> D
+ *   Tag:     G -> Em -> C -> D -> G ("All I want for Christmas is... You!") */
 static const chord_step_t k_all_i_want_chords[] = {
-    /* Intro / Verso: G -> Em -> C -> Cm ("I don't want a lot for Christmas...") */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 102},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 82},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 92},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 4, 98},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 80},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 90},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 104},
+    /* Intro (sinos/piano): G -> Em -> C -> D */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 96},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 4, 90},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 94},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 4, 98},
+    /* Verso 1: G -> G (G/B) -> C -> Cm ("I don't want a lot for Christmas...") */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 100},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 86},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 102},
     {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 88},
-    {SC_CHORD_C, SC_QUALITY_MINOR, 4, 102},
+    {SC_CHORD_C, SC_QUALITY_MINOR, 4, 100},
     {SC_CHORD_C, SC_QUALITY_MINOR, 4, 86},
-    /* Ponte: G -> B -> Em -> Cm ("I just want you for my own...") */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 3, 104},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 82},
-    {SC_CHORD_B, SC_QUALITY_MAJOR, 3, 100},
-    {SC_CHORD_B, SC_QUALITY_MAJOR, 1, 82},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 3, 98},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 1, 82},
+    /* Refrao: G -> B -> Em -> Cm | G -> E -> Am -> D */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 104},
+    {SC_CHORD_B, SC_QUALITY_MAJOR, 4, 100},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 4, 96},
     {SC_CHORD_C, SC_QUALITY_MINOR, 4, 102},
-    /* Pre-refrao: G -> E -> Am -> D ("Make my wish come true...") */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 3, 104},
-    {SC_CHORD_E, SC_QUALITY_MAJOR, 3, 98},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 3, 96},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 3, 104},
-    /* Refrao: G -> Em -> C -> D -> G ("All I want for Christmas is you!") */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 106},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 102},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 2, 106},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 100},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 94},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 102},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 8, 112},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 104},
+    {SC_CHORD_E, SC_QUALITY_MAJOR, 4, 98},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 4, 96},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 4, 104},
+    /* Fechamento ("You, baby!"): G -> Em -> C -> D -> G */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 106},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 4, 96},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 102},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 4, 106},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 8, 110},
 };
 
-/* Song 2 (Modo Palhetada / Violao): "Last Christmas" in C major (C -> Am -> Dm -> G), smooth 4/4
- * acoustic guitar campfire strum (D, D, U, D, U) cascading across all 6 strings. Unit = 250 ms. */
+/* Song 2 (Modo Palhetada / Violao): "Last Christmas" (Wham!) in C major (acoustic capo-2 chart:
+ * C -> Am -> Dm -> G, 2 full bars per chord at exact 108 BPM -> unit = 278 ms = 1 eighth-note),
+ * soft acoustic strumming (Bar A: D D U D U, Bar B: D D U D U) across all 6 strings. */
 static const strum_step_t k_last_christmas_strum[] = {
-    /* Ciclo 1 - Compasso 1: C ("Last Christmas, I gave you my heart...") */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 108},
+    /* C (2 compassos): "Last Christmas, I gave you my heart..." */
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 3, 98},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 80},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 72},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 84},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 70},
     {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 94},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 78},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 92},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 82},
-    /* Compasso 2: Am ("...but the very next day, you gave it away...") */
-    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 106},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 84},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 74},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 82},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 70},
+    /* Am (2 compassos): "...but the very next day, you gave it away..." */
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 3, 96},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 78},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 70},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 82},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 68},
     {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 92},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 76},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 90},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 80},
-    /* Compasso 3: Dm ("...this year, to save me from tears...") */
-    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 106},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 82},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 72},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 80},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 68},
+    /* Dm (2 compassos): "...this year, to save me from tears..." */
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 3, 96},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 78},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 70},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 82},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 68},
     {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 92},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 76},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 90},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 80},
-    /* Compasso 4: G ("...I'll give it to someone special") */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 108},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 96},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 1, 80},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 1, 94},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 84},
-    /* Ciclo 2 - Compasso 5: C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 80},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 94},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 84},
-    /* Compasso 6: Am */
-    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 108},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 94},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 78},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 92},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 82},
-    /* Compasso 7: Dm */
-    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 108},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 94},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 78},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 92},
-    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 82},
-    /* Compasso 8: G -> C (final sustentado suave) */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 98},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 86},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 102},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 6, 112},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 82},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 72},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 80},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 68},
+    /* G (2 compassos): "...I'll give it to someone special" */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 3, 98},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 1, 80},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 72},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 1, 84},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 1, 70},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 94},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 84},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 74},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 88},
+    /* Resolucao suave final em C */
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 6, 102},
 };
 
 static const struct {
@@ -179,8 +177,8 @@ static const struct {
     unsigned unit_ms;
 } k_songs[SC_JINGLE_COUNT] = {
     {"Noite Feliz", SC_JINGLE_STYLE_NOTE, 175u},
-    {"All I Want for Christmas Is You", SC_JINGLE_STYLE_CHORD, 220u},
-    {"Last Christmas", SC_JINGLE_STYLE_STRUM, 250u},
+    {"All I Want for Christmas Is You", SC_JINGLE_STYLE_CHORD, 200u},
+    {"Last Christmas", SC_JINGLE_STYLE_STRUM, 278u},
 };
 
 static void reset_frame(sc_jingle_frame_t *out, sc_jingle_style_t style, bool done)
@@ -270,9 +268,10 @@ static bool eval_strum_song(uint32_t elapsed_ms, sc_jingle_frame_t *out)
             const size_t n = (launched > SC_CHORD_STRING_COUNT) ? SC_CHORD_STRING_COUNT : launched;
             for (size_t k = 0; k < n; ++k) {
                 const size_t s = step.up ? (SC_CHORD_STRING_COUNT - 1u - k) : k;
+                const uint8_t tapered = (uint8_t)(((unsigned)step.velocity * (unsigned)k_strum_vel_pct[s]) / 100u);
                 out->string_active[s] = true;
                 out->notes[s] = strings[s];
-                out->velocities[s] = step.velocity;
+                out->velocities[s] = tapered;
             }
             return true;
         }

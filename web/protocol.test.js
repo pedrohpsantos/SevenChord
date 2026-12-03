@@ -146,15 +146,15 @@ test("evalJingleFrame evaluates all 3 Christmas jingles accurately", () => {
   assert.deepEqual(f1.notes, [67, 71, 74, -1, -1, -1]);
   assert.ok(f1.velocity > 0 && f1.velocity <= 127);
 
-  // Song 2: Last Christmas (Strum mode, C -> Am -> Dm -> G progressive 6-string cascade)
+  // Song 2: Last Christmas (Strum mode, 108 BPM, 2 bars/chord: C -> Am -> Dm -> G)
   const f2Start = proto.evalJingleFrame(2, 5);
   assert.equal(f2Start.mode, 0);
   assert.equal(f2Start.chord, 0); // C major
   assert.deepEqual(f2Start.notes, [60, -1, -1, -1, -1, -1]);
-  const f2Full = proto.evalJingleFrame(2, 175);
+  const f2Full = proto.evalJingleFrame(2, 200);
   assert.deepEqual(f2Full.notes, [60, 64, 67, 72, 76, 79]);
-  const f2Am = proto.evalJingleFrame(2, 2200);
-  assert.equal(f2Am.chord, 5); // A minor
+  const f2Am = proto.evalJingleFrame(2, 4600);
+  assert.equal(f2Am.chord, 5); // A minor (starts at bar 3 = 16 * 278 = 4448 ms)
   assert.equal(f2Am.minor, 1);
 
   // Past end or invalid song returns null

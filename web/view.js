@@ -240,8 +240,8 @@ function ensureAudioContext() {
 
     const warmth = audioCtx.createBiquadFilter();
     warmth.type = "lowpass";
-    warmth.frequency.value = 4600;
-    warmth.Q.value = 0.7;
+    warmth.frequency.value = 3800;
+    warmth.Q.value = 0.65;
 
     const masterGain = audioCtx.createGain();
     masterGain.gain.value = 0.92;
@@ -284,33 +284,39 @@ function stopBrowserAudio(releaseTau) {
   activeVoices = [];
 }
 
+const STRUM_STRING_TAPER = [1.0, 0.95, 0.88, 0.76, 0.66, 0.58];
+
 function playBrowserNotes(midiNotes, isStrum, upStroke, velocity) {
   if (!prefs.audio) return;
   const ctx = ensureAudioContext();
   if (!ctx || !audioMasterBus) return;
-  stopBrowserAudio(isStrum ? 0.11 : 0.09);
+  stopBrowserAudio(isStrum ? 0.14 : 0.11);
   const valid = midiNotes.filter(n => n >= 0 && n <= 127);
   if (!valid.length) return;
 
-  const ordered = (isStrum && upStroke) ? [...valid].reverse() : valid;
+  const indexed = valid.map((n, pos) => ({ n, pos }));
+  const ordered = (isStrum && upStroke) ? [...indexed].reverse() : indexed;
   const velNorm = Math.min(1, Math.max(0.35, (typeof velocity === "number" ? velocity : 100) / 115));
   const now = ctx.currentTime;
-  const perVoice = (0.28 / Math.sqrt(ordered.length)) * velNorm;
+  const baseVoice = (0.27 / Math.sqrt(ordered.length)) * velNorm;
 
-  ordered.forEach((n, idx) => {
-    const spread = isStrum ? 0.032 : 0.004;
+  ordered.forEach(({ n, pos }, idx) => {
+    const spread = isStrum ? 0.038 : 0.005;
     const start = now + idx * spread;
     const freq = proto.midiToFreqHz(n);
     if (!freq) return;
 
-    // Plucked acoustic string core: warm triangle + subtle sawtooth harmonics into dynamic lowpass.
+    const taper = isStrum ? (STRUM_STRING_TAPER[pos] ?? 0.65) : 1.0;
+    const perVoice = baseVoice * taper;
+
+    // Warm nylon acoustic string core: velvety triangle + subtle sawtooth into soft dynamic lowpass.
     const oscBody = ctx.createOscillator();
     const oscHarm = ctx.createOscillator();
     const harmMix = ctx.createGain();
     const stringFilter = ctx.createBiquadFilter();
     const amp = ctx.createGain();
 
-    const detuneCents = (idx - (ordered.length - 1) / 2) * 1.3;
+    const detuneCents = (idx - (ordered.length - 1) / 2) * 1.1;
     oscBody.type = "triangle";
     oscBody.frequency.setValueAtTime(freq, start);
     oscBody.detune.setValueAtTime(detuneCents, start);
@@ -318,24 +324,24 @@ function playBrowserNotes(midiNotes, isStrum, upStroke, velocity) {
     oscHarm.type = "sawtooth";
     oscHarm.frequency.setValueAtTime(freq, start);
     oscHarm.detune.setValueAtTime(-detuneCents, start);
-    harmMix.gain.setValueAtTime(0.24, start);
+    harmMix.gain.setValueAtTime(0.15, start);
 
-    // Dynamic string brightness: bright pluck onset damping naturally into woody resonance.
-    const brightPeak = Math.min(5000, freq * (4.6 + 3.0 * velNorm));
-    const warmTail = Math.min(1350, Math.max(420, freq * 1.95));
+    // Gentle nylon-string brightness sweep (warm finger brush settling into wooden resonance).
+    const brightPeak = Math.min(3600, freq * (3.4 + 2.0 * velNorm));
+    const warmTail = Math.min(1150, Math.max(380, freq * 1.75));
     stringFilter.type = "lowpass";
-    stringFilter.Q.setValueAtTime(1.25, start);
+    stringFilter.Q.setValueAtTime(0.95, start);
     stringFilter.frequency.setValueAtTime(brightPeak, start);
-    stringFilter.frequency.exponentialRampToValueAtTime(warmTail, start + 0.45);
+    stringFilter.frequency.exponentialRampToValueAtTime(warmTail, start + 0.52);
 
-    // Natural plucked-string amplitude curve (silky 9 ms attack + organic acoustic decay).
+    // Silky 14 ms nylon thumb attack + natural singing acoustic decay.
     amp.gain.setValueAtTime(0.0001, start);
-    amp.gain.linearRampToValueAtTime(perVoice, start + 0.009);
-    amp.gain.exponentialRampToValueAtTime(perVoice * 0.56, start + 0.48);
+    amp.gain.linearRampToValueAtTime(perVoice, start + 0.014);
+    amp.gain.exponentialRampToValueAtTime(perVoice * 0.58, start + 0.55);
     if (isStrum) {
-      amp.gain.exponentialRampToValueAtTime(0.0001, start + 1.45);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + 1.65);
     } else {
-      amp.gain.exponentialRampToValueAtTime(perVoice * 0.42, start + 1.4);
+      amp.gain.exponentialRampToValueAtTime(perVoice * 0.44, start + 1.5);
     }
 
     oscBody.connect(stringFilter);
@@ -346,16 +352,16 @@ function playBrowserNotes(midiNotes, isStrum, upStroke, velocity) {
 
     const nodes = [oscBody, oscHarm];
 
-    // Subtle acoustic finger/pick pluck transient for real string attack feel.
+    // Delicate nylon-finger brush transient for organic acoustic string onset.
     if (pluckNoiseBuffer) {
       const pluckSrc = ctx.createBufferSource();
       pluckSrc.buffer = pluckNoiseBuffer;
       const pluckBand = ctx.createBiquadFilter();
       pluckBand.type = "bandpass";
-      pluckBand.frequency.setValueAtTime(Math.min(2600, Math.max(850, freq * 2.3)), start);
-      pluckBand.Q.setValueAtTime(1.8, start);
+      pluckBand.frequency.setValueAtTime(Math.min(2000, Math.max(700, freq * 1.9)), start);
+      pluckBand.Q.setValueAtTime(1.5, start);
       const pluckGain = ctx.createGain();
-      pluckGain.gain.setValueAtTime(perVoice * 0.18, start);
+      pluckGain.gain.setValueAtTime(perVoice * 0.11, start);
       pluckGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.022);
       pluckSrc.connect(pluckBand);
       pluckBand.connect(pluckGain);
@@ -367,8 +373,8 @@ function playBrowserNotes(midiNotes, isStrum, upStroke, velocity) {
     oscBody.start(start);
     oscHarm.start(start);
     if (isStrum) {
-      oscBody.stop(start + 1.5);
-      oscHarm.stop(start + 1.5);
+      oscBody.stop(start + 1.7);
+      oscHarm.stop(start + 1.7);
     }
     activeVoices.push({ nodes, gain: amp });
   });

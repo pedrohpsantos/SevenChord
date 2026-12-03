@@ -80,8 +80,8 @@ static void test_chord_jingle_all_i_want(void)
     CHECK(f.notes[0] == 67 && f.notes[1] == 71 && f.notes[2] == 74);
     CHECK(!f.string_active[3] && !f.string_active[4] && !f.string_active[5]);
 
-    /* Brief 10 ms transition gap at the end of the first chord (4 * 220 - 10 = 870 ms). */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_ALL_I_WANT, 872, &f));
+    /* Brief 10 ms transition gap at the end of the first chord (4 * 200 - 10 = 790 ms). */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_ALL_I_WANT, 792, &f));
     CHECK(active_strings(&f) == 0);
 
     /* Walk the entire score: strictly 3 notes per chord, major + minor (including Cm borrowed iv). */
@@ -118,17 +118,19 @@ static void test_chord_jingle_all_i_want(void)
 static void test_strum_jingle_last_christmas(void)
 {
     sc_jingle_frame_t f;
-    /* Down-strum at t=0: C major, string 0 starts first, then cascades 0->5 (32 ms per string). */
+    /* Down-strum at t=0: C major, string 0 starts first, then cascades 0->5 (38 ms per string). */
     CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 0, &f));
     CHECK(!f.done && f.style == SC_JINGLE_STYLE_STRUM && f.chord == SC_CHORD_C && f.quality == SC_QUALITY_MAJOR);
     CHECK(active_strings(&f) == 1 && f.string_active[0] && !f.string_active[5]);
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 170, &f));
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 200, &f));
     CHECK(active_strings(&f) == SC_CHORD_STRING_COUNT);
+    /* Upper-octave treble strings are tapered softer than the bass triad for smooth acoustic balance. */
+    CHECK(f.velocities[0] > f.velocities[5]);
 
-    /* Up-strum on beat 5 (4 * 250 = 1000 ms into bar 1): string 5 starts first, cascading 5->0. */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1000, &f));
+    /* Up-strum on step 3 ((3 + 1) * 278 = 1112 ms into bar 1): string 5 starts first, cascading 5->0. */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1112, &f));
     CHECK(active_strings(&f) == 1 && f.string_active[5] && !f.string_active[0]);
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1170, &f));
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1312, &f));
     CHECK(active_strings(&f) == SC_CHORD_STRING_COUNT);
 
     /* Walk the whole score to completion: verify C -> Am -> Dm -> G progression, 6-string sweeps, and rests. */
