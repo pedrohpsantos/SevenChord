@@ -1,39 +1,57 @@
 "use strict";
+
 const proto = globalThis.SevenChordProtocol;
 const el = id => document.getElementById(id);
+
 const sharp = ["Dó", "Dó♯", "Ré", "Ré♯", "Mi", "Fá", "Fá♯", "Sol", "Sol♯", "Lá", "Lá♯", "Si"];
 const flat = ["Dó", "Ré♭", "Ré", "Mi♭", "Mi", "Fá", "Sol♭", "Sol", "Lá♭", "Lá", "Si♭", "Si"];
 const roots = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"];
 const letters = ["C", "D", "E", "F", "G", "A", "B"];
 const modes = ["Palhetada", "Acorde", "Nota"];
 const jingleNames = ["Noite Feliz", "Desejamos um Feliz Natal", "Bate o Sino"];
-const jingleForMode = [2, 1, 0]; /* Palhetada -> Bate o Sino, Acorde -> Desejamos, Nota -> Noite Feliz */
-const keys = new Map();
-const degrees = ["Fundamental", "Terça", "Quinta"];
+const jingleForMode = [2, 1, 0];
+const degrees = [
+  { num: "1", title: "1 · Fundamental" },
+  { num: "3", title: "3 · Terça" },
+  { num: "5", title: "5 · Quinta" },
+];
 const offsets = [0, 2, 4, 5, 7, 9, 11];
 const accidentals = ["♭♭", "♭", "", "♯", "♯♯"];
-const degreeCells = [];
-const guitarRows = [];
 const black = new Set([1, 3, 6, 8, 10]);
 const pitches = Array.from({ length: 38 }, (_, i) => i + 55);
 const whites = pitches.filter(n => !black.has(n % 12)).length;
 
+const keys = new Map();
+const degreeCells = [];
+const guitarRows = [];
+
+// Build 38-key piano with degree badge + note label (never color-only: WCAG 1.4.1).
 let whiteCount = 0;
 for (const n of pitches) {
   const key = document.createElement("span");
   key.className = "key";
+  const deg = document.createElement("span");
+  deg.className = "key-degree";
+  deg.setAttribute("aria-hidden", "true");
+  const lbl = document.createElement("span");
+  lbl.className = "key-label";
+  const isC = n % 12 === 0;
+  const baseLabel = isC ? "Dó" + (Math.floor(n / 12) - 1) : "";
+  lbl.textContent = baseLabel;
+
   if (black.has(n % 12)) {
     key.classList.add("black");
     key.style.left = (100 * whiteCount / whites) + "%";
     key.style.width = (62 / whites) + "%";
   } else {
     whiteCount++;
-    if (n % 12 === 0) key.textContent = "Dó" + (Math.floor(n / 12) - 1);
   }
-  keys.set(n, key);
+  key.append(deg, lbl);
+  keys.set(n, { el: key, deg, lbl, baseLabel });
   el("keys").append(key);
 }
 
+// Build 6-string guitar view.
 const stringMeta = [
   { label: "6ª corda", sub: "Grave", gauge: "3.6px", treble: false },
   { label: "5ª corda", sub: "Terça", gauge: "3.1px", treble: false },
@@ -55,6 +73,7 @@ stringMeta.forEach(meta => {
   const wire = document.createElement("span");
   wire.className = "g-wire";
   wire.style.setProperty("--gauge", meta.gauge);
+  wire.setAttribute("aria-hidden", "true");
   const noteBadge = document.createElement("span");
   noteBadge.className = "g-note";
   noteBadge.textContent = "—";
@@ -63,51 +82,412 @@ stringMeta.forEach(meta => {
   guitarRows.push({ li, wire, noteBadge });
 });
 
-for (const degree of degrees) {
+// Build triad degree cards with frequency and active status text.
+for (const deg of degrees) {
   const cell = document.createElement("li");
-  const index = document.createElement("span");
-  index.textContent = degree;
+  const meta = document.createElement("div");
+  meta.className = "degree-meta";
+  const title = document.createElement("span");
+  title.className = "degree-title";
+  title.textContent = deg.title;
+  const hz = document.createElement("span");
+  hz.className = "degree-hz";
+  hz.textContent = "— Hz";
+  meta.append(title, hz);
+
+  const right = document.createElement("div");
+  right.className = "degree-right";
   const note = document.createElement("b");
-  cell.append(index, note);
+  note.textContent = "—";
+  const stateTag = document.createElement("span");
+  stateTag.className = "degree-state";
+  stateTag.textContent = "Inativa";
+  right.append(note, stateTag);
+
+  cell.append(meta, right);
   el("strings").append(cell);
-  degreeCells.push(note);
+  degreeCells.push({ li: cell, note, hz, stateTag, degNum: deg.num });
 }
 
+// Persistent accessibility preferences.
+const PREFS_KEY = "sevenchord.a11y.v1";
+const mediaReduced = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+const prefs = {
+  theme: "auto",
+  scale: "md",
+  voice: false,
+  audio: false,
+  haptics: false,
+  reduceMotion: Boolean(mediaReduced.matches),
+  shortcuts: true,
+  wavePaused: false,
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (["auto", "light", "dark", "hc"].includes(saved.theme)) prefs.theme = saved.theme;
+    if (["md", "lg", "xl"].includes(saved.scale)) prefs.scale = saved.scale;
+    if (typeof saved.voice === "boolean") prefs.voice = saved.voice;
+    if (typeof saved.audio === "boolean") prefs.audio = saved.audio;
+    if (typeof saved.haptics === "boolean") prefs.haptics = saved.haptics;
+    if (typeof saved.reduceMotion === "boolean") prefs.reduceMotion = saved.reduceMotion;
+    if (typeof saved.shortcuts === "boolean") prefs.shortcuts = saved.shortcuts;
+  } catch { /* Storage unavailable in private contexts. */ }
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      theme: prefs.theme,
+      scale: prefs.scale,
+      voice: prefs.voice,
+      audio: prefs.audio,
+      haptics: prefs.haptics,
+      reduceMotion: prefs.reduceMotion,
+      shortcuts: prefs.shortcuts,
+    }));
+  } catch { /* Ignore storage quota/privacy restrictions. */ }
+}
+
+function isMotionReduced() {
+  return prefs.reduceMotion || Boolean(mediaReduced.matches);
+}
+
+function applyPrefs() {
+  const rootEl = document.documentElement;
+  if (prefs.theme === "auto") {
+    rootEl.removeAttribute("data-theme");
+  } else {
+    rootEl.setAttribute("data-theme", prefs.theme);
+  }
+  if (prefs.scale === "md") {
+    rootEl.removeAttribute("data-scale");
+  } else {
+    rootEl.setAttribute("data-scale", prefs.scale);
+  }
+  if (prefs.reduceMotion) {
+    rootEl.setAttribute("data-motion", "reduce");
+  } else {
+    rootEl.removeAttribute("data-motion");
+  }
+
+  el("pref-theme").value = prefs.theme;
+  el("pref-scale").value = prefs.scale;
+  el("pref-voice").setAttribute("aria-pressed", String(prefs.voice));
+  el("pref-audio").setAttribute("aria-pressed", String(prefs.audio));
+  el("pref-haptics").setAttribute("aria-pressed", String(prefs.haptics));
+  el("pref-motion").setAttribute("aria-pressed", String(prefs.reduceMotion));
+  el("pref-shortcuts").checked = prefs.shortcuts;
+  el("wave-pause").textContent = prefs.wavePaused ? "Retomar onda" : "Pausar onda";
+
+  if ("vibrate" in navigator) {
+    el("pref-haptics").hidden = false;
+  }
+  drawWaveFrame(performance.now());
+}
+
+// Debounced polite screen-reader + optional Web Speech pt-BR announcer (WCAG 4.1.3).
+let announceTimer = null;
+let lastAnnouncementKey = "";
+
+function announceStatus(message, urgent) {
+  const target = el(urgent ? "sr-alert" : "sr-announcer");
+  if (!target || !message) return;
+  target.textContent = "";
+  requestAnimationFrame(() => {
+    target.textContent = message;
+  });
+}
+
+function scheduleMusicalAnnouncement(key, message) {
+  if (!message || key === lastAnnouncementKey) return;
+  lastAnnouncementKey = key;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => {
+    announceStatus(message, false);
+    if (prefs.voice && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(message);
+        utt.lang = "pt-BR";
+        utt.rate = 1.08;
+        window.speechSynthesis.speak(utt);
+      } catch { /* Speech synthesis optional. */ }
+    }
+  }, 180);
+}
+
+// Optional Web Audio 3-voice simultaneous synthesizer (exact 12-TET, warm harmonic mix matching sc_mix.c).
+let audioCtx = null;
+let activeOscNodes = [];
+
+function ensureAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function stopBrowserAudio() {
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  for (const item of activeOscNodes) {
+    try {
+      item.gain.gain.cancelScheduledValues(now);
+      item.gain.gain.setTargetAtTime(0.0001, now, 0.03);
+      item.osc.stop(now + 0.14);
+    } catch { /* Already stopped. */ }
+  }
+  activeOscNodes = [];
+}
+
+function playBrowserNotes(midiNotes, isStrum) {
+  if (!prefs.audio) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  stopBrowserAudio();
+  const valid = midiNotes.filter(n => n >= 0 && n <= 127);
+  if (!valid.length) return;
+
+  const now = ctx.currentTime;
+  const perVoice = 0.22 / Math.sqrt(valid.length);
+  valid.forEach((n, idx) => {
+    const start = isStrum ? now + idx * 0.045 : now;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const freq = proto.midiToFreqHz(n);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2, start);
+
+    const h2Gain = ctx.createGain();
+    h2Gain.gain.setValueAtTime(0.18, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(perVoice, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(perVoice * 0.65, start + 0.35);
+    if (isStrum) {
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+    }
+
+    osc.connect(gain);
+    osc2.connect(h2Gain);
+    h2Gain.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    osc2.start(start);
+    if (isStrum) {
+      osc.stop(start + 1.2);
+      osc2.stop(start + 1.2);
+    }
+    activeOscNodes.push({ osc, gain }, { osc: osc2, gain });
+  });
+}
+
+// Real-time Harmonic Sound Oscilloscope (deaf & visual learners).
+let waveFreqs = [];
+let waveRaf = null;
+
+function drawWaveFrame(nowMs) {
+  const canvas = el("wave-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const styles = getComputedStyle(document.documentElement);
+  const gridColor = styles.getPropertyValue("--wave-grid").trim() || "rgba(16,42,34,0.14)";
+  const lineColor = styles.getPropertyValue("--wave-line").trim() || "#0f5f7a";
+  const glowColor = styles.getPropertyValue("--wave-glow").trim() || "rgba(15,95,122,0.28)";
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle centerline and vertical measure ticks.
+  ctx.strokeStyle = gridColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  for (let i = 1; i < 8; i++) {
+    const x = (w / 8) * i;
+    ctx.moveTo(x, 12);
+    ctx.lineTo(x, h - 12);
+  }
+  ctx.stroke();
+
+  if (!waveFreqs.length) {
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    return;
+  }
+
+  const animate = !prefs.wavePaused && !isMotionReduced();
+  const phaseShift = animate ? (nowMs / 1000) * 1.8 : 0;
+  const spanSeconds = 0.016; // 16 ms window shows ~4-16 cycles cleanly.
+  const amp = (h * 0.36) / Math.sqrt(waveFreqs.length);
+
+  ctx.save();
+  ctx.strokeStyle = glowColor;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 3) {
+    const t = (x / w) * spanSeconds;
+    let sum = 0;
+    for (let i = 0; i < waveFreqs.length; i++) {
+      const omega = 2 * Math.PI * waveFreqs[i] * t + phaseShift * (1 + i * 0.15);
+      sum += 0.72 * Math.sin(omega) + 0.20 * Math.sin(2 * omega) + 0.08 * Math.sin(3 * omega);
+    }
+    const y = h / 2 - sum * amp;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function updateWaveLoop() {
+  const shouldRun = waveFreqs.length > 0 && !prefs.wavePaused && !isMotionReduced();
+  if (shouldRun && !waveRaf) {
+    const tick = ts => {
+      drawWaveFrame(ts);
+      if (waveFreqs.length > 0 && !prefs.wavePaused && !isMotionReduced()) {
+        waveRaf = requestAnimationFrame(tick);
+      } else {
+        waveRaf = null;
+      }
+    };
+    waveRaf = requestAnimationFrame(tick);
+  } else if (!shouldRun) {
+    if (waveRaf) {
+      cancelAnimationFrame(waveRaf);
+      waveRaf = null;
+    }
+    drawWaveFrame(performance.now());
+  }
+}
+
+// App state.
 let previewGuitar = false;
+let currentShowGuitar = false;
 let lastLiveState = null;
 let currentJingle = -1;
 let lastBoardMode = -1;
+let lastChordSignature = "";
 let activeTransport = null; // null | "bridge" | "usb" | "ble"
 let serialPort = null;
 let bleCmdChar = null;
 
+const practice = {
+  active: false,
+  mode: 1,
+  chord: -1,
+  minor: 0,
+  shift: 0,
+  notes: [-1, -1, -1, -1, -1, -1],
+  strumTimers: [],
+};
+
+function clearPracticeTimers() {
+  for (const id of practice.strumTimers) clearTimeout(id);
+  practice.strumTimers = [];
+}
+
 function transportLabel() {
-  if (activeTransport === "ble") return "Instrumento conectado (Bluetooth)";
-  if (activeTransport === "usb") return "Instrumento conectado (USB)";
-  return "Instrumento conectado";
+  if (activeTransport === "ble") return "Conectado via Bluetooth";
+  if (activeTransport === "usb") return "Conectado via USB";
+  return "Conectado (ponte local)";
 }
 
 function setInstrumentView(showGuitar, live) {
-  el("keys-wrap").hidden = showGuitar;
-  el("legend-keys").hidden = showGuitar;
-  el("guitar-wrap").hidden = !showGuitar;
-  el("legend-guitar").hidden = !showGuitar;
-  el("panel-title").textContent = showGuitar ? "Violão · 6 cordas (Palhetada)" : "Notas ativas";
-  const previewBtn = el("preview-toggle");
-  previewBtn.hidden = live;
-  previewBtn.textContent = showGuitar ? "Prévia: Teclado" : "Prévia: Violão";
+  const apply = () => {
+    el("keys-wrap").hidden = showGuitar;
+    el("legend-keys").hidden = showGuitar;
+    el("guitar-wrap").hidden = !showGuitar;
+    el("legend-guitar").hidden = !showGuitar;
+    el("panel-title").textContent = showGuitar ? "Violão · 6 cordas (Modo Palhetada)" : "Notas ativas no teclado";
+    const previewBtn = el("preview-toggle");
+    previewBtn.hidden = live;
+    previewBtn.textContent = showGuitar ? "Ver teclado (38 teclas)" : "Ver violão (6 cordas)";
+  };
+
+  if (showGuitar !== currentShowGuitar && document.startViewTransition && !isMotionReduced()) {
+    currentShowGuitar = showGuitar;
+    document.startViewTransition(apply);
+  } else {
+    currentShowGuitar = showGuitar;
+    apply();
+  }
 }
 
-function draw(state) {
-  const live = state.status === "live";
-  lastLiveState = live ? state : null;
-  const active = new Set(live ? state.notes.filter(n => n >= 0) : []);
+function syncPadButtons(state, isLive) {
+  document.querySelectorAll("[data-pad-mode]").forEach(btn => {
+    const m = Number(btn.dataset.padMode);
+    btn.setAttribute("aria-pressed", String(state.mode === m));
+    btn.disabled = isLive;
+  });
+
+  document.querySelectorAll("[data-chord]").forEach(btn => {
+    const c = Number(btn.dataset.chord);
+    const active = state.chord === c;
+    btn.setAttribute("aria-pressed", String(!isLive && active));
+    btn.classList.toggle("live-active", isLive && active);
+    btn.disabled = isLive;
+  });
+
+  const activeVar = state.shift > 0 ? "sharp" : state.shift < 0 ? "flat" : state.minor ? "minor" : "major";
+  document.querySelectorAll("[data-var]").forEach(btn => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.var === activeVar));
+    btn.disabled = isLive;
+  });
+
+  el("pad-strum").hidden = isLive || state.mode !== 0;
+  el("pad-clear").disabled = isLive;
+  el("pad-desc").textContent = isLive ?
+    "Espelho ao vivo: os botões abaixo acompanham em tempo real o que você toca na placa SevenChord." :
+    "Modo prática: toque por clique, toque ou teclado (1 a 7, setas e Espaço). Ative \"Som no site\" para ouvir os acordes.";
+}
+
+function draw(rawState) {
+  const isHardwareLive = rawState.status === "live";
+  lastLiveState = isHardwareLive ? rawState : null;
+
+  // Use hardware telemetry when live; otherwise render practice pad state.
+  const state = isHardwareLive ? rawState : {
+    status: rawState.status,
+    mode: practice.mode,
+    chord: practice.chord,
+    shift: practice.shift,
+    minor: practice.minor,
+    pitch: -1,
+    notes: practice.active ? practice.notes : [-1, -1, -1, -1, -1, -1],
+    jingle: -1,
+    repeat: 0,
+  };
+
+  const hasMusic = isHardwareLive || practice.active;
+  const active = new Set(hasMusic ? state.notes.filter(n => n >= 0) : []);
   const accidental = state.shift < 0 ? "♭" : state.shift > 0 ? "♯" : "";
-  const selected = live && state.chord >= 0;
-  const single = live && state.mode === 2;
-  const strum = live && state.mode === 0;
+  const selected = hasMusic && state.chord >= 0;
+  const single = state.mode === 2;
+  const strum = state.mode === 0;
   const reference = selected ? 60 + offsets[state.chord] + state.shift : -1;
-  const firstVoice = live ? state.notes.findIndex(n => n >= 0) : -1;
+  const firstVoice = hasMusic ? state.notes.findIndex(n => n >= 0) : -1;
   const root = selected && firstVoice >= 0 ? state.notes[firstVoice] -
     [0, state.minor ? 3 : 4, 7][firstVoice % 3] - 12 * Math.floor(firstVoice / 3) : reference;
   const intervals = [0, state.minor ? 3 : 4, 7];
@@ -116,7 +496,6 @@ function draw(state) {
     if (n < 0) return "—";
     const degree = intervals.findIndex(delta => ((n - root - delta) % 12 + 12) % 12 === 0);
     if (selected && degree >= 0) {
-      // A third above C is spelled E, even when its pitch is E-flat.
       const index = state.chord + 2 * degree;
       const letter = index % 7;
       const natural = 60 + offsets[letter] + 12 * Math.floor(index / 7);
@@ -127,38 +506,120 @@ function draw(state) {
     return names[n % 12] + (Math.floor(n / 12) - 1);
   }
 
-  el("status").textContent = live ? transportLabel() :
-    state.status === "offline" ? "Instrumento desconectado" : "Aguardando instrumento";
-  el("status").classList.toggle("live", live);
-  el("choice").textContent = single ? "Nota selecionada" : "Acorde selecionado";
-  el("chord").textContent = selected ? letters[state.chord] + accidental + (state.minor && !single ? "m" : "") : "—";
-  el("name").textContent = selected ?
+  function degreeForNote(n) {
+    if (!selected || n < 0) return "";
+    const idx = intervals.findIndex(delta => ((n - root - delta) % 12 + 12) % 12 === 0);
+    return idx >= 0 ? degrees[idx].num : "";
+  }
+
+  // Connection status with icon + text (never color-only: WCAG 1.4.1).
+  const statusEl = el("status");
+  const statusIcon = el("status-icon");
+  const statusText = el("status-text");
+  if (isHardwareLive) {
+    statusIcon.textContent = "●";
+    statusText.textContent = transportLabel();
+  } else if (rawState.status === "offline") {
+    statusIcon.textContent = "✕";
+    statusText.textContent = "Instrumento desconectado";
+  } else {
+    statusIcon.textContent = "◌";
+    statusText.textContent = "Aguardando instrumento (prática liberada)";
+  }
+  statusEl.classList.toggle("live", isHardwareLive);
+  statusEl.classList.toggle("offline", rawState.status === "offline");
+
+  // Chord & pitch readout.
+  const chordShort = selected ? letters[state.chord] + accidental + (state.minor && !single ? "m" : "") : "—";
+  const chordLong = selected ?
     roots[state.chord] + accidental + (single ? "" : state.minor ? " menor" : " maior") :
-    live ? "Toque uma tecla" : "Aguardando a placa";
-  const sounding = [...active].map(note).join(" · ") || "—";
+    isHardwareLive ? "Toque uma tecla na placa" : "Toque uma tecla na bancada abaixo";
+  const activeList = [...active].sort((a, b) => a - b);
+  const sounding = activeList.map(note).join(" · ") || "—";
+  const freqsText = activeList.length ?
+    activeList.map(n => Math.round(proto.midiToFreqHz(n)) + " Hz").join(" · ") : "—";
+
+  const chordSig = `${state.mode}|${chordShort}|${sounding}`;
+  if (chordSig !== lastChordSignature && selected) {
+    lastChordSignature = chordSig;
+    const chordStrong = el("chord");
+    chordStrong.classList.remove("chord-pop");
+    void chordStrong.offsetWidth;
+    chordStrong.classList.add("chord-pop");
+
+    if (prefs.haptics && "vibrate" in navigator) {
+      navigator.vibrate(strum ? 16 : 28);
+    }
+    const speechMsg = proto.buildSpeechAnnouncement(state, chordLong, sounding);
+    scheduleMusicalAnnouncement(chordSig, speechMsg);
+  } else if (!selected) {
+    lastChordSignature = "";
+  }
+
+  el("choice").textContent = single ? "Nota selecionada" : "Acorde selecionado";
+  el("chord").textContent = chordShort;
+  el("name").textContent = chordLong;
   el("pitch").textContent = sounding;
-  el("mode").textContent = "Modo · " + (live ? modes[state.mode] : "—");
-  el("notes").textContent = active.size === 1 ? "1 voz" : active.size + " vozes";
+  el("mode").textContent = "Modo · " + modes[state.mode];
+  el("freq-summary").textContent = "Frequências · " + freqsText;
 
-  const showGuitar = live ? strum : previewGuitar;
-  setInstrumentView(showGuitar, live);
+  const voiceBadge = el("notes");
+  voiceBadge.textContent = activeList.length === 1 ? "1 voz" : activeList.length + " vozes";
+  voiceBadge.classList.toggle("active", activeList.length > 0);
 
-  const polySimultaneous = live && state.pitch < 0;
+  // Physical coach & joystick compass.
+  const gesture = proto.describePhysicalGesture(selected ? state : { mode: state.mode, chord: -1 });
+  el("coach-key").textContent = gesture.keyLabel;
+  el("coach-text").textContent = gesture.summary;
+  const compass = el("joy-compass");
+  compass.setAttribute("aria-label", `Direção do joystick: ${gesture.joystickLabel}`);
+  compass.querySelectorAll(".joy-pt").forEach(pt => {
+    pt.classList.toggle("active", pt.dataset.dir === gesture.joystickDir);
+  });
+
+  // Harmonic oscilloscope for deaf / visual feedback.
+  waveFreqs = activeList.map(n => proto.midiToFreqHz(n)).filter(f => f > 0);
+  const waveBadge = el("wave-badge");
+  if (waveFreqs.length === 0) {
+    waveBadge.textContent = "Silêncio";
+    waveBadge.classList.remove("active");
+  } else if (waveFreqs.length === 1) {
+    waveBadge.textContent = "1 onda pura · " + Math.round(waveFreqs[0]) + " Hz";
+    waveBadge.classList.add("active");
+  } else {
+    waveBadge.textContent = `${waveFreqs.length} ondas simultâneas`;
+    waveBadge.classList.add("active");
+  }
+  updateWaveLoop();
+
+  // Keyboard or Guitar stage (with View Transitions when toggled).
+  const showGuitar = isHardwareLive ? strum : (practice.active ? strum : previewGuitar);
+  setInstrumentView(showGuitar, isHardwareLive);
+
+  const polySimultaneous = !hasMusic || state.pitch < 0;
   el("legend-arp").hidden = polySimultaneous;
-  for (const [n, key] of keys) {
+  for (const [n, obj] of keys) {
     const isActive = active.has(n);
     const isSounding = isActive && (polySimultaneous || n === state.pitch);
-    key.classList.toggle("active", isActive);
-    key.classList.toggle("sounding", isSounding);
+    obj.el.classList.toggle("active", isActive);
+    obj.el.classList.toggle("sounding", isSounding);
+    if (isActive) {
+      obj.deg.textContent = degreeForNote(n) || "•";
+      obj.lbl.textContent = note(n);
+    } else {
+      obj.deg.textContent = "";
+      obj.lbl.textContent = obj.baseLabel;
+    }
   }
 
   guitarRows.forEach((row, i) => {
-    const activeNote = live ? state.notes[i] : -1;
+    const activeNote = hasMusic ? state.notes[i] : -1;
     const expectedNote = selected ? reference + intervals[i % 3] + 12 * Math.floor(i / 3) : -1;
     const shownNote = activeNote >= 0 ? activeNote : expectedNote;
     const wasActive = row.li.classList.contains("active");
     const isNowActive = activeNote >= 0;
-    row.noteBadge.textContent = shownNote >= 0 ? note(shownNote) : "—";
+    const noteText = shownNote >= 0 ? note(shownNote) : "—";
+    row.noteBadge.textContent = isNowActive ? "▶ " + noteText : noteText;
     row.li.classList.toggle("active", isNowActive);
     if (isNowActive && !wasActive) {
       row.wire.style.animation = "none";
@@ -167,19 +628,25 @@ function draw(state) {
     }
   });
 
-  el("composition").textContent = single ? "Nota selecionada" : "Notas da tríade";
+  // Triad composition cards with frequency and active status.
+  el("composition").textContent = single ? "Nota selecionada (1 voz)" : "Notas da tríade (3 vozes simultâneas)";
   degreeCells.forEach((cell, i) => {
     const n = selected ? root + intervals[i] : -1;
-    cell.parentElement.hidden = single && i > 0;
-    cell.textContent = active.size ? note(n) : note(n).replace(/-?\d+$/, "");
-    cell.parentElement.classList.toggle("on", active.has(n) || active.has(n + 12));
+    const isOn = active.has(n) || active.has(n + 12);
+    cell.li.hidden = single && i > 0;
+    cell.note.textContent = n >= 0 ? (active.size ? note(n) : note(n).replace(/-?\d+$/, "")) : "—";
+    cell.hz.textContent = n >= 0 ? `${proto.midiToFreqHz(n).toFixed(1).replace(".", ",")} Hz` : "— Hz";
+    cell.stateTag.textContent = isOn ? "✓ Soando" : "Inativa";
+    cell.li.classList.toggle("on", isOn);
   });
 
+  syncPadButtons(state, isHardwareLive);
+
   // Sync jingle controls from live device telemetry.
-  const jingleId = live && typeof state.jingle === "number" ? state.jingle : -1;
-  const repeatOn = live && Boolean(state.repeat);
+  const jingleId = isHardwareLive && typeof state.jingle === "number" ? state.jingle : -1;
+  const repeatOn = isHardwareLive && Boolean(state.repeat);
   currentJingle = jingleId;
-  if (!live) {
+  if (!isHardwareLive) {
     lastBoardMode = -1;
   } else if (jingleId >= 0 && jingleId < jingleNames.length) {
     el("jingle-select").value = String(jingleId);
@@ -187,7 +654,7 @@ function draw(state) {
     el("jingle-select").value = String(jingleForMode[state.mode]);
     lastBoardMode = state.mode;
   }
-  const canControl = live && (
+  const canControl = isHardwareLive && (
     activeTransport === "bridge" ||
     (activeTransport === "usb" && Boolean(serialPort && serialPort.writable)) ||
     (activeTransport === "ble" && Boolean(bleCmdChar))
@@ -209,11 +676,229 @@ function draw(state) {
       (repeatOn ? `Pronto (${chosenTitle}) · repetição em loop ativada` : `Pronto para tocar ${chosenTitle} na placa`) :
       "Conecte via USB ou Bluetooth para tocar ou repetir na placa";
   }
-  if (live) {
+  if (isHardwareLive) {
     el("jingle-repeat").checked = repeatOn;
   }
 }
 
+// Offline Practice Pad interactions.
+function triggerPractice(doStrum) {
+  if (lastLiveState) return;
+  clearPracticeTimers();
+  if (practice.chord < 0) {
+    practice.active = false;
+    practice.notes = [-1, -1, -1, -1, -1, -1];
+    stopBrowserAudio();
+    draw({ status: "waiting" });
+    return;
+  }
+  const fullNotes = proto.buildChordNotes(practice.chord, Boolean(practice.minor), practice.shift, practice.mode);
+  practice.active = true;
+
+  if (practice.mode === 0 && doStrum) {
+    // Strum mode: animate 6 strings sequentially like the physical joystick sweep!
+    practice.notes = [-1, -1, -1, -1, -1, -1];
+    draw({ status: "waiting" });
+    playBrowserNotes(fullNotes, true);
+    fullNotes.forEach((n, idx) => {
+      const id = setTimeout(() => {
+        if (lastLiveState || !practice.active) return;
+        practice.notes[idx] = n;
+        draw({ status: "waiting" });
+      }, idx * 55);
+      practice.strumTimers.push(id);
+    });
+    return;
+  }
+
+  practice.notes = fullNotes;
+  draw({ status: "waiting" });
+  playBrowserNotes(fullNotes, practice.mode === 0);
+}
+
+document.querySelectorAll("[data-pad-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (lastLiveState) return;
+    practice.mode = Number(btn.dataset.padMode);
+    previewGuitar = practice.mode === 0;
+    if (practice.chord >= 0) {
+      triggerPractice(practice.mode === 0);
+    } else {
+      draw({ status: "waiting" });
+    }
+    announceStatus(`Modo ${modes[practice.mode]} selecionado`, false);
+  });
+});
+
+document.querySelectorAll("[data-chord]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (lastLiveState) return;
+    const c = Number(btn.dataset.chord);
+    practice.chord = c;
+    triggerPractice(practice.mode === 0);
+  });
+});
+
+document.querySelectorAll("[data-var]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (lastLiveState) return;
+    const v = btn.dataset.var;
+    practice.minor = v === "minor" ? 1 : 0;
+    practice.shift = v === "sharp" ? 1 : v === "flat" ? -1 : 0;
+    if (practice.chord >= 0) {
+      triggerPractice(practice.mode === 0);
+    } else {
+      draw({ status: "waiting" });
+    }
+  });
+});
+
+el("pad-strum").addEventListener("click", () => {
+  if (lastLiveState) return;
+  if (practice.chord < 0) practice.chord = 0;
+  practice.mode = 0;
+  triggerPractice(true);
+});
+
+el("pad-clear").addEventListener("click", () => {
+  if (lastLiveState) return;
+  clearPracticeTimers();
+  practice.chord = -1;
+  practice.active = false;
+  practice.notes = [-1, -1, -1, -1, -1, -1];
+  stopBrowserAudio();
+  draw({ status: "waiting" });
+  announceStatus("Som silenciado", false);
+});
+
+// Keyboard shortcuts (WCAG 2.1.4: toggleable, ignored inside inputs/selects/buttons).
+document.addEventListener("keydown", event => {
+  if (!prefs.shortcuts || lastLiveState) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const tag = event.target && event.target.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+  if (event.key >= "1" && event.key <= "7") {
+    practice.chord = Number(event.key) - 1;
+    triggerPractice(practice.mode === 0);
+    return;
+  }
+  if (event.key === "ArrowUp") {
+    event.preventDefault();
+    practice.minor = 0;
+    practice.shift = 0;
+    if (practice.chord >= 0) triggerPractice(practice.mode === 0);
+    else draw({ status: "waiting" });
+  } else if (event.key === "ArrowDown") {
+    event.preventDefault();
+    practice.minor = 1;
+    practice.shift = 0;
+    if (practice.chord >= 0) triggerPractice(practice.mode === 0);
+    else draw({ status: "waiting" });
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    practice.minor = 0;
+    practice.shift = 1;
+    if (practice.chord >= 0) triggerPractice(practice.mode === 0);
+    else draw({ status: "waiting" });
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    practice.minor = 0;
+    practice.shift = -1;
+    if (practice.chord >= 0) triggerPractice(practice.mode === 0);
+    else draw({ status: "waiting" });
+  } else if (event.key === "m" || event.key === "M") {
+    practice.mode = (practice.mode + 1) % 3;
+    previewGuitar = practice.mode === 0;
+    if (practice.chord >= 0) triggerPractice(practice.mode === 0);
+    else draw({ status: "waiting" });
+    announceStatus(`Modo ${modes[practice.mode]} selecionado`, false);
+  } else if (event.key === " " && tag !== "BUTTON" && tag !== "SUMMARY") {
+    event.preventDefault();
+    if (practice.mode === 0) {
+      if (practice.chord < 0) practice.chord = 0;
+      triggerPractice(true);
+    }
+  } else if (event.key === "Escape") {
+    el("pad-clear").click();
+  }
+});
+
+// Accessibility preference event listeners.
+el("pref-theme").addEventListener("change", e => {
+  prefs.theme = e.target.value;
+  applyPrefs();
+  savePrefs();
+  announceStatus(`Tema ${e.target.options[e.target.selectedIndex].text} aplicado`, false);
+});
+
+el("pref-scale").addEventListener("change", e => {
+  prefs.scale = e.target.value;
+  applyPrefs();
+  savePrefs();
+  announceStatus(`Tamanho do texto alterado para ${e.target.options[e.target.selectedIndex].text}`, false);
+});
+
+el("pref-voice").addEventListener("click", () => {
+  prefs.voice = !prefs.voice;
+  applyPrefs();
+  savePrefs();
+  if (!prefs.voice && "speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+  announceStatus(prefs.voice ? "Voz guia ativada" : "Voz guia desativada", false);
+});
+
+el("pref-audio").addEventListener("click", () => {
+  prefs.audio = !prefs.audio;
+  applyPrefs();
+  savePrefs();
+  if (prefs.audio) {
+    ensureAudioContext();
+    if (practice.active) playBrowserNotes(practice.notes, practice.mode === 0);
+  } else {
+    stopBrowserAudio();
+  }
+  announceStatus(prefs.audio ? "Som no site ativado" : "Som no site desativado", false);
+});
+
+el("pref-haptics").addEventListener("click", () => {
+  prefs.haptics = !prefs.haptics;
+  applyPrefs();
+  savePrefs();
+  if (prefs.haptics && "vibrate" in navigator) navigator.vibrate(25);
+  announceStatus(prefs.haptics ? "Vibração tátil ativada" : "Vibração tátil desativada", false);
+});
+
+el("pref-motion").addEventListener("click", () => {
+  prefs.reduceMotion = !prefs.reduceMotion;
+  applyPrefs();
+  savePrefs();
+  updateWaveLoop();
+  announceStatus(prefs.reduceMotion ? "Movimento reduzido ativado" : "Animações fluidas ativadas", false);
+});
+
+el("pref-shortcuts").addEventListener("change", e => {
+  prefs.shortcuts = e.target.checked;
+  savePrefs();
+  announceStatus(prefs.shortcuts ? "Atalhos de teclado ativados" : "Atalhos de teclado desativados", false);
+});
+
+el("wave-pause").addEventListener("click", () => {
+  prefs.wavePaused = !prefs.wavePaused;
+  el("wave-pause").textContent = prefs.wavePaused ? "Retomar onda" : "Pausar onda";
+  updateWaveLoop();
+  announceStatus(prefs.wavePaused ? "Onda sonora pausada" : "Onda sonora em movimento", false);
+});
+
+if (mediaReduced.addEventListener) {
+  mediaReduced.addEventListener("change", () => {
+    applyPrefs();
+    updateWaveLoop();
+  });
+}
+
+// Local bridge, USB Web Serial, and Web Bluetooth GATT transports.
 const isLocalBridge = document.documentElement.hasAttribute("data-local-bridge");
 
 async function sendJingleCommand(action, song, repeat) {
@@ -252,7 +937,9 @@ async function sendJingleCommand(action, song, repeat) {
 el("preview-toggle").addEventListener("click", () => {
   previewGuitar = !previewGuitar;
   if (!lastLiveState) {
+    practice.mode = previewGuitar ? 0 : 1;
     setInstrumentView(previewGuitar, false);
+    draw({ status: "waiting" });
   }
 });
 
@@ -267,6 +954,7 @@ el("jingle-play").addEventListener("click", async () => {
     }
   } catch {
     el("jingle-state").textContent = "Falha ao enviar o comando para a placa.";
+    announceStatus("Falha ao enviar o comando de jingle para a placa.", true);
   }
 });
 
@@ -305,7 +993,7 @@ function startBrowserTransports() {
   const hasBle = Boolean(navigator.bluetooth);
 
   if (!hasUsb && !hasBle) {
-    el("status").textContent = "Abra no Chrome ou Edge (desktop ou Android) para conectar via USB ou Bluetooth.";
+    el("status-text").textContent = "Modo prática (use Chrome/Edge para USB ou Bluetooth)";
     return;
   }
 
@@ -331,6 +1019,7 @@ function startBrowserTransports() {
         opened = true;
         serialPort = port;
         activeTransport = "usb";
+        stopBrowserAudio();
         syncConnectionButtons();
         await port.setSignals({ dataTerminalReady: false, requestToSend: false });
         usbReader = port.readable.getReader();
@@ -355,6 +1044,7 @@ function startBrowserTransports() {
       } catch (error) {
         message = error.name === "NotFoundError" ? "Nenhuma porta USB selecionada" :
           "USB indisponível. Feche outros visores desta placa e reconecte.";
+        announceStatus(message, true);
       } finally {
         clearInterval(timer);
         if (usbReader) usbReader.releaseLock();
@@ -365,7 +1055,7 @@ function startBrowserTransports() {
           try { await port.close(); } catch { /* A removed device is already closed. */ }
         }
         draw({ status: "offline" });
-        el("status").textContent = message;
+        el("status-text").textContent = message;
         syncConnectionButtons();
       }
     };
@@ -392,7 +1082,7 @@ function startBrowserTransports() {
       activeTransport = null;
     }
     draw({ status: "offline" });
-    el("status").textContent = message;
+    el("status-text").textContent = message;
     syncConnectionButtons();
   }
 
@@ -406,7 +1096,7 @@ function startBrowserTransports() {
       }
       bleBtn.disabled = true;
       usbBtn.disabled = true;
-      el("status").textContent = "Procurando SevenChord via Bluetooth...";
+      el("status-text").textContent = "Procurando SevenChord via Bluetooth...";
       try {
         const device = await navigator.bluetooth.requestDevice({
           filters: [
@@ -424,6 +1114,7 @@ function startBrowserTransports() {
         bleStateChar = stateChar;
         bleCmdChar = cmdChar;
         activeTransport = "ble";
+        stopBrowserAudio();
         syncConnectionButtons();
 
         const decoder = new TextDecoder();
@@ -462,6 +1153,7 @@ function startBrowserTransports() {
         }
         const message = error.name === "NotFoundError" ? "Nenhum dispositivo Bluetooth selecionado" :
           "Bluetooth indisponível. Verifique se a placa está ligada e próxima (ou use USB).";
+        announceStatus(message, true);
         cleanupBle(message);
       }
     };
@@ -470,7 +1162,10 @@ function startBrowserTransports() {
   syncConnectionButtons();
 }
 
+loadPrefs();
+applyPrefs();
 draw({ status: "waiting" });
+
 if (isLocalBridge) {
   activeTransport = "bridge";
   const events = new EventSource("/events");

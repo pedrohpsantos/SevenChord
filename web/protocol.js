@@ -8,6 +8,11 @@
   const MAX_JINGLE_SONGS = 3;
   const MAX_TAIL_LEN = 256;
 
+  const CHORD_OFFSETS = [0, 2, 4, 5, 7, 9, 11];
+  const CHORD_NAMES_PT = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"];
+  const CHORD_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+  const MODE_NAMES_PT = ["Palhetada", "Acorde", "Nota"];
+
   function parseFrame(line) {
     if (typeof line !== "string") return null;
     const trimmed = line.trim();
@@ -67,6 +72,119 @@
     };
   }
 
+  function midiToFreqHz(note) {
+    if (typeof note !== "number" || !Number.isFinite(note) || note < 0 || note > 127) {
+      return 0;
+    }
+    return 440 * Math.pow(2, (note - 69) / 12);
+  }
+
+  function buildChordNotes(chord, minor, shift, mode) {
+    if (!Number.isInteger(chord) || chord < 0 || chord > 6) {
+      return [-1, -1, -1, -1, -1, -1];
+    }
+    const clampedShift = shift < 0 ? -1 : shift > 0 ? 1 : 0;
+    const root = 60 + CHORD_OFFSETS[chord] + clampedShift;
+    const third = minor ? 3 : 4;
+    if (mode === 2) {
+      return [root, -1, -1, -1, -1, -1];
+    }
+    if (mode === 0) {
+      return [root, root + third, root + 7, root + 12, root + third + 12, root + 19];
+    }
+    return [root, root + third, root + 7, -1, -1, -1];
+  }
+
+  function describePhysicalGesture(state) {
+    const mode = state && typeof state.mode === "number" && state.mode >= 0 && state.mode <= 2 ? state.mode : 1;
+    const modeName = MODE_NAMES_PT[mode];
+    const chord = state && typeof state.chord === "number" && state.chord >= 0 && state.chord <= 6 ? state.chord : -1;
+    const shift = state && typeof state.shift === "number" ? state.shift : 0;
+    const minor = Boolean(state && state.minor);
+
+    if (chord < 0) {
+      return {
+        keyNumber: 0,
+        keyLabel: "Nenhuma tecla",
+        joystickDir: "center",
+        joystickSymbol: "●",
+        joystickLabel: "Joystick no centro",
+        modeName,
+        summary: "Pressione uma das 7 teclas (1 Dó a 7 Si) na placa ou na bancada abaixo.",
+      };
+    }
+
+    const keyNumber = chord + 1;
+    const keyLabel = `Tecla ${keyNumber} · ${CHORD_NAMES_PT[chord]} (${CHORD_LETTERS[chord]})`;
+
+    let joystickDir = "center";
+    let joystickSymbol = "●";
+    let joystickLabel = mode === 2 ? "Centro (nota natural)" : mode === 0 ? "Mova ↑ ↓ para palhetar" : "Centro ou ↑ (maior)";
+
+    if (shift > 0) {
+      joystickDir = "left";
+      joystickSymbol = "←";
+      joystickLabel = "Esquerda (sustenido ♯)";
+    } else if (shift < 0) {
+      joystickDir = "right";
+      joystickSymbol = "→";
+      joystickLabel = "Direita (bemol ♭)";
+    } else if (minor && mode !== 2) {
+      joystickDir = "down";
+      joystickSymbol = "↓";
+      joystickLabel = "Baixo (acorde menor)";
+    } else if (mode === 1) {
+      joystickDir = "up";
+      joystickSymbol = "↑";
+      joystickLabel = "Centro ou cima (maior)";
+    }
+
+    let summary;
+    if (mode === 0) {
+      summary = `Segure a ${keyLabel} e mova o joystick para cima e para baixo para palhetar as 6 cordas${minor ? " (menor)" : ""}.`;
+    } else if (shift > 0) {
+      summary = `Segure a ${keyLabel} com o joystick para a esquerda (sustenido).`;
+    } else if (shift < 0) {
+      summary = `Segure a ${keyLabel} com o joystick para a direita (bemol).`;
+    } else if (minor && mode !== 2) {
+      summary = `Segure a ${keyLabel} com o joystick para baixo (menor).`;
+    } else if (mode === 2) {
+      summary = `Segure a ${keyLabel} no modo Nota (1 voz pura).`;
+    } else {
+      summary = `Segure a ${keyLabel} para soar a tríade maior simultânea (3 notas).`;
+    }
+
+    return {
+      keyNumber,
+      keyLabel,
+      joystickDir,
+      joystickSymbol,
+      joystickLabel,
+      modeName,
+      summary,
+    };
+  }
+
+  function spellForSpeech(text) {
+    return String(text || "")
+      .replace(/♯♯/g, " dobrado sustenido")
+      .replace(/♭♭/g, " dobrado bemol")
+      .replace(/♯/g, " sustenido")
+      .replace(/♭/g, " bemol")
+      .replace(/·/g, ",");
+  }
+
+  function buildSpeechAnnouncement(state, chordText, notesText) {
+    if (!state || state.chord < 0) {
+      return "";
+    }
+    const gesture = describePhysicalGesture(state);
+    const spokenChord = spellForSpeech(chordText);
+    const spokenNotes = notesText && notesText !== "—" ? spellForSpeech(notesText) : "";
+    const notesPart = spokenNotes ? `: ${spokenNotes}.` : ".";
+    return `${spokenChord}, modo ${gesture.modeName}${notesPart} ${gesture.keyLabel}.`;
+  }
+
   const api = {
     BLE_MIDI_SERVICE_UUID,
     BLE_VIEW_SERVICE_UUID,
@@ -75,6 +193,10 @@
     parseFrame,
     formatJingleCommand,
     createLineAssembler,
+    midiToFreqHz,
+    buildChordNotes,
+    describePhysicalGesture,
+    buildSpeechAnnouncement,
   };
 
   if (typeof module !== "undefined" && module.exports) {

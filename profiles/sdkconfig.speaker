@@ -1,14 +1,15 @@
-# Speaker profile: 8-ohm dynamic speaker (with series resistor or external Class-D
-# amplifier such as PAM8403) connected to GPIO 33 (D33 -> GND). Layered on
-# sdkconfig.defaults by scripts/dev.ps1 (speaker-build) into build-speaker\.
+# Speaker profile: 8-ohm dynamic speaker with external amplifier (e.g. PAM8403 + RC filter
+# 2 kOhm + 10 nF) connected to GPIO 33 (D33 -> GND). Layered on sdkconfig.defaults by
+# scripts/dev.ps1 (speaker-build) into build-speaker\.
 #
 # Uses hardware I2S0 Sigma-Delta PDM TX (16-bit PCM @ 32 kHz -> 4.096 MHz 1-bit PDM)
-# with speaker boost (higher gain + smooth soft limiting), natural octave register
-# (octave shift 0 -> C4..B5, where an 8-ohm speaker reproduces fundamentals cleanly)
-# and full volume range up to 127. BLE MIDI and Live View stay enabled.
+# with speaker boost (higher gain + smooth soft limiting), exact 12-TET tuning matching
+# 45cebc45 (just intonation off, octave shift +1 -> C5..B6, peak efficiency of a 40 mm
+# 8-ohm speaker) and full volume range up to 127. Chord mode sounds 3 triad notes
+# simultaneously; Strum mode plays 6 strings sequentially. BLE MIDI and Live View stay enabled.
 CONFIG_SEVENCHORD_AUDIO_PDM_POLY=y
 CONFIG_SEVENCHORD_SPEAKER_BOOST=y
-CONFIG_SEVENCHORD_BUZZER_JUST_INTONATION=y
-CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT=0
+CONFIG_SEVENCHORD_BUZZER_JUST_INTONATION=n
+CONFIG_SEVENCHORD_BUZZER_OCTAVE_SHIFT=1
 CONFIG_SEVENCHORD_VOLUME_INIT=127
 CONFIG_SEVENCHORD_VOLUME_MAX=127

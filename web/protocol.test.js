@@ -76,3 +76,57 @@ test("createLineAssembler reassembles MTU-20 BLE notification chunks safely", ()
 
   asm.reset();
 });
+
+test("midiToFreqHz computes accurate 12-TET frequencies and rejects out-of-range notes", () => {
+  assert.ok(Math.abs(proto.midiToFreqHz(69) - 440) < 1e-6);
+  assert.ok(Math.abs(proto.midiToFreqHz(60) - 261.625565) < 1e-4);
+  assert.ok(Math.abs(proto.midiToFreqHz(72) - 523.251131) < 1e-4);
+  assert.equal(proto.midiToFreqHz(-1), 0);
+  assert.equal(proto.midiToFreqHz(128), 0);
+  assert.equal(proto.midiToFreqHz(NaN), 0);
+});
+
+test("buildChordNotes emits strictly 3 notes in Chord mode, 1 in Note mode, and 6 in Strum mode", () => {
+  assert.deepEqual(proto.buildChordNotes(0, false, 0, 1), [60, 64, 67, -1, -1, -1]);
+  assert.deepEqual(proto.buildChordNotes(0, true, 0, 1), [60, 63, 67, -1, -1, -1]);
+  assert.deepEqual(proto.buildChordNotes(0, false, 1, 1), [61, 65, 68, -1, -1, -1]);
+  assert.deepEqual(proto.buildChordNotes(0, false, -1, 2), [59, -1, -1, -1, -1, -1]);
+  assert.deepEqual(proto.buildChordNotes(0, false, 0, 0), [60, 64, 67, 72, 76, 79]);
+  assert.deepEqual(proto.buildChordNotes(-1, false, 0, 1), [-1, -1, -1, -1, -1, -1]);
+});
+
+test("describePhysicalGesture maps chord, mode, and joystick variation for accessible coaching", () => {
+  const idle = proto.describePhysicalGesture({ mode: 1, chord: -1, shift: 0, minor: 0 });
+  assert.equal(idle.keyNumber, 0);
+  assert.equal(idle.joystickDir, "center");
+
+  const cMinor = proto.describePhysicalGesture({ mode: 1, chord: 0, shift: 0, minor: 1 });
+  assert.equal(cMinor.keyNumber, 1);
+  assert.equal(cMinor.joystickDir, "down");
+  assert.match(cMinor.summary, /Tecla 1/);
+  assert.match(cMinor.summary, /baixo/);
+
+  const fSharp = proto.describePhysicalGesture({ mode: 1, chord: 3, shift: 1, minor: 0 });
+  assert.equal(fSharp.keyNumber, 4);
+  assert.equal(fSharp.joystickDir, "left");
+
+  const bFlat = proto.describePhysicalGesture({ mode: 2, chord: 6, shift: -1, minor: 0 });
+  assert.equal(bFlat.keyNumber, 7);
+  assert.equal(bFlat.joystickDir, "right");
+
+  const strum = proto.describePhysicalGesture({ mode: 0, chord: 4, shift: 0, minor: 0 });
+  assert.equal(strum.keyNumber, 5);
+  assert.match(strum.summary, /palhetar/);
+});
+
+test("buildSpeechAnnouncement spells accidentals in natural Portuguese", () => {
+  const text = proto.buildSpeechAnnouncement(
+    { mode: 1, chord: 0, shift: 1, minor: 0 },
+    "Dó♯ maior",
+    "Dó♯4 · Mi♯4 · Sol♯4",
+  );
+  assert.match(text, /Dó sustenido maior/);
+  assert.match(text, /modo Acorde/);
+  assert.match(text, /Tecla 1/);
+  assert.equal(proto.buildSpeechAnnouncement({ mode: 1, chord: -1 }, "—", "—"), "");
+});

@@ -26,7 +26,7 @@ A ESP32 clássica tem DAC interno fixo nos pinos GPIO 25/26, então `GPIO 33` op
 | Perfil | Arquivo | Comando | Configuração em `D33` |
 | --- | --- | --- | --- |
 | **Padrão (Buzzer passivo)** | `sdkconfig.defaults` | `.\scripts\dev.ps1 build` / `flash -Port COM3` | **LEDC PWM (`45cebc45`)**, 12-TET, duty `8 %` escalado por `CC 7`, `OCTAVE_SHIFT = +1` (C5–B6), passo `40 ms` / `gate = 0 ms`, volume inicial 100 / teto 112 |
-| **Alto-falante `8 Ω / 0,5 W`** | `profiles/sdkconfig.speaker` | `.\scripts\dev.ps1 speaker-build` / `speaker-flash -Port COM3` | **I2S0 PDM polifônico**, `SEVENCHORD_SPEAKER_BOOST=y` (+6 dB com limitador suave), `JUST_INTONATION=y`, `OCTAVE_SHIFT = 0` (C4–B5, registro natural), volume inicial e teto 127 |
+| **Alto-falante `8 Ω / 0,5 W`** | `profiles/sdkconfig.speaker` | `.\scripts\dev.ps1 speaker-build` / `speaker-flash -Port COM3` | **I2S0 PDM polifônico**, `SEVENCHORD_SPEAKER_BOOST=y` (+6 dB com limitador suave), afinação **12-TET pura** (`JUST_INTONATION=n`, igual a `45cebc45`), `OCTAVE_SHIFT = +1` (C5–B6, máxima eficiência acústica do falante de 40 mm), volume inicial e teto 127; **3 notas simultâneas** no Modo Acorde e arpejo exclusivo no Modo Palhetada |
 | **Só-cabo (PC Synth)** | `profiles/sdkconfig.cable` | `.\scripts\dev.ps1 cable-build` / `cable-flash -Port COM3` | BLE desligado, LEDC apenas com bipes de status (música local muda), áudio pelo sintetizador do Windows via `dev.ps1 pc-synth` |
 
 ---
@@ -62,7 +62,7 @@ ESP32 GND ─────────────────┴─────�
 PAM8403 L+ / L- ─────────────────────────────────────► Alto-falante 8 Ω / 0,5 W (usar só 1 canal)
 ```
 
-- **Proteção do falante (`0,5 W`):** comece com o potenciômetro do PAM8403 no mínimo e aumente gradualmente enquanto segura um acorde até atingir volume alto e limpo, sem distorção.
+- **Proteção do falante (`0,5 W`) e redução de ruído de fundo (`1 kHz` USB):** comece com o potenciômetro do PAM8403 no mínimo e ajuste em torno de **15–35 %** (no perfil `speaker` o ganho digital é mais alto, permitindo deixar o potenciômetro mais baixo e derrubar o `"pi"` contínuo do USB). Resistores de `1 kΩ` a `2 kΩ` com capacitor de `10 nF` (`fc ≈ 7,96–15,9 kHz`) funcionam muito bem no filtro RC; ligar o `Power −` do PAM8403 e o `Input G` em **dois pinos `GND` separados da ESP32** (terra em estrela) reduz ainda mais o acoplamento de ruído de alimentação.
 - **Alimentação:** use fonte 5 V / 2 A ou power bank com cabo USB curto para evitar *brown-out* na ESP32 durante picos simultâneos de rádio BLE e áudio; mantenha o detector de *brown-out* sempre ligado.
 
 ---
