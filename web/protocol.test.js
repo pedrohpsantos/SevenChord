@@ -130,3 +130,29 @@ test("buildSpeechAnnouncement spells accidentals in natural Portuguese", () => {
   assert.match(text, /Tecla 1/);
   assert.equal(proto.buildSpeechAnnouncement({ mode: 1, chord: -1 }, "—", "—"), "");
 });
+
+test("evalJingleFrame evaluates all 3 Christmas jingles accurately", () => {
+  // Song 0: Noite Feliz (Note mode, 1 voice)
+  assert.ok(proto.getJingleDurationMs(0) > 15000);
+  const f0 = proto.evalJingleFrame(0, 10);
+  assert.equal(f0.mode, 2);
+  assert.equal(f0.chord, 4); // G
+  assert.deepEqual(f0.notes, [67, -1, -1, -1, -1, -1]);
+
+  // Song 1: Desejamos um Feliz Natal (Chord mode, strictly 3 simultaneous triad notes)
+  const f1 = proto.evalJingleFrame(1, 10);
+  assert.equal(f1.mode, 1);
+  assert.equal(f1.chord, 0); // C major
+  assert.deepEqual(f1.notes, [60, 64, 67, -1, -1, -1]);
+
+  // Song 2: Bate o Sino (Strum mode, progressive 6-string cascade)
+  const f2Start = proto.evalJingleFrame(2, 5);
+  assert.equal(f2Start.mode, 0);
+  assert.deepEqual(f2Start.notes, [60, -1, -1, -1, -1, -1]);
+  const f2Full = proto.evalJingleFrame(2, 130);
+  assert.deepEqual(f2Full.notes, [60, 64, 67, 72, 76, 79]);
+
+  // Past end or invalid song returns null
+  assert.equal(proto.evalJingleFrame(1, proto.getJingleDurationMs(1) + 10), null);
+  assert.equal(proto.evalJingleFrame(9, 0), null);
+});

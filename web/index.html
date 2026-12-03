@@ -15,15 +15,20 @@
     <header class="site-header">
       <div class="brand">
         <span class="mark" aria-hidden="true">Ⅲ</span>
-        <span class="brand-text">SevenChord</span>
+        <div class="brand-copy">
+          <span class="brand-text">SevenChord</span>
+          <span class="brand-tag">Instrumento acessível · ESP32</span>
+        </div>
       </div>
       <div class="connection">
         <span id="status" class="status-pill" role="status" aria-live="polite">
           <span id="status-icon" class="status-icon" aria-hidden="true">◌</span>
           <span id="status-text">Aguardando instrumento</span>
         </span>
-        <button id="connect-usb" type="button" hidden>Conectar USB</button>
-        <button id="connect-ble" type="button" class="btn-ble" hidden>Conectar Bluetooth</button>
+        <div class="conn-actions">
+          <button id="connect-usb" type="button" hidden>Conectar USB</button>
+          <button id="connect-ble" type="button" class="btn-ble" hidden>Conectar Bluetooth</button>
+        </div>
       </div>
     </header>
 
@@ -59,7 +64,7 @@
           <span class="a11y-dot" aria-hidden="true"></span>
           <span>Som no site</span>
         </button>
-        <span id="pref-audio-hint" class="visually-hidden">Reproduz o acorde simultâneo de 3 notas diretamente pelo navegador para praticar mesmo sem a placa.</span>
+        <span id="pref-audio-hint" class="visually-hidden">Reproduz os acordes de 3 notas simultâneas e os jingles diretamente pelo navegador.</span>
 
         <button id="pref-haptics" type="button" class="a11y-btn" aria-pressed="false" hidden>
           <span class="a11y-dot" aria-hidden="true"></span>
@@ -76,7 +81,7 @@
     <main>
       <div class="hero-intro">
         <h1 id="main-title" tabindex="-1">Visor acessível ao vivo</h1>
-        <p class="subtitle" id="source-banner">Toque na placa SevenChord via USB ou Bluetooth, ou pratique abaixo pelo teclado, toque ou leitor de tela.</p>
+        <p class="subtitle" id="source-banner">Toque na placa SevenChord via USB ou Bluetooth, ou pratique acordes e jingles direto no navegador.</p>
       </div>
 
       <div class="readout" aria-label="Leitura musical atual">
@@ -109,25 +114,12 @@
         </section>
       </div>
 
-      <section class="wave-panel" aria-labelledby="wave-heading">
-        <div class="wave-head">
-          <div>
-            <h2 id="wave-heading">Onda sonora visual</h2>
-            <p id="wave-desc" class="muted">A onda se move em tempo real com a frequência das notas ativas (auxílio visual para pessoas surdas ou em ambiente silencioso).</p>
-          </div>
-          <div class="wave-actions">
-            <span id="wave-badge" class="badge">Silêncio</span>
-            <button id="wave-pause" type="button" class="ghost-btn">Pausar onda</button>
-          </div>
-        </div>
-        <div class="wave-canvas-wrap">
-          <canvas id="wave-canvas" width="960" height="108" aria-hidden="true"></canvas>
-        </div>
-      </section>
-
-      <section class="panel" id="instrument-panel" aria-labelledby="panel-title">
+      <section class="panel stage-panel" id="instrument-panel" aria-labelledby="panel-title">
         <div class="heading">
-          <h2 id="panel-title">Notas ativas no teclado</h2>
+          <div>
+            <h2 id="panel-title">Notas ativas no teclado</h2>
+            <p class="muted stage-hint">Cada nota ativa exibe o número do grau (1, 3 ou 5) e o nome — sem depender apenas de cor.</p>
+          </div>
           <div class="heading-meta">
             <span id="notes" class="badge">0 vozes</span>
             <button id="preview-toggle" type="button" class="ghost-btn">Ver violão (6 cordas)</button>
@@ -154,82 +146,108 @@
 
         <div class="legend" id="legend-keys">
           <span id="legend-arp"><i class="swatch-member" aria-hidden="true">◆</i>Nota do acorde</span>
-          <span><i class="swatch-sounding" aria-hidden="true">1·3·5</i>Soando simultaneamente (com grau e nome da nota)</span>
+          <span><i class="swatch-sounding" aria-hidden="true">1·3·5</i>Soando simultaneamente (grau e nome da nota)</span>
         </div>
         <div class="legend" id="legend-guitar" hidden>
           <span><i class="swatch-idle-str" aria-hidden="true">—</i>Corda afinada</span>
           <span><i class="swatch-active-str" aria-hidden="true">▶</i>Corda palhetada vibrando</span>
         </div>
-      </section>
 
-      <section class="strings" aria-labelledby="composition">
-        <h2 id="composition">Notas da tríade (3 vozes simultâneas)</h2>
-        <ol id="strings"></ol>
-      </section>
-
-      <section class="pad-panel" aria-labelledby="pad-heading">
-        <div class="pad-header">
-          <div>
-            <h2 id="pad-heading">Bancada de prática e espelho das 7 teclas</h2>
-            <p id="pad-desc" class="muted">Funciona por toque, mouse ou teclado (teclas 1 a 7, setas e Espaço). Quando a placa conecta, destaca o botão físico pressionado.</p>
+        <div class="wave-strip" aria-labelledby="wave-heading">
+          <div class="wave-head">
+            <div class="wave-title-wrap">
+              <h3 id="wave-heading">Onda sonora visual</h3>
+              <span id="wave-badge" class="badge">Silêncio</span>
+            </div>
+            <button id="wave-pause" type="button" class="ghost-btn">Pausar onda</button>
           </div>
-          <label for="pref-shortcuts" class="toggle-control">
-            <input id="pref-shortcuts" type="checkbox" checked>
-            <span>Atalhos 1–7 / setas</span>
-          </label>
+          <div class="wave-canvas-wrap">
+            <canvas id="wave-canvas" width="960" height="84" aria-hidden="true"></canvas>
+          </div>
         </div>
 
-        <div class="pad-modes" role="group" aria-label="Modo de execução na bancada">
-          <button type="button" class="chip-btn" data-pad-mode="1" aria-pressed="true">Acorde (3 notas)</button>
-          <button type="button" class="chip-btn" data-pad-mode="2" aria-pressed="false">Nota (1 voz)</button>
-          <button type="button" class="chip-btn" data-pad-mode="0" aria-pressed="false">Palhetada (6 cordas)</button>
-        </div>
-
-        <div class="pad-grid" id="pad-chords" role="group" aria-label="Sete graus musicais: Dó a Si">
-          <button type="button" class="pad-key" data-chord="0" aria-pressed="false"><span class="pad-num">1</span><strong>C</strong><small>Dó</small></button>
-          <button type="button" class="pad-key" data-chord="1" aria-pressed="false"><span class="pad-num">2</span><strong>D</strong><small>Ré</small></button>
-          <button type="button" class="pad-key" data-chord="2" aria-pressed="false"><span class="pad-num">3</span><strong>E</strong><small>Mi</small></button>
-          <button type="button" class="pad-key" data-chord="3" aria-pressed="false"><span class="pad-num">4</span><strong>F</strong><small>Fá</small></button>
-          <button type="button" class="pad-key" data-chord="4" aria-pressed="false"><span class="pad-num">5</span><strong>G</strong><small>Sol</small></button>
-          <button type="button" class="pad-key" data-chord="5" aria-pressed="false"><span class="pad-num">6</span><strong>A</strong><small>Lá</small></button>
-          <button type="button" class="pad-key" data-chord="6" aria-pressed="false"><span class="pad-num">7</span><strong>B</strong><small>Si</small></button>
-        </div>
-
-        <div class="pad-modifiers">
-          <div class="pad-vars" role="group" aria-label="Variações do joystick">
-            <button type="button" class="chip-btn" data-var="major" aria-pressed="true">↑ Maior</button>
-            <button type="button" class="chip-btn" data-var="minor" aria-pressed="false">↓ Menor (m)</button>
-            <button type="button" class="chip-btn" data-var="sharp" aria-pressed="false">← Sustenido (♯)</button>
-            <button type="button" class="chip-btn" data-var="flat" aria-pressed="false">→ Bemol (♭)</button>
-          </div>
-          <div class="pad-actions">
-            <button id="pad-strum" type="button" class="action-btn" hidden>Palhetar 6 cordas (Espaço)</button>
-            <button id="pad-clear" type="button" class="ghost-btn">Silenciar</button>
-          </div>
+        <div class="triad-block" aria-labelledby="composition">
+          <h3 id="composition">Notas da tríade (3 vozes simultâneas)</h3>
+          <ol id="strings" class="triad-list"></ol>
         </div>
       </section>
 
-      <section class="jingle-bar" aria-labelledby="jingle-heading">
-        <div class="jingle-info">
-          <h2 id="jingle-heading">Jingles natalinos na placa</h2>
-          <p id="jingle-state" role="status" aria-live="polite">Conecte via USB ou Bluetooth para tocar ou repetir na placa</p>
-        </div>
-        <div class="jingle-controls">
-          <div class="field">
-            <label for="jingle-select">Melodia</label>
-            <select id="jingle-select" disabled>
-              <option value="0">Noite Feliz (Modo Nota)</option>
-              <option value="1">Desejamos um Feliz Natal (Modo Acorde · 3 notas)</option>
-              <option value="2">Bate o Sino (Modo Violão · 6 cordas)</option>
-            </select>
+      <div class="workspace-grid">
+        <section class="pad-panel" aria-labelledby="pad-heading">
+          <div class="pad-header">
+            <div>
+              <h2 id="pad-heading">Bancada de prática e espelho das 7 teclas</h2>
+              <p id="pad-desc" class="muted">Toque por clique, toque ou teclado (1–7, setas e Espaço). Conectado, espelha a placa ao vivo.</p>
+            </div>
+            <label for="pref-shortcuts" class="toggle-control">
+              <input id="pref-shortcuts" type="checkbox" checked>
+              <span>Atalhos 1–7</span>
+            </label>
           </div>
-          <button id="jingle-play" type="button" disabled>Tocar jingle</button>
-          <label for="jingle-repeat" class="toggle-control">
-            <input id="jingle-repeat" type="checkbox" disabled>
-            <span>Repetir em loop</span>
-          </label>
-        </div>
-      </section>
+
+          <div class="pad-modes" role="group" aria-label="Modo de execução na bancada">
+            <button type="button" class="chip-btn" data-pad-mode="1" aria-pressed="true">Acorde (3 notas)</button>
+            <button type="button" class="chip-btn" data-pad-mode="2" aria-pressed="false">Nota (1 voz)</button>
+            <button type="button" class="chip-btn" data-pad-mode="0" aria-pressed="false">Palhetada (6 cordas)</button>
+          </div>
+
+          <div class="pad-grid" id="pad-chords" role="group" aria-label="Sete graus musicais: Dó a Si">
+            <button type="button" class="pad-key" data-chord="0" aria-pressed="false"><span class="pad-num">1</span><strong>C</strong><small>Dó</small></button>
+            <button type="button" class="pad-key" data-chord="1" aria-pressed="false"><span class="pad-num">2</span><strong>D</strong><small>Ré</small></button>
+            <button type="button" class="pad-key" data-chord="2" aria-pressed="false"><span class="pad-num">3</span><strong>E</strong><small>Mi</small></button>
+            <button type="button" class="pad-key" data-chord="3" aria-pressed="false"><span class="pad-num">4</span><strong>F</strong><small>Fá</small></button>
+            <button type="button" class="pad-key" data-chord="4" aria-pressed="false"><span class="pad-num">5</span><strong>G</strong><small>Sol</small></button>
+            <button type="button" class="pad-key" data-chord="5" aria-pressed="false"><span class="pad-num">6</span><strong>A</strong><small>Lá</small></button>
+            <button type="button" class="pad-key" data-chord="6" aria-pressed="false"><span class="pad-num">7</span><strong>B</strong><small>Si</small></button>
+          </div>
+
+          <div class="pad-modifiers">
+            <div class="pad-vars" role="group" aria-label="Variações do joystick">
+              <button type="button" class="chip-btn" data-var="major" aria-pressed="true">↑ Maior</button>
+              <button type="button" class="chip-btn" data-var="minor" aria-pressed="false">↓ Menor (m)</button>
+              <button type="button" class="chip-btn" data-var="sharp" aria-pressed="false">← Sustenido (♯)</button>
+              <button type="button" class="chip-btn" data-var="flat" aria-pressed="false">→ Bemol (♭)</button>
+            </div>
+            <div class="pad-actions">
+              <button id="pad-strum" type="button" class="action-btn" hidden>Palhetar (Espaço)</button>
+              <button id="pad-clear" type="button" class="ghost-btn">Silenciar</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="jingle-bar" aria-labelledby="jingle-heading">
+          <div class="jingle-head">
+            <h2 id="jingle-heading">Jingles natalinos</h2>
+            <span id="jingle-target" class="badge">No site</span>
+          </div>
+          <p id="jingle-state" class="muted" role="status" aria-live="polite">Escolha uma melodia e toque direto no navegador — ou conecte a placa para ouvir na speaker.</p>
+
+          <div class="jingle-controls">
+            <div class="field jingle-select-field">
+              <label for="jingle-select">Melodia</label>
+              <select id="jingle-select">
+                <option value="0">Noite Feliz (Modo Nota)</option>
+                <option value="1" selected>Desejamos um Feliz Natal (Acorde · 3 notas)</option>
+                <option value="2">Bate o Sino (Violão · 6 cordas)</option>
+              </select>
+            </div>
+
+            <div class="jingle-progress-wrap" id="jingle-progress-wrap" hidden>
+              <progress id="jingle-progress" max="100" value="0" aria-label="Progresso do jingle"></progress>
+            </div>
+
+            <div class="jingle-btn-row">
+              <button id="jingle-play" type="button" class="action-btn jingle-play-btn" aria-pressed="false">Tocar jingle</button>
+              <label for="jingle-repeat" class="toggle-control">
+                <input id="jingle-repeat" type="checkbox">
+                <span>Repetir em loop</span>
+              </label>
+            </div>
+          </div>
+
+          <p class="jingle-tip muted">Cada melodia ativa o modo correspondente (Nota, Acorde de 3 vozes ou Violão de 6 cordas). Conectado via USB ou Bluetooth, controla a placa ao vivo.</p>
+        </section>
+      </div>
 
       <section class="guide-section" aria-labelledby="guide-heading">
         <h2 id="guide-heading">Guia rápido de uso e acessibilidade</h2>
@@ -239,7 +257,7 @@
             <div class="details-body">
               <ul>
                 <li><strong>7 teclas de acorde (1 a 7):</strong> Dó (C), Ré (D), Mi (E), Fá (F), Sol (G), Lá (A) e Si (B).</li>
-                <li><strong>Modo Acorde (inicial):</strong> segure uma tecla para soar exatamente <strong>3 notas simultâneas</strong> (ex.: Dó = Dó, Mi e Sol). Incline o joystick para variar: <strong>cima</strong> = maior, <strong>baixo</strong> = menor, <strong>esquerda</strong> = sustenido (♯), <strong>direita</strong> = bemol (♭).</li>
+                <li><strong>Modo Acorde (inicial):</strong> segure uma tecla para soar exatamente <strong>3 notas simultâneas</strong> (ex.: Dó = Dó, Mi e Sol). Incline o joystick: <strong>cima</strong> = maior, <strong>baixo</strong> = menor, <strong>esquerda</strong> = sustenido (♯), <strong>direita</strong> = bemol (♭).</li>
                 <li><strong>Clique curto no joystick:</strong> alterna entre <strong>Acorde (3 notas)</strong> e <strong>Nota (1 voz)</strong>.</li>
                 <li><strong>Clique longo no joystick (≥ 0,7 s):</strong> entra ou sai do <strong>Modo Palhetada (Violão de 6 cordas)</strong>, onde mover o joystick para cima e para baixo rasga as cordas uma a uma.</li>
                 <li><strong>Segurar o joystick (≥ 3 s):</strong> dispara o jingle natalino do modo atual. Botões <strong>−</strong> e <strong>+</strong> ajustam o volume com retorno sonoro proporcional.</li>
@@ -250,11 +268,11 @@
             <summary>Recursos de acessibilidade (WCAG 2.2 AA/AAA) e atalhos de teclado</summary>
             <div class="details-body">
               <ul>
-                <li><strong>Pessoas cegas / leitores de tela:</strong> navegação completa por <kbd>Tab</kbd>, <em>skip link</em> no topo, anúncios <code>aria-live</code> sem repetição excessiva e botão <strong>Voz guia</strong> que narra acordes, notas e teclas em português.</li>
-                <li><strong>Pessoas surdas / baixa audição:</strong> <strong>Onda sonora visual</strong> proporcional às frequências reais, mapa físico <strong>Como tocar na placa</strong>, animação das cordas e <strong>Vibração tátil</strong> opcional em celulares compatíveis.</li>
+                <li><strong>Pessoas cegas / leitores de tela:</strong> navegação por <kbd>Tab</kbd>, <em>skip link</em> no topo, anúncios <code>aria-live</code> com *debounce* e botão <strong>Voz guia</strong> que narra acordes, notas e teclas em português.</li>
+                <li><strong>Pessoas surdas / baixa audição:</strong> <strong>Onda sonora visual</strong> em tempo real, mapa físico <strong>Como tocar na placa</strong>, animação das cordas e <strong>Vibração tátil</strong> opcional em celulares compatíveis.</li>
                 <li><strong>Pessoas mudas / não-verbais:</strong> operação 100 % visual, tátil e por teclado — nenhum comando depende de voz.</li>
-                <li><strong>Daltônicos e baixa visão:</strong> nenhuma informação depende apenas de cor (cada tecla ativa mostra o grau <strong>1, 3 ou 5</strong> e o nome da nota; conexões usam ícones geométricos), além de <strong>Tema Escuro</strong>, <strong>Alto Contraste AAA (≥ 7:1)</strong>, suporte ao <em>Forced Colors</em> do Windows e ampliação de texto até <strong>150 %</strong>.</li>
-                <li><strong>Atalhos na bancada (quando ativados):</strong> <kbd>1</kbd>–<kbd>7</kbd> escolhem Dó–Si · <kbd>↑</kbd> Maior · <kbd>↓</kbd> Menor · <kbd>←</kbd> Sustenido · <kbd>→</kbd> Bemol · <kbd>M</kbd> alterna modo · <kbd>Espaço</kbd> palheta no modo Violão · <kbd>Esc</kbd> silencia.</li>
+                <li><strong>Daltônicos e baixa visão:</strong> nenhuma informação depende só de cor (teclas mostram grau <strong>1, 3 ou 5</strong> e nome da nota; conexões usam ícones geométricos), além de <strong>Tema Escuro</strong>, <strong>Alto Contraste AAA (≥ 7:1)</strong>, suporte a <em>Forced Colors</em> e ampliação de texto até <strong>150 %</strong>.</li>
+                <li><strong>Atalhos na bancada (quando ativados):</strong> <kbd>1</kbd>–<kbd>7</kbd> escolhem Dó–Si · <kbd>↑</kbd> Maior · <kbd>↓</kbd> Menor · <kbd>←</kbd> Sustenido · <kbd>→</kbd> Bemol · <kbd>M</kbd> alterna modo · <kbd>Espaço</kbd> palheta · <kbd>Esc</kbd> silencia.</li>
               </ul>
             </div>
           </details>

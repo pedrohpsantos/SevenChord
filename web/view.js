@@ -220,7 +220,7 @@ function scheduleMusicalAnnouncement(key, message) {
   }, 180);
 }
 
-// Optional Web Audio 3-voice simultaneous synthesizer (exact 12-TET, warm harmonic mix matching sc_mix.c).
+// Optional Web Audio simultaneous synthesizer (exact 12-TET, warm harmonic mix matching sc_mix.c).
 let audioCtx = null;
 let activeOscNodes = [];
 
@@ -239,14 +239,14 @@ function stopBrowserAudio() {
   for (const item of activeOscNodes) {
     try {
       item.gain.gain.cancelScheduledValues(now);
-      item.gain.gain.setTargetAtTime(0.0001, now, 0.03);
-      item.osc.stop(now + 0.14);
+      item.gain.gain.setTargetAtTime(0.0001, now, 0.025);
+      item.osc.stop(now + 0.12);
     } catch { /* Already stopped. */ }
   }
   activeOscNodes = [];
 }
 
-function playBrowserNotes(midiNotes, isStrum) {
+function playBrowserNotes(midiNotes, isStrum, upStroke) {
   if (!prefs.audio) return;
   const ctx = ensureAudioContext();
   if (!ctx) return;
@@ -254,10 +254,11 @@ function playBrowserNotes(midiNotes, isStrum) {
   const valid = midiNotes.filter(n => n >= 0 && n <= 127);
   if (!valid.length) return;
 
+  const ordered = (isStrum && upStroke) ? [...valid].reverse() : valid;
   const now = ctx.currentTime;
-  const perVoice = 0.22 / Math.sqrt(valid.length);
-  valid.forEach((n, idx) => {
-    const start = isStrum ? now + idx * 0.045 : now;
+  const perVoice = 0.22 / Math.sqrt(ordered.length);
+  ordered.forEach((n, idx) => {
+    const start = isStrum ? now + idx * 0.028 : now;
     const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -271,10 +272,10 @@ function playBrowserNotes(midiNotes, isStrum) {
     h2Gain.gain.setValueAtTime(0.18, start);
 
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(perVoice, start + 0.015);
-    gain.gain.exponentialRampToValueAtTime(perVoice * 0.65, start + 0.35);
+    gain.gain.exponentialRampToValueAtTime(perVoice, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(perVoice * 0.65, start + 0.30);
     if (isStrum) {
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.05);
     }
 
     osc.connect(gain);
@@ -285,8 +286,8 @@ function playBrowserNotes(midiNotes, isStrum) {
     osc.start(start);
     osc2.start(start);
     if (isStrum) {
-      osc.stop(start + 1.2);
-      osc2.stop(start + 1.2);
+      osc.stop(start + 1.1);
+      osc2.stop(start + 1.1);
     }
     activeOscNodes.push({ osc, gain }, { osc: osc2, gain });
   });
@@ -310,7 +311,6 @@ function drawWaveFrame(nowMs) {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Subtle centerline and vertical measure ticks.
   ctx.strokeStyle = gridColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -318,8 +318,8 @@ function drawWaveFrame(nowMs) {
   ctx.lineTo(w, h / 2);
   for (let i = 1; i < 8; i++) {
     const x = (w / 8) * i;
-    ctx.moveTo(x, 12);
-    ctx.lineTo(x, h - 12);
+    ctx.moveTo(x, 10);
+    ctx.lineTo(x, h - 10);
   }
   ctx.stroke();
 
@@ -335,12 +335,12 @@ function drawWaveFrame(nowMs) {
 
   const animate = !prefs.wavePaused && !isMotionReduced();
   const phaseShift = animate ? (nowMs / 1000) * 1.8 : 0;
-  const spanSeconds = 0.016; // 16 ms window shows ~4-16 cycles cleanly.
+  const spanSeconds = 0.016;
   const amp = (h * 0.36) / Math.sqrt(waveFreqs.length);
 
   ctx.save();
   ctx.strokeStyle = glowColor;
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 6;
   ctx.beginPath();
   for (let x = 0; x <= w; x += 3) {
     const t = (x / w) * spanSeconds;
@@ -356,7 +356,7 @@ function drawWaveFrame(nowMs) {
   ctx.stroke();
 
   ctx.strokeStyle = lineColor;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.restore();
 }
@@ -386,9 +386,11 @@ function updateWaveLoop() {
 let previewGuitar = false;
 let currentShowGuitar = false;
 let lastLiveState = null;
-let currentJingle = -1;
+let currentBoardJingle = -1;
+let lastSyncedBoardJingle = -1;
 let lastBoardMode = -1;
 let lastChordSignature = "";
+let lastLiveAudioSig = "";
 let activeTransport = null; // null | "bridge" | "usb" | "ble"
 let serialPort = null;
 let bleCmdChar = null;
@@ -403,9 +405,109 @@ const practice = {
   strumTimers: [],
 };
 
+// Browser-native Christmas jingle sequencer (exact mirror of firmware sc_jingle.c).
+const localJingle = {
+  playing: false,
+  song: 1,
+  repeat: false,
+  startMs: 0,
+  lastStepId: -1,
+  timer: null,
+  progress: 0,
+};
+
 function clearPracticeTimers() {
   for (const id of practice.strumTimers) clearTimeout(id);
   practice.strumTimers = [];
+}
+
+function stopLocalJingle(keepPracticeState) {
+  if (localJingle.timer) {
+    clearInterval(localJingle.timer);
+    localJingle.timer = null;
+  }
+  const wasPlaying = localJingle.playing;
+  localJingle.playing = false;
+  localJingle.lastStepId = -1;
+  localJingle.progress = 0;
+  if (wasPlaying) {
+    stopBrowserAudio();
+    if (!keepPracticeState) {
+      practice.active = false;
+      practice.chord = -1;
+      practice.notes = [-1, -1, -1, -1, -1, -1];
+    }
+    if (!lastLiveState) {
+      draw({ status: "waiting" });
+    }
+  }
+}
+
+function tickLocalJingle() {
+  if (!localJingle.playing || lastLiveState) {
+    stopLocalJingle(true);
+    return;
+  }
+  let elapsed = performance.now() - localJingle.startMs;
+  let frame = proto.evalJingleFrame(localJingle.song, elapsed);
+  if (!frame) {
+    if (localJingle.repeat) {
+      localJingle.startMs = performance.now();
+      localJingle.lastStepId = -1;
+      elapsed = 0;
+      frame = proto.evalJingleFrame(localJingle.song, 0);
+    } else {
+      stopLocalJingle(false);
+      announceStatus(`Jingle ${jingleNames[localJingle.song]} concluído`, false);
+      return;
+    }
+  }
+  if (!frame) {
+    stopLocalJingle(false);
+    return;
+  }
+
+  localJingle.progress = Math.round(frame.progress * 100);
+  practice.active = true;
+  practice.mode = frame.mode;
+  practice.chord = frame.chord;
+  practice.minor = frame.minor;
+  practice.shift = frame.shift;
+  practice.notes = frame.notes;
+  previewGuitar = frame.mode === 0;
+
+  const hasSound = frame.notes.some(n => n >= 0);
+  if (!hasSound) {
+    stopBrowserAudio();
+  } else if (frame.stepId !== localJingle.lastStepId) {
+    localJingle.lastStepId = frame.stepId;
+    const playSet = frame.mode === 0 ?
+      proto.buildChordNotes(frame.chord, Boolean(frame.minor), 0, 0) :
+      frame.notes;
+    playBrowserNotes(playSet, frame.mode === 0, frame.up);
+  }
+  draw({ status: "waiting" });
+}
+
+function startLocalJingle(songId) {
+  clearPracticeTimers();
+  stopLocalJingle(true);
+  // Automatically enable site sound on explicit jingle play so the user hears it right away.
+  if (!prefs.audio) {
+    prefs.audio = true;
+    applyPrefs();
+    savePrefs();
+  }
+  ensureAudioContext();
+  localJingle.song = songId;
+  localJingle.repeat = el("jingle-repeat").checked;
+  localJingle.playing = true;
+  localJingle.startMs = performance.now();
+  localJingle.lastStepId = -1;
+  localJingle.progress = 0;
+  tickLocalJingle();
+  localJingle.timer = setInterval(tickLocalJingle, 25);
+  announceStatus(`Tocando ${jingleNames[songId]} no navegador`, false);
 }
 
 function transportLabel() {
@@ -459,15 +561,17 @@ function syncPadButtons(state, isLive) {
   el("pad-strum").hidden = isLive || state.mode !== 0;
   el("pad-clear").disabled = isLive;
   el("pad-desc").textContent = isLive ?
-    "Espelho ao vivo: os botões abaixo acompanham em tempo real o que você toca na placa SevenChord." :
-    "Modo prática: toque por clique, toque ou teclado (1 a 7, setas e Espaço). Ative \"Som no site\" para ouvir os acordes.";
+    "Espelho ao vivo: os botões acompanham em tempo real o que você toca na placa SevenChord." :
+    "Modo prática: toque por clique, toque ou teclado (1–7, setas e Espaço). Ative \"Som no site\" para ouvir.";
 }
 
 function draw(rawState) {
   const isHardwareLive = rawState.status === "live";
   lastLiveState = isHardwareLive ? rawState : null;
+  if (isHardwareLive && localJingle.playing) {
+    stopLocalJingle(true);
+  }
 
-  // Use hardware telemetry when live; otherwise render practice pad state.
   const state = isHardwareLive ? rawState : {
     status: rawState.status,
     mode: practice.mode,
@@ -476,8 +580,8 @@ function draw(rawState) {
     minor: practice.minor,
     pitch: -1,
     notes: practice.active ? practice.notes : [-1, -1, -1, -1, -1, -1],
-    jingle: -1,
-    repeat: 0,
+    jingle: localJingle.playing ? localJingle.song : -1,
+    repeat: localJingle.repeat ? 1 : 0,
   };
 
   const hasMusic = isHardwareLive || practice.active;
@@ -512,6 +616,21 @@ function draw(rawState) {
     return idx >= 0 ? degrees[idx].num : "";
   }
 
+  // Optional browser audio mirror when user explicitly turns on "Som no site" while connected.
+  if (isHardwareLive && prefs.audio) {
+    const liveSig = state.notes.join(",");
+    if (liveSig !== lastLiveAudioSig) {
+      lastLiveAudioSig = liveSig;
+      if (active.size > 0) {
+        playBrowserNotes([...active], false, false);
+      } else {
+        stopBrowserAudio();
+      }
+    }
+  } else if (!isHardwareLive) {
+    lastLiveAudioSig = "";
+  }
+
   // Connection status with icon + text (never color-only: WCAG 1.4.1).
   const statusEl = el("status");
   const statusIcon = el("status-icon");
@@ -524,7 +643,7 @@ function draw(rawState) {
     statusText.textContent = "Instrumento desconectado";
   } else {
     statusIcon.textContent = "◌";
-    statusText.textContent = "Aguardando instrumento (prática liberada)";
+    statusText.textContent = "Modo prática (pronto para tocar)";
   }
   statusEl.classList.toggle("live", isHardwareLive);
   statusEl.classList.toggle("offline", rawState.status === "offline");
@@ -533,7 +652,7 @@ function draw(rawState) {
   const chordShort = selected ? letters[state.chord] + accidental + (state.minor && !single ? "m" : "") : "—";
   const chordLong = selected ?
     roots[state.chord] + accidental + (single ? "" : state.minor ? " menor" : " maior") :
-    isHardwareLive ? "Toque uma tecla na placa" : "Toque uma tecla na bancada abaixo";
+    isHardwareLive ? "Toque uma tecla na placa" : "Toque uma tecla na bancada ou um jingle";
   const activeList = [...active].sort((a, b) => a - b);
   const sounding = activeList.map(note).join(" · ") || "—";
   const freqsText = activeList.length ?
@@ -550,8 +669,10 @@ function draw(rawState) {
     if (prefs.haptics && "vibrate" in navigator) {
       navigator.vibrate(strum ? 16 : 28);
     }
-    const speechMsg = proto.buildSpeechAnnouncement(state, chordLong, sounding);
-    scheduleMusicalAnnouncement(chordSig, speechMsg);
+    if (!localJingle.playing && currentBoardJingle < 0) {
+      const speechMsg = proto.buildSpeechAnnouncement(state, chordLong, sounding);
+      scheduleMusicalAnnouncement(chordSig, speechMsg);
+    }
   } else if (!selected) {
     lastChordSignature = "";
   }
@@ -642,48 +763,72 @@ function draw(rawState) {
 
   syncPadButtons(state, isHardwareLive);
 
-  // Sync jingle controls from live device telemetry.
-  const jingleId = isHardwareLive && typeof state.jingle === "number" ? state.jingle : -1;
-  const repeatOn = isHardwareLive && Boolean(state.repeat);
-  currentJingle = jingleId;
-  if (!isHardwareLive) {
-    lastBoardMode = -1;
-  } else if (jingleId >= 0 && jingleId < jingleNames.length) {
-    el("jingle-select").value = String(jingleId);
-  } else if (state.mode !== lastBoardMode && state.mode >= 0 && state.mode < jingleForMode.length) {
-    el("jingle-select").value = String(jingleForMode[state.mode]);
-    lastBoardMode = state.mode;
-  }
-  const canControl = isHardwareLive && (
+  // Jingle UI: ALWAYS enabled! Controls the real board when connected, or browser synth when offline.
+  const canBoardControl = isHardwareLive && (
     activeTransport === "bridge" ||
     (activeTransport === "usb" && Boolean(serialPort && serialPort.writable)) ||
     (activeTransport === "ble" && Boolean(bleCmdChar))
   );
-  el("jingle-select").disabled = !canControl;
-  el("jingle-play").disabled = !canControl;
-  el("jingle-repeat").disabled = !canControl;
+  const boardJingleId = isHardwareLive && typeof rawState.jingle === "number" ? rawState.jingle : -1;
+  const boardRepeatOn = isHardwareLive && Boolean(rawState.repeat);
+  currentBoardJingle = boardJingleId;
 
-  if (jingleId >= 0) {
+  // Sync dropdown only on real state transitions so heartbeats never fight the user's selection!
+  if (!isHardwareLive) {
+    lastBoardMode = -1;
+    lastSyncedBoardJingle = -1;
+  } else {
+    if (boardJingleId !== lastSyncedBoardJingle) {
+      if (boardJingleId >= 0 && boardJingleId < jingleNames.length) {
+        el("jingle-select").value = String(boardJingleId);
+      }
+      lastSyncedBoardJingle = boardJingleId;
+    } else if (boardJingleId < 0 && rawState.mode !== lastBoardMode &&
+               rawState.mode >= 0 && rawState.mode < jingleForMode.length) {
+      el("jingle-select").value = String(jingleForMode[rawState.mode]);
+      lastBoardMode = rawState.mode;
+    }
+    el("jingle-repeat").checked = boardRepeatOn;
+  }
+
+  const targetBadge = el("jingle-target");
+  targetBadge.textContent = canBoardControl ? "Na placa" : "No site";
+  targetBadge.classList.toggle("active", canBoardControl || localJingle.playing);
+
+  const isPlaying = canBoardControl ? (boardJingleId >= 0) : localJingle.playing;
+  const playingSongId = canBoardControl ? boardJingleId : localJingle.song;
+  const repeatOn = canBoardControl ? boardRepeatOn : el("jingle-repeat").checked;
+
+  el("jingle-select").disabled = false;
+  el("jingle-play").disabled = false;
+  el("jingle-repeat").disabled = false;
+  el("jingle-play").setAttribute("aria-pressed", String(isPlaying));
+  el("jingle-progress-wrap").hidden = !localJingle.playing;
+  el("jingle-progress").value = localJingle.playing ? localJingle.progress : 0;
+
+  if (isPlaying) {
     el("jingle-play").textContent = "Parar jingle";
     el("jingle-play").classList.add("playing");
-    const title = jingleNames[jingleId] || "Jingle";
-    el("jingle-state").textContent = repeatOn ? `Tocando ${title} (repetição ativa)` : `Tocando ${title}`;
+    const title = jingleNames[playingSongId] || "Jingle";
+    const where = canBoardControl ? "na placa" : "no site";
+    el("jingle-state").textContent = repeatOn ?
+      `Tocando ${title} ${where} (repetição ativa)` :
+      `Tocando ${title} ${where}`;
   } else {
     el("jingle-play").textContent = "Tocar jingle";
     el("jingle-play").classList.remove("playing");
     const chosenTitle = jingleNames[Number(el("jingle-select").value)] || "jingle";
-    el("jingle-state").textContent = canControl ?
-      (repeatOn ? `Pronto (${chosenTitle}) · repetição em loop ativada` : `Pronto para tocar ${chosenTitle} na placa`) :
-      "Conecte via USB ou Bluetooth para tocar ou repetir na placa";
-  }
-  if (isHardwareLive) {
-    el("jingle-repeat").checked = repeatOn;
+    const where = canBoardControl ? "na placa" : "direto no navegador";
+    el("jingle-state").textContent = repeatOn ?
+      `Pronto para tocar ${chosenTitle} ${where} (em loop)` :
+      `Pronto para tocar ${chosenTitle} ${where}`;
   }
 }
 
 // Offline Practice Pad interactions.
 function triggerPractice(doStrum) {
   if (lastLiveState) return;
+  stopLocalJingle(true);
   clearPracticeTimers();
   if (practice.chord < 0) {
     practice.active = false;
@@ -696,16 +841,15 @@ function triggerPractice(doStrum) {
   practice.active = true;
 
   if (practice.mode === 0 && doStrum) {
-    // Strum mode: animate 6 strings sequentially like the physical joystick sweep!
     practice.notes = [-1, -1, -1, -1, -1, -1];
     draw({ status: "waiting" });
-    playBrowserNotes(fullNotes, true);
+    playBrowserNotes(fullNotes, true, false);
     fullNotes.forEach((n, idx) => {
       const id = setTimeout(() => {
         if (lastLiveState || !practice.active) return;
         practice.notes[idx] = n;
         draw({ status: "waiting" });
-      }, idx * 55);
+      }, idx * 50);
       practice.strumTimers.push(id);
     });
     return;
@@ -713,12 +857,13 @@ function triggerPractice(doStrum) {
 
   practice.notes = fullNotes;
   draw({ status: "waiting" });
-  playBrowserNotes(fullNotes, practice.mode === 0);
+  playBrowserNotes(fullNotes, practice.mode === 0, false);
 }
 
 document.querySelectorAll("[data-pad-mode]").forEach(btn => {
   btn.addEventListener("click", () => {
     if (lastLiveState) return;
+    stopLocalJingle(true);
     practice.mode = Number(btn.dataset.padMode);
     previewGuitar = practice.mode === 0;
     if (practice.chord >= 0) {
@@ -733,8 +878,7 @@ document.querySelectorAll("[data-pad-mode]").forEach(btn => {
 document.querySelectorAll("[data-chord]").forEach(btn => {
   btn.addEventListener("click", () => {
     if (lastLiveState) return;
-    const c = Number(btn.dataset.chord);
-    practice.chord = c;
+    practice.chord = Number(btn.dataset.chord);
     triggerPractice(practice.mode === 0);
   });
 });
@@ -742,6 +886,7 @@ document.querySelectorAll("[data-chord]").forEach(btn => {
 document.querySelectorAll("[data-var]").forEach(btn => {
   btn.addEventListener("click", () => {
     if (lastLiveState) return;
+    stopLocalJingle(true);
     const v = btn.dataset.var;
     practice.minor = v === "minor" ? 1 : 0;
     practice.shift = v === "sharp" ? 1 : v === "flat" ? -1 : 0;
@@ -762,6 +907,7 @@ el("pad-strum").addEventListener("click", () => {
 
 el("pad-clear").addEventListener("click", () => {
   if (lastLiveState) return;
+  stopLocalJingle(false);
   clearPracticeTimers();
   practice.chord = -1;
   practice.active = false;
@@ -808,6 +954,7 @@ document.addEventListener("keydown", event => {
     if (practice.chord >= 0) triggerPractice(practice.mode === 0);
     else draw({ status: "waiting" });
   } else if (event.key === "m" || event.key === "M") {
+    stopLocalJingle(true);
     practice.mode = (practice.mode + 1) % 3;
     previewGuitar = practice.mode === 0;
     if (practice.chord >= 0) triggerPractice(practice.mode === 0);
@@ -855,7 +1002,7 @@ el("pref-audio").addEventListener("click", () => {
   savePrefs();
   if (prefs.audio) {
     ensureAudioContext();
-    if (practice.active) playBrowserNotes(practice.notes, practice.mode === 0);
+    if (practice.active) playBrowserNotes(practice.notes, practice.mode === 0, false);
   } else {
     stopBrowserAudio();
   }
@@ -901,6 +1048,14 @@ if (mediaReduced.addEventListener) {
 // Local bridge, USB Web Serial, and Web Bluetooth GATT transports.
 const isLocalBridge = document.documentElement.hasAttribute("data-local-bridge");
 
+function hasBoardCommandLink() {
+  return Boolean(lastLiveState) && (
+    activeTransport === "bridge" ||
+    (activeTransport === "usb" && Boolean(serialPort && serialPort.writable)) ||
+    (activeTransport === "ble" && Boolean(bleCmdChar))
+  );
+}
+
 async function sendJingleCommand(action, song, repeat) {
   if (activeTransport === "bridge") {
     const res = await fetch("/jingle", {
@@ -909,7 +1064,7 @@ async function sendJingleCommand(action, song, repeat) {
       body: JSON.stringify({ action, song, repeat }),
     });
     if (!res.ok) {
-      el("jingle-state").textContent = "Não foi possível enviar o comando pela ponte USB.";
+      throw new Error("Bridge jingle command rejected");
     }
     return;
   }
@@ -926,7 +1081,9 @@ async function sendJingleCommand(action, song, repeat) {
     return;
   }
   if (activeTransport === "ble" && bleCmdChar) {
-    if (typeof bleCmdChar.writeValueWithoutResponse === "function") {
+    if (typeof bleCmdChar.writeValueWithResponse === "function") {
+      await bleCmdChar.writeValueWithResponse(bytes);
+    } else if (typeof bleCmdChar.writeValueWithoutResponse === "function") {
       await bleCmdChar.writeValueWithoutResponse(bytes);
     } else {
       await bleCmdChar.writeValue(bytes);
@@ -937,6 +1094,7 @@ async function sendJingleCommand(action, song, repeat) {
 el("preview-toggle").addEventListener("click", () => {
   previewGuitar = !previewGuitar;
   if (!lastLiveState) {
+    stopLocalJingle(true);
     practice.mode = previewGuitar ? 0 : 1;
     setInstrumentView(previewGuitar, false);
     draw({ status: "waiting" });
@@ -946,31 +1104,64 @@ el("preview-toggle").addEventListener("click", () => {
 el("jingle-play").addEventListener("click", async () => {
   const song = Number(el("jingle-select").value) || 0;
   const repeat = el("jingle-repeat").checked;
-  try {
-    if (currentJingle >= 0) {
-      await sendJingleCommand("stop", -1, repeat);
-    } else {
-      await sendJingleCommand("play", song, repeat);
+  if (hasBoardCommandLink()) {
+    try {
+      if (currentBoardJingle >= 0) {
+        await sendJingleCommand("stop", -1, repeat);
+      } else {
+        await sendJingleCommand("play", song, repeat);
+      }
+    } catch {
+      el("jingle-state").textContent = "Falha ao enviar o comando para a placa.";
+      announceStatus("Falha ao enviar o comando de jingle para a placa.", true);
     }
-  } catch {
-    el("jingle-state").textContent = "Falha ao enviar o comando para a placa.";
-    announceStatus("Falha ao enviar o comando de jingle para a placa.", true);
+    return;
+  }
+
+  if (localJingle.playing) {
+    stopLocalJingle(false);
+    announceStatus("Jingle parado", false);
+  } else {
+    startLocalJingle(song);
   }
 });
 
-el("jingle-select").addEventListener("change", () => {
-  if (lastLiveState && currentJingle < 0) {
-    draw(lastLiveState);
+el("jingle-select").addEventListener("change", async () => {
+  const song = Number(el("jingle-select").value) || 0;
+  const repeat = el("jingle-repeat").checked;
+  if (hasBoardCommandLink()) {
+    if (currentBoardJingle >= 0) {
+      // Immediately switch song on the board instead of letting the next heartbeat revert it!
+      try {
+        await sendJingleCommand("play", song, repeat);
+      } catch {
+        el("jingle-state").textContent = "Falha ao trocar o jingle na placa.";
+      }
+    } else if (lastLiveState) {
+      draw(lastLiveState);
+    }
+    return;
+  }
+
+  if (localJingle.playing) {
+    startLocalJingle(song);
+  } else {
+    draw({ status: "waiting" });
   }
 });
 
 el("jingle-repeat").addEventListener("change", async () => {
   const repeat = el("jingle-repeat").checked;
-  try {
-    await sendJingleCommand("repeat", 0, repeat);
-  } catch {
-    el("jingle-state").textContent = "Falha ao atualizar a repetição na placa.";
+  localJingle.repeat = repeat;
+  if (hasBoardCommandLink()) {
+    try {
+      await sendJingleCommand("repeat", 0, repeat);
+    } catch {
+      el("jingle-state").textContent = "Falha ao atualizar a repetição na placa.";
+    }
+    return;
   }
+  draw({ status: "waiting" });
 });
 
 function syncConnectionButtons() {
@@ -1019,6 +1210,7 @@ function startBrowserTransports() {
         opened = true;
         serialPort = port;
         activeTransport = "usb";
+        stopLocalJingle(true);
         stopBrowserAudio();
         syncConnectionButtons();
         await port.setSignals({ dataTerminalReady: false, requestToSend: false });
@@ -1114,6 +1306,7 @@ function startBrowserTransports() {
         bleStateChar = stateChar;
         bleCmdChar = cmdChar;
         activeTransport = "ble";
+        stopLocalJingle(true);
         stopBrowserAudio();
         syncConnectionButtons();
 

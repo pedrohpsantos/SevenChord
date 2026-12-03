@@ -13,6 +13,67 @@
   const CHORD_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
   const MODE_NAMES_PT = ["Palhetada", "Acorde", "Nota"];
 
+  // Exact song scores mirrored from components/sevenchord_core/sc_jingle.c.
+  const JINGLE_CATALOG = [
+    {
+      id: 0,
+      name: "Noite Feliz",
+      mode: 2,
+      unitMs: 175,
+      restMs: 25,
+      // [key (0..6 base, +7 upper octave), beats]
+      steps: [
+        [4, 3], [5, 1], [4, 2], [2, 6],
+        [4, 3], [5, 1], [4, 2], [2, 6],
+        [8, 4], [8, 2], [6, 6],
+        [7, 4], [7, 2], [4, 6],
+        [5, 4], [5, 2], [7, 3], [6, 1], [5, 2],
+        [4, 3], [5, 1], [4, 2], [2, 6],
+        [5, 4], [5, 2], [7, 3], [6, 1], [5, 2],
+        [4, 3], [5, 1], [4, 2], [2, 6],
+        [8, 4], [8, 2], [10, 3], [8, 1], [6, 2],
+        [7, 6], [9, 6],
+        [7, 2], [4, 2], [2, 2], [4, 3], [3, 1], [1, 2], [0, 12],
+      ],
+    },
+    {
+      id: 1,
+      name: "Desejamos um Feliz Natal",
+      mode: 1,
+      unitMs: 240,
+      restMs: 35,
+      // [chord (0..6), minor (0|1), beats]
+      steps: [
+        [0, 0, 2], [0, 0, 1], [3, 0, 2], [3, 0, 1],
+        [1, 0, 2], [1, 0, 1], [4, 0, 2], [4, 0, 1],
+        [2, 1, 2], [2, 1, 1], [5, 1, 2], [3, 0, 1],
+        [4, 0, 3], [0, 0, 3],
+        [0, 0, 2], [0, 0, 1], [4, 0, 2], [4, 0, 1],
+        [5, 1, 2], [5, 1, 1], [4, 0, 2], [4, 0, 1],
+        [0, 0, 2], [3, 0, 1], [1, 0, 1], [4, 0, 2], [0, 0, 6],
+      ],
+    },
+    {
+      id: 2,
+      name: "Bate o Sino",
+      mode: 0,
+      unitMs: 200,
+      restMs: 30,
+      cascadeMs: 22,
+      // [chord (0..6), minor (0|1), up (0=down 0->5, 1=up 5->0), beats]
+      steps: [
+        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
+        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
+        [3, 0, 0, 2], [3, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 2],
+        [1, 0, 0, 2], [1, 0, 1, 2], [4, 0, 0, 2], [4, 0, 1, 2],
+        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
+        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
+        [3, 0, 0, 2], [3, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 2],
+        [4, 0, 0, 2], [4, 0, 0, 2], [0, 0, 0, 6],
+      ],
+    },
+  ];
+
   function parseFrame(line) {
     if (typeof line !== "string") return null;
     const trimmed = line.trim();
@@ -93,6 +154,89 @@
       return [root, root + third, root + 7, root + 12, root + third + 12, root + 19];
     }
     return [root, root + third, root + 7, -1, -1, -1];
+  }
+
+  function getJingleDurationMs(songId) {
+    const song = JINGLE_CATALOG[songId];
+    if (!song) return 0;
+    let total = 0;
+    for (const step of song.steps) {
+      const beats = step[step.length - 1];
+      total += beats * song.unitMs;
+    }
+    return total;
+  }
+
+  function evalJingleFrame(songId, elapsedMs) {
+    const song = JINGLE_CATALOG[songId];
+    if (!song || typeof elapsedMs !== "number" || elapsedMs < 0) return null;
+
+    let remaining = elapsedMs;
+    const totalMs = getJingleDurationMs(songId);
+    for (let i = 0; i < song.steps.length; i++) {
+      const step = song.steps[i];
+      const beats = step[step.length - 1];
+      const dur = beats * song.unitMs;
+      if (remaining < dur) {
+        const progress = totalMs > 0 ? Math.min(1, elapsedMs / totalMs) : 0;
+        const inRest = remaining >= dur - song.restMs;
+
+        if (song.mode === 2) {
+          const key = step[0];
+          const deg = key % 7;
+          const oct = Math.floor(key / 7);
+          const root = 60 + CHORD_OFFSETS[deg] + 12 * oct;
+          return {
+            stepId: i + 1,
+            mode: 2,
+            chord: deg,
+            minor: 0,
+            shift: 0,
+            up: false,
+            notes: inRest ? [-1, -1, -1, -1, -1, -1] : [root, -1, -1, -1, -1, -1],
+            progress,
+          };
+        }
+
+        if (song.mode === 1) {
+          const [chord, minor] = step;
+          return {
+            stepId: i + 1,
+            mode: 1,
+            chord,
+            minor,
+            shift: 0,
+            up: false,
+            notes: inRest ? [-1, -1, -1, -1, -1, -1] : buildChordNotes(chord, Boolean(minor), 0, 1),
+            progress,
+          };
+        }
+
+        const [chord, minor, up] = step;
+        const full = buildChordNotes(chord, Boolean(minor), 0, 0);
+        const notes = [-1, -1, -1, -1, -1, -1];
+        if (!inRest) {
+          for (let s = 0; s < 6; s++) {
+            const order = up ? (5 - s) : s;
+            if (remaining >= order * song.cascadeMs) {
+              notes[s] = full[s];
+            }
+          }
+        }
+        return {
+          stepId: i + 1,
+          mode: 0,
+          chord,
+          minor,
+          shift: 0,
+          up: Boolean(up),
+          notes,
+          progress,
+        };
+      }
+      remaining -= dur;
+    }
+    return null;
   }
 
   function describePhysicalGesture(state) {
@@ -190,11 +334,14 @@
     BLE_VIEW_SERVICE_UUID,
     BLE_VIEW_STATE_UUID,
     BLE_VIEW_CMD_UUID,
+    JINGLE_CATALOG,
     parseFrame,
     formatJingleCommand,
     createLineAssembler,
     midiToFreqHz,
     buildChordNotes,
+    getJingleDurationMs,
+    evalJingleFrame,
     describePhysicalGesture,
     buildSpeechAnnouncement,
   };
