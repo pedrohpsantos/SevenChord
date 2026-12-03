@@ -15,9 +15,9 @@ que depende da placa está marcado e detalhado em `bench-validation.md`.
 | `sc_strum` | filtro IIR inteiro, zona morta, 6 zonas com histerese, direção, rearme na zona morta e velocidade do cruzamento para velocity 1..127 |
 | `sc_engine` | modos STRUM (6 cordas) / BUTTON (tríade simultânea de 3 notas) / NOTE (1 nota), volume 0..127 por passo, Program Change, rastreio de notas ativas, timeout por nota, link up/down |
 | `sc_midi` | mensagens MIDI, codificação e a fila de transmissão `sc_txq` |
-| `sc_mix` | sintetizador polifônico PCM 16 bits @ 32 kHz (6 vozes simultâneas, tabela de onda 256 amostras sem DC, entonação justa `5:4`/`6:5`/`3:2`, envelopes de ataque/soltura, limitador suave, modo `speaker_boost`, canal de status prioritário e curva de frequência/nível para feedback proporcional de volume) |
+| `sc_mix` | sintetizador polifônico PCM 16 bits @ 32 kHz (6 vozes simultâneas de corda dedilhada com tabela dupla `k_wave_pluck` → `k_wave_body` sem DC, decaimento harmônico/dinâmico natural, cauda exponencial suave de ~165 ms, entonação justa `5:4`/`6:5`/`3:2` opcional, limitador suave, modo `speaker_boost`, canal de status prioritário e curva de frequência/nível para feedback proporcional de volume) |
 | `sc_arp` | arpejador monofônico legado (LEDC) com entonação harmônica justa e micro-articulação (`gate_ms`) |
-| `sc_jingle` | 3 jingles natalinos em tempo absoluto por modo — *Noite Feliz* (Nota), *Desejamos um Feliz Natal* (Acorde, tríades de 3 notas) e *Bate o Sino* (Violão, rasgueado de 6 cordas `↓`/`↑`) — mais parser estrito de comandos USB/BLE (`~J` / `~R`) |
+| `sc_jingle` | 3 jingles natalinos em tempo absoluto por modo — *Noite Feliz* (Nota), *All I Want for Christmas Is You* (Acorde, tríades de 3 notas em Sol maior) e *Last Christmas* (Violão, rasgueado acústico de 6 cordas `↓`/`↑` em `C → Am → Dm → G`) — mais parser estrito de comandos USB/BLE (`~J` / `~R`) |
 | `sc_debounce` | debounce por N amostras estáveis |
 | `sc_hit` | detecção de impacto: limiar, janela de pico, período refratário, velocity |
 

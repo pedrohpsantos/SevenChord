@@ -19,26 +19,28 @@ static size_t active_strings(const sc_jingle_frame_t *f)
 static void test_metadata_and_mode_mapping(void)
 {
     CHECK(SC_JINGLE_COUNT == 3u);
+    CHECK(SC_JINGLE_SONG_MERRY_CHORDS == SC_JINGLE_SONG_ALL_I_WANT);
+    CHECK(SC_JINGLE_SONG_JINGLE_STRUM == SC_JINGLE_SONG_LAST_CHRISTMAS);
     CHECK(strcmp(sc_jingle_name(SC_JINGLE_SONG_SILENT_NIGHT), "Noite Feliz") == 0);
-    CHECK(strcmp(sc_jingle_name(SC_JINGLE_SONG_MERRY_CHORDS), "Desejamos um Feliz Natal") == 0);
-    CHECK(strcmp(sc_jingle_name(SC_JINGLE_SONG_JINGLE_STRUM), "Bate o Sino") == 0);
+    CHECK(strcmp(sc_jingle_name(SC_JINGLE_SONG_ALL_I_WANT), "All I Want for Christmas Is You") == 0);
+    CHECK(strcmp(sc_jingle_name(SC_JINGLE_SONG_LAST_CHRISTMAS), "Last Christmas") == 0);
     CHECK(sc_jingle_name(SC_JINGLE_COUNT) == NULL);
 
     CHECK(sc_jingle_style(SC_JINGLE_SONG_SILENT_NIGHT) == SC_JINGLE_STYLE_NOTE);
-    CHECK(sc_jingle_style(SC_JINGLE_SONG_MERRY_CHORDS) == SC_JINGLE_STYLE_CHORD);
-    CHECK(sc_jingle_style(SC_JINGLE_SONG_JINGLE_STRUM) == SC_JINGLE_STYLE_STRUM);
+    CHECK(sc_jingle_style(SC_JINGLE_SONG_ALL_I_WANT) == SC_JINGLE_STYLE_CHORD);
+    CHECK(sc_jingle_style(SC_JINGLE_SONG_LAST_CHRISTMAS) == SC_JINGLE_STYLE_STRUM);
     CHECK(sc_jingle_style(SC_JINGLE_COUNT) == SC_JINGLE_STYLE_NOTE);
 
     CHECK(sc_jingle_song_for_mode(SC_MODE_NOTE) == SC_JINGLE_SONG_SILENT_NIGHT);
-    CHECK(sc_jingle_song_for_mode(SC_MODE_BUTTON) == SC_JINGLE_SONG_MERRY_CHORDS);
-    CHECK(sc_jingle_song_for_mode(SC_MODE_STRUM) == SC_JINGLE_SONG_JINGLE_STRUM);
+    CHECK(sc_jingle_song_for_mode(SC_MODE_BUTTON) == SC_JINGLE_SONG_ALL_I_WANT);
+    CHECK(sc_jingle_song_for_mode(SC_MODE_STRUM) == SC_JINGLE_SONG_LAST_CHRISTMAS);
 }
 
 static void test_note_jingle_silent_night(void)
 {
     /* Musical time is absolute: a late wakeup jumps directly to the current note. */
     CHECK(sc_jingle_at(0, 0) == SC_CHORD_G);
-    CHECK(sc_jingle_at(0, 505) == SC_JINGLE_REST);
+    CHECK(sc_jingle_at(0, 515) == SC_JINGLE_REST);
     CHECK(sc_jingle_at(0, 525) == SC_CHORD_A);
 
     unsigned sounded = 0;
@@ -68,27 +70,28 @@ static void test_note_jingle_silent_night(void)
     CHECK(sc_jingle_key_at(0, UINT32_MAX, &octave) == SC_JINGLE_DONE && octave == 0);
 }
 
-static void test_chord_jingle_merry_christmas(void)
+static void test_chord_jingle_all_i_want(void)
 {
     sc_jingle_frame_t f;
-    /* First chord is C major: strictly 3 simultaneous triad notes (60, 64, 67), never 6. */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_MERRY_CHORDS, 0, &f));
-    CHECK(!f.done && f.style == SC_JINGLE_STYLE_CHORD && f.chord == SC_CHORD_C && f.quality == SC_QUALITY_MAJOR);
+    /* First chord is G major: strictly 3 simultaneous triad notes (67, 71, 74), never 6. */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_ALL_I_WANT, 0, &f));
+    CHECK(!f.done && f.style == SC_JINGLE_STYLE_CHORD && f.chord == SC_CHORD_G && f.quality == SC_QUALITY_MAJOR);
     CHECK(active_strings(&f) == SC_CHORD_TRIAD_SIZE);
-    CHECK(f.notes[0] == 60 && f.notes[1] == 64 && f.notes[2] == 67);
+    CHECK(f.notes[0] == 67 && f.notes[1] == 71 && f.notes[2] == 74);
     CHECK(!f.string_active[3] && !f.string_active[4] && !f.string_active[5]);
 
-    /* Articulation rest at the end of the first chord (2 * 240 - 35 = 445 ms). */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_MERRY_CHORDS, 450, &f));
+    /* Brief 10 ms transition gap at the end of the first chord (4 * 220 - 10 = 870 ms). */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_ALL_I_WANT, 872, &f));
     CHECK(active_strings(&f) == 0);
 
-    /* Walk the entire score: every sounded frame has exactly 3 notes and includes both major and minor chords. */
+    /* Walk the entire score: strictly 3 notes per chord, major + minor (including Cm borrowed iv). */
     bool saw_major = false;
     bool saw_minor = false;
+    bool saw_c_minor = false;
     unsigned rests = 0;
     unsigned time = 0;
-    for (; time < 30000; time += 10) {
-        if (!sc_jingle_eval(SC_JINGLE_SONG_MERRY_CHORDS, time, &f)) {
+    for (; time < 30000; time += 5) {
+        if (!sc_jingle_eval(SC_JINGLE_SONG_ALL_I_WANT, time, &f)) {
             CHECK(f.done && active_strings(&f) == 0);
             break;
         }
@@ -99,38 +102,43 @@ static void test_chord_jingle_merry_christmas(void)
         } else {
             saw_major = saw_major || (f.quality == SC_QUALITY_MAJOR);
             saw_minor = saw_minor || (f.quality == SC_QUALITY_MINOR);
+            if (f.chord == SC_CHORD_C && f.quality == SC_QUALITY_MINOR) {
+                saw_c_minor = true;
+            }
             for (size_t s = 0; s < SC_CHORD_TRIAD_SIZE; ++s) {
                 CHECK(f.notes[s] >= 48 && f.notes[s] <= 96 && f.velocities[s] >= 1 && f.velocities[s] <= 127);
             }
         }
     }
-    CHECK(time >= 8000 && time < 30000 && saw_major && saw_minor && rests > 0);
+    CHECK(time >= 14000 && time < 30000 && saw_major && saw_minor && saw_c_minor && rests > 0);
     unsigned oct = 5;
-    CHECK(sc_jingle_key_at(SC_JINGLE_SONG_MERRY_CHORDS, 0, &oct) == SC_CHORD_C && oct == 0);
+    CHECK(sc_jingle_key_at(SC_JINGLE_SONG_ALL_I_WANT, 0, &oct) == SC_CHORD_G && oct == 0);
 }
 
-static void test_strum_jingle_bate_o_sino(void)
+static void test_strum_jingle_last_christmas(void)
 {
     sc_jingle_frame_t f;
-    /* Down-strum at t=0: string 0 starts first, then cascades 0->5. */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_JINGLE_STRUM, 0, &f));
-    CHECK(!f.done && f.style == SC_JINGLE_STYLE_STRUM && f.chord == SC_CHORD_C);
+    /* Down-strum at t=0: C major, string 0 starts first, then cascades 0->5 (32 ms per string). */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 0, &f));
+    CHECK(!f.done && f.style == SC_JINGLE_STYLE_STRUM && f.chord == SC_CHORD_C && f.quality == SC_QUALITY_MAJOR);
     CHECK(active_strings(&f) == 1 && f.string_active[0] && !f.string_active[5]);
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_JINGLE_STRUM, 120, &f));
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 170, &f));
     CHECK(active_strings(&f) == SC_CHORD_STRING_COUNT);
 
-    /* Up-strum on beat 5 (800 ms into bar 1): string 5 starts first, cascading 5->0. */
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_JINGLE_STRUM, 800, &f));
+    /* Up-strum on beat 5 (4 * 250 = 1000 ms into bar 1): string 5 starts first, cascading 5->0. */
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1000, &f));
     CHECK(active_strings(&f) == 1 && f.string_active[5] && !f.string_active[0]);
-    CHECK(sc_jingle_eval(SC_JINGLE_SONG_JINGLE_STRUM, 920, &f));
+    CHECK(sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, 1170, &f));
     CHECK(active_strings(&f) == SC_CHORD_STRING_COUNT);
 
-    /* Walk the whole score to completion: verify progression, full 6-string sweeps, and rests. */
+    /* Walk the whole score to completion: verify C -> Am -> Dm -> G progression, 6-string sweeps, and rests. */
     bool saw_full_six = false;
     bool saw_rest = false;
+    bool saw_am = false;
+    bool saw_dm = false;
     unsigned time = 0;
-    for (; time < 30000; time += 10) {
-        if (!sc_jingle_eval(SC_JINGLE_SONG_JINGLE_STRUM, time, &f)) {
+    for (; time < 30000; time += 5) {
+        if (!sc_jingle_eval(SC_JINGLE_SONG_LAST_CHRISTMAS, time, &f)) {
             CHECK(f.done && active_strings(&f) == 0);
             break;
         }
@@ -140,13 +148,19 @@ static void test_strum_jingle_bate_o_sino(void)
         } else if (n == 0) {
             saw_rest = true;
         }
+        if (f.chord == SC_CHORD_A && f.quality == SC_QUALITY_MINOR) {
+            saw_am = true;
+        }
+        if (f.chord == SC_CHORD_D && f.quality == SC_QUALITY_MINOR) {
+            saw_dm = true;
+        }
         for (size_t s = 0; s < SC_CHORD_STRING_COUNT; ++s) {
             if (f.string_active[s]) {
                 CHECK(f.notes[s] <= 127 && f.velocities[s] >= 1 && f.velocities[s] <= 127);
             }
         }
     }
-    CHECK(time >= 10000 && time < 30000 && saw_full_six && saw_rest);
+    CHECK(time >= 14000 && time < 30000 && saw_full_six && saw_rest && saw_am && saw_dm);
 
     /* Invalid calls. */
     CHECK(!sc_jingle_eval(0, 0, NULL));
@@ -209,8 +223,8 @@ int main(void)
 {
     test_metadata_and_mode_mapping();
     test_note_jingle_silent_night();
-    test_chord_jingle_merry_christmas();
-    test_strum_jingle_bate_o_sino();
+    test_chord_jingle_all_i_want();
+    test_strum_jingle_last_christmas();
     test_cmd_parser();
     TEST_FINISH();
 }

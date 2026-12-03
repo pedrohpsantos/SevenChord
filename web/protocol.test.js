@@ -139,18 +139,23 @@ test("evalJingleFrame evaluates all 3 Christmas jingles accurately", () => {
   assert.equal(f0.chord, 4); // G
   assert.deepEqual(f0.notes, [67, -1, -1, -1, -1, -1]);
 
-  // Song 1: Desejamos um Feliz Natal (Chord mode, strictly 3 simultaneous triad notes)
+  // Song 1: All I Want for Christmas Is You (Chord mode, G major 3-note simultaneous triad)
   const f1 = proto.evalJingleFrame(1, 10);
   assert.equal(f1.mode, 1);
-  assert.equal(f1.chord, 0); // C major
-  assert.deepEqual(f1.notes, [60, 64, 67, -1, -1, -1]);
+  assert.equal(f1.chord, 4); // G major
+  assert.deepEqual(f1.notes, [67, 71, 74, -1, -1, -1]);
+  assert.ok(f1.velocity > 0 && f1.velocity <= 127);
 
-  // Song 2: Bate o Sino (Strum mode, progressive 6-string cascade)
+  // Song 2: Last Christmas (Strum mode, C -> Am -> Dm -> G progressive 6-string cascade)
   const f2Start = proto.evalJingleFrame(2, 5);
   assert.equal(f2Start.mode, 0);
+  assert.equal(f2Start.chord, 0); // C major
   assert.deepEqual(f2Start.notes, [60, -1, -1, -1, -1, -1]);
-  const f2Full = proto.evalJingleFrame(2, 130);
+  const f2Full = proto.evalJingleFrame(2, 175);
   assert.deepEqual(f2Full.notes, [60, 64, 67, 72, 76, 79]);
+  const f2Am = proto.evalJingleFrame(2, 2200);
+  assert.equal(f2Am.chord, 5); // A minor
+  assert.equal(f2Am.minor, 1);
 
   // Past end or invalid song returns null
   assert.equal(proto.evalJingleFrame(1, proto.getJingleDurationMs(1) + 10), null);

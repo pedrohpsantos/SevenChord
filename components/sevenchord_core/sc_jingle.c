@@ -23,10 +23,10 @@ typedef struct {
     uint8_t velocity;
 } strum_step_t;
 
-#define NOTE_REST_MS 25u
-#define CHORD_REST_MS 35u
-#define STRUM_REST_MS 30u
-#define STRUM_CASCADE_MS 22u
+#define NOTE_REST_MS 15u
+#define CHORD_REST_MS 10u
+#define STRUM_REST_MS 10u
+#define STRUM_CASCADE_MS 32u
 #define NOTE_DEFAULT_VEL 100u
 
 /* Song 0 (Modo Nota): One complete stanza of Silent Night ("Noite Feliz").
@@ -80,86 +80,97 @@ static const note_step_t k_silent_night[] = {
     {SC_CHORD_C, 12},
 };
 
-/* Song 1 (Modo Acorde): "Desejamos um Feliz Natal" (We Wish You a Merry Christmas), 3/4 waltz
- * in simultaneous 3-note triads (major and minor chords). Unit = 240 ms. */
-static const chord_step_t k_merry_chords[] = {
-    /* Estrofe: C -> F -> D -> G -> Em -> Am -> F -> G -> C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 104},
-    {SC_CHORD_E, SC_QUALITY_MINOR, 1, 84},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 2, 104},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 1, 92},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 3, 108},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 3, 112},
-    /* Refrao: C -> G -> Am -> G -> C -> F -> D -> G -> C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 106},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 84},
+/* Song 1 (Modo Acorde): "All I Want for Christmas Is You" in G major, simultaneous 3-note triads
+ * featuring the signature G -> Em -> C -> Cm -> G -> B -> Em -> Cm -> G -> E -> Am -> D -> G
+ * Christmas progression with soft dynamic phrasing. Unit = 220 ms. */
+static const chord_step_t k_all_i_want_chords[] = {
+    /* Intro / Verso: G -> Em -> C -> Cm ("I don't want a lot for Christmas...") */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 4, 102},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 82},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 92},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 4, 98},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 80},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 90},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 104},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 4, 88},
+    {SC_CHORD_C, SC_QUALITY_MINOR, 4, 102},
+    {SC_CHORD_C, SC_QUALITY_MINOR, 4, 86},
+    /* Ponte: G -> B -> Em -> Cm ("I just want you for my own...") */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 3, 104},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 82},
+    {SC_CHORD_B, SC_QUALITY_MAJOR, 3, 100},
+    {SC_CHORD_B, SC_QUALITY_MAJOR, 1, 82},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 3, 98},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 1, 82},
+    {SC_CHORD_C, SC_QUALITY_MINOR, 4, 102},
+    /* Pre-refrao: G -> E -> Am -> D ("Make my wish come true...") */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 3, 104},
+    {SC_CHORD_E, SC_QUALITY_MAJOR, 3, 98},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 3, 96},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 3, 104},
+    /* Refrao: G -> Em -> C -> D -> G ("All I want for Christmas is you!") */
     {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 106},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 2, 104},
-    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 84},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 84},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 1, 96},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 1, 96},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 108},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 6, 114},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 96},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 102},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 2, 106},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 2, 100},
+    {SC_CHORD_E, SC_QUALITY_MINOR, 2, 94},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 2, 102},
+    {SC_CHORD_D, SC_QUALITY_MAJOR, 2, 108},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 8, 112},
 };
 
-/* Song 2 (Modo Palhetada / Violao): "Bate o Sino" (Jingle Bells chorus) in 4/4 acoustic guitar
- * strumming alternating down (0->5) and up (5->0) strokes across all 6 strings. Unit = 200 ms. */
-static const strum_step_t k_jingle_strum[] = {
-    /* Bar 1: C */
+/* Song 2 (Modo Palhetada / Violao): "Last Christmas" in C major (C -> Am -> Dm -> G), smooth 4/4
+ * acoustic guitar campfire strum (D, D, U, D, U) cascading across all 6 strings. Unit = 250 ms. */
+static const strum_step_t k_last_christmas_strum[] = {
+    /* Ciclo 1 - Compasso 1: C ("Last Christmas, I gave you my heart...") */
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 108},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 94},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 78},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 92},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 82},
+    /* Compasso 2: Am ("...but the very next day, you gave it away...") */
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 106},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 92},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 76},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 90},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 80},
+    /* Compasso 3: Dm ("...this year, to save me from tears...") */
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 106},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 92},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 76},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 90},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 80},
+    /* Compasso 4: G ("...I'll give it to someone special") */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 108},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 96},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 1, 80},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 1, 94},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 84},
+    /* Ciclo 2 - Compasso 5: C */
     {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 98},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 84},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 2: C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 98},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 84},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 3: F -> C */
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 0, 2, 112},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 0, 2, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 106},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 4: D -> G */
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 0, 2, 108},
-    {SC_CHORD_D, SC_QUALITY_MAJOR, 1, 2, 86},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 112},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 88},
-    /* Bar 5: C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 98},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 84},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 6: C */
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 110},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 98},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 84},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 7: F -> C */
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 0, 2, 112},
-    {SC_CHORD_F, SC_QUALITY_MAJOR, 0, 2, 96},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 106},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 86},
-    /* Bar 8: G -> C (sustained finish) */
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 112},
-    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 100},
-    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 6, 116},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 2, 96},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 1, 80},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 1, 94},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 1, 2, 84},
+    /* Compasso 6: Am */
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 108},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 2, 94},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 1, 78},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 0, 1, 92},
+    {SC_CHORD_A, SC_QUALITY_MINOR, 1, 2, 82},
+    /* Compasso 7: Dm */
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 108},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 2, 94},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 1, 78},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 0, 1, 92},
+    {SC_CHORD_D, SC_QUALITY_MINOR, 1, 2, 82},
+    /* Compasso 8: G -> C (final sustentado suave) */
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 110},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 98},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 1, 2, 86},
+    {SC_CHORD_G, SC_QUALITY_MAJOR, 0, 2, 102},
+    {SC_CHORD_C, SC_QUALITY_MAJOR, 0, 6, 112},
 };
 
 static const struct {
@@ -168,8 +179,8 @@ static const struct {
     unsigned unit_ms;
 } k_songs[SC_JINGLE_COUNT] = {
     {"Noite Feliz", SC_JINGLE_STYLE_NOTE, 175u},
-    {"Desejamos um Feliz Natal", SC_JINGLE_STYLE_CHORD, 240u},
-    {"Bate o Sino", SC_JINGLE_STYLE_STRUM, 200u},
+    {"All I Want for Christmas Is You", SC_JINGLE_STYLE_CHORD, 220u},
+    {"Last Christmas", SC_JINGLE_STYLE_STRUM, 250u},
 };
 
 static void reset_frame(sc_jingle_frame_t *out, sc_jingle_style_t style, bool done)
@@ -212,10 +223,10 @@ static bool eval_note_song(uint32_t elapsed_ms, sc_jingle_frame_t *out)
 
 static bool eval_chord_song(uint32_t elapsed_ms, sc_jingle_frame_t *out)
 {
-    const size_t count = sizeof(k_merry_chords) / sizeof(k_merry_chords[0]);
-    const unsigned unit_ms = k_songs[SC_JINGLE_SONG_MERRY_CHORDS].unit_ms;
+    const size_t count = sizeof(k_all_i_want_chords) / sizeof(k_all_i_want_chords[0]);
+    const unsigned unit_ms = k_songs[SC_JINGLE_SONG_ALL_I_WANT].unit_ms;
     for (size_t i = 0; i < count; ++i) {
-        const chord_step_t step = k_merry_chords[i];
+        const chord_step_t step = k_all_i_want_chords[i];
         const unsigned duration = unit_ms * step.beats;
         if (elapsed_ms < duration) {
             out->step_id = (uint32_t)(i + 1u);
@@ -241,10 +252,10 @@ static bool eval_chord_song(uint32_t elapsed_ms, sc_jingle_frame_t *out)
 
 static bool eval_strum_song(uint32_t elapsed_ms, sc_jingle_frame_t *out)
 {
-    const size_t count = sizeof(k_jingle_strum) / sizeof(k_jingle_strum[0]);
-    const unsigned unit_ms = k_songs[SC_JINGLE_SONG_JINGLE_STRUM].unit_ms;
+    const size_t count = sizeof(k_last_christmas_strum) / sizeof(k_last_christmas_strum[0]);
+    const unsigned unit_ms = k_songs[SC_JINGLE_SONG_LAST_CHRISTMAS].unit_ms;
     for (size_t i = 0; i < count; ++i) {
-        const strum_step_t step = k_jingle_strum[i];
+        const strum_step_t step = k_last_christmas_strum[i];
         const unsigned duration = unit_ms * step.beats;
         if (elapsed_ms < duration) {
             out->step_id = (uint32_t)(i + 1u);
@@ -283,7 +294,7 @@ bool sc_jingle_eval(unsigned song, uint32_t elapsed_ms, sc_jingle_frame_t *out)
     reset_frame(out, k_songs[song].style, false);
     switch (song) {
     case SC_JINGLE_SONG_SILENT_NIGHT: return eval_note_song(elapsed_ms, out);
-    case SC_JINGLE_SONG_MERRY_CHORDS: return eval_chord_song(elapsed_ms, out);
+    case SC_JINGLE_SONG_ALL_I_WANT: return eval_chord_song(elapsed_ms, out);
     default: return eval_strum_song(elapsed_ms, out);
     }
 }
@@ -300,8 +311,8 @@ unsigned sc_jingle_song_for_mode(sc_mode_t mode)
 {
     switch (mode) {
     case SC_MODE_NOTE: return SC_JINGLE_SONG_SILENT_NIGHT;
-    case SC_MODE_STRUM: return SC_JINGLE_SONG_JINGLE_STRUM;
-    default: return SC_JINGLE_SONG_MERRY_CHORDS;
+    case SC_MODE_STRUM: return SC_JINGLE_SONG_LAST_CHRISTMAS;
+    default: return SC_JINGLE_SONG_ALL_I_WANT;
     }
 }
 

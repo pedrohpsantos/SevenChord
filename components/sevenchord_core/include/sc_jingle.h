@@ -16,9 +16,11 @@ extern "C" {
 #define SC_JINGLE_DONE (-2)
 
 typedef enum {
-    SC_JINGLE_SONG_SILENT_NIGHT = 0, /**< Note mode: Noite Feliz (monophonic melody). */
-    SC_JINGLE_SONG_MERRY_CHORDS = 1, /**< Chord mode: Desejamos um Feliz Natal (3-note simultaneous triads). */
-    SC_JINGLE_SONG_JINGLE_STRUM = 2, /**< Strum mode: Bate o Sino (6-string acoustic guitar strumming). */
+    SC_JINGLE_SONG_SILENT_NIGHT = 0,   /**< Note mode: Noite Feliz (monophonic melody). */
+    SC_JINGLE_SONG_ALL_I_WANT = 1,     /**< Chord mode: All I Want for Christmas Is You (3-note simultaneous triads). */
+    SC_JINGLE_SONG_LAST_CHRISTMAS = 2, /**< Strum mode: Last Christmas (6-string acoustic guitar strumming). */
+    SC_JINGLE_SONG_MERRY_CHORDS = 1,   /**< Backward-compatible alias for song 1 (Chord mode). */
+    SC_JINGLE_SONG_JINGLE_STRUM = 2,   /**< Backward-compatible alias for song 2 (Strum mode). */
 } sc_jingle_song_t;
 
 typedef enum {

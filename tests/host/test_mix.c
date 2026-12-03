@@ -58,9 +58,9 @@ static void test_simultaneous_major_and_minor_chords(void)
     CHECK(sc_mix_active_count(&m) == 3u);
     CHECK(sc_mix_is_active(&m));
 
-    /* Warm up past 4 ms attack, then capture 4096 samples (~128 ms) of steady state. */
-    int16_t warmup[256];
-    sc_mix_render(&m, warmup, 256u);
+    /* Warm up past 7 ms attack, then capture 4096 samples (~128 ms) of steady state. */
+    int16_t warmup[512];
+    sc_mix_render(&m, warmup, 512u);
     int16_t buf[4096];
     sc_mix_render(&m, buf, 4096u);
 
@@ -82,11 +82,11 @@ static void test_simultaneous_major_and_minor_chords(void)
     CHECK(mag_e > 10.0 * mag_d);
     CHECK(mag_g > 10.0 * mag_d);
 
-    /* Switch to C minor (60, 63, 67) and verify Eb5 (6:5) replaces E5. */
+    /* Switch to C minor (60, 63, 67) and verify Eb5 (6:5) replaces E5 after smooth ~165 ms tail. */
     sc_mix_note_off(&m, 64u);
     sc_mix_note_on(&m, 63u, 100u);
-    int16_t settle[1024];
-    sc_mix_render(&m, settle, 1024u);
+    static int16_t settle[6144];
+    sc_mix_render(&m, settle, 6144u);
     sc_mix_render(&m, buf, 4096u);
     const double f_eb5_ji = f_c5 * 6.0 / 5.0;
     CHECK(goertzel_mag(buf, 4096u, 32000u, f_eb5_ji) > 1500.0);
@@ -101,7 +101,7 @@ static void test_simultaneous_major_and_minor_chords(void)
     sc_mix_note_on(&m, 62u, 100u);
     sc_mix_note_on(&m, 66u, 100u);
     sc_mix_note_on(&m, 69u, 100u);
-    sc_mix_render(&m, settle, 1024u);
+    sc_mix_render(&m, settle, 6144u);
     static int16_t long_buf[16384];
     sc_mix_render(&m, long_buf, 16384u);
     const double f_d5 = (double)sc_midi_note_freq_hz(62u) * 2.0;
@@ -181,11 +181,16 @@ static void test_release_mute_volume_and_status_override(void)
     sc_mix_render(&m, buf, 512u);
     CHECK(rms_of(buf, 512u) > 500.0);
 
-    /* Velocity 0 releases a note; all_notes_off releases the rest smoothly to silence. */
+    /* Velocity 0 releases a note; all_notes_off glides smoothly (~165 ms acoustic tail) to silence. */
     sc_mix_note_on(&m, 60u, 0u);
     sc_mix_all_notes_off(&m);
     CHECK(sc_mix_active_count(&m) == 0u);
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 2; k++) {
+        sc_mix_render(&m, buf, 512u);
+    }
+    CHECK(sc_mix_is_active(&m));
+    CHECK(rms_of(buf, 512u) > 100.0);
+    for (int k = 0; k < 14; k++) {
         sc_mix_render(&m, buf, 512u);
     }
     CHECK(!sc_mix_is_active(&m));
@@ -300,11 +305,46 @@ static void test_defensive_edges(void)
     CHECK(sc_mix_active_count(&m) == 6u);
 }
 
+static void test_plucked_string_timbre_and_decay(void)
+{
+    sc_mix_t m;
+    sc_mix_init(&m, 32000u);
+    sc_mix_set_just_intonation(&m, false);
+    sc_mix_note_on(&m, 60u, 112u); /* C4 = 261.63 Hz */
+
+    int16_t warmup[256];
+    sc_mix_render(&m, warmup, 256u); /* 8 ms: right on initial string pluck */
+    int16_t early[1024];
+    sc_mix_render(&m, early, 1024u); /* 8..40 ms: bright string transient */
+
+    /* Let string settle ~600 ms into warm wooden sustain body. */
+    int16_t skip[2048];
+    for (int k = 0; k < 10; k++) {
+        sc_mix_render(&m, skip, 2048u);
+    }
+    int16_t late[1024];
+    sc_mix_render(&m, late, 1024u);
+
+    const double f1 = (double)sc_midi_note_freq_hz(60u);
+    const double early_h1 = goertzel_mag(early, 1024u, 32000u, f1);
+    const double early_h3 = goertzel_mag(early, 1024u, 32000u, f1 * 3.0);
+    const double late_h1 = goertzel_mag(late, 1024u, 32000u, f1);
+    const double late_h3 = goertzel_mag(late, 1024u, 32000u, f1 * 3.0);
+
+    /* Bright pluck decays into warm body (3rd-harmonic ratio drops sharply), and amplitude
+     * relaxes naturally from pluck peak to singing sustain while staying clearly audible. */
+    CHECK(early_h1 > 1000.0 && late_h1 > 1000.0);
+    CHECK((early_h3 / early_h1) > 2.0 * (late_h3 / late_h1));
+    CHECK(rms_of(early, 1024u) > rms_of(late, 1024u) * 1.15);
+    CHECK(rms_of(late, 1024u) > rms_of(early, 1024u) * 0.45);
+}
+
 int main(void)
 {
     test_simultaneous_major_and_minor_chords();
     test_six_string_polyphony_and_soft_limiter();
     test_release_mute_volume_and_status_override();
+    test_plucked_string_timbre_and_decay();
     test_defensive_edges();
     if (failures > 0) {
         fprintf(stderr, "%d failure(s)\n", failures);

@@ -28,6 +28,8 @@ typedef struct {
     uint8_t velocity;
     bool held;
     uint16_t env;
+    uint16_t pluck_env;
+    uint16_t bright_env;
     uint32_t phase;
     uint32_t inc;
 } sc_mix_voice_t;

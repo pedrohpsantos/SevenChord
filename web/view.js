@@ -8,7 +8,7 @@ const flat = ["Dó", "Ré♭", "Ré", "Mi♭", "Mi", "Fá", "Sol♭", "Sol", "L�
 const roots = ["Dó", "Ré", "Mi", "Fá", "Sol", "Lá", "Si"];
 const letters = ["C", "D", "E", "F", "G", "A", "B"];
 const modes = ["Palhetada", "Acorde", "Nota"];
-const jingleNames = ["Noite Feliz", "Desejamos um Feliz Natal", "Bate o Sino"];
+const jingleNames = ["Noite Feliz", "All I Want for Christmas Is You", "Last Christmas"];
 const jingleForMode = [2, 1, 0];
 const degrees = [
   { num: "1", title: "1 · Fundamental" },
@@ -220,76 +220,157 @@ function scheduleMusicalAnnouncement(key, message) {
   }, 180);
 }
 
-// Optional Web Audio simultaneous synthesizer (exact 12-TET, warm harmonic mix matching sc_mix.c).
+// Optional Web Audio acoustic plucked-string synthesizer (12-TET, dynamic filter + wooden body).
 let audioCtx = null;
-let activeOscNodes = [];
+let audioMasterBus = null;
+let pluckNoiseBuffer = null;
+let activeVoices = [];
 
 function ensureAudioContext() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!audioCtx) audioCtx = new AudioCtx();
+  if (!audioCtx) {
+    audioCtx = new AudioCtx();
+    // Wooden acoustic guitar body resonance + warm high-frequency smoothing.
+    const body = audioCtx.createBiquadFilter();
+    body.type = "peaking";
+    body.frequency.value = 230;
+    body.Q.value = 1.1;
+    body.gain.value = 3.5;
+
+    const warmth = audioCtx.createBiquadFilter();
+    warmth.type = "lowpass";
+    warmth.frequency.value = 4600;
+    warmth.Q.value = 0.7;
+
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.92;
+
+    body.connect(warmth);
+    warmth.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+    audioMasterBus = body;
+
+    // 22 ms soft exponential pluck transient buffer (tactile finger/pick attack on strings).
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.022));
+    pluckNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = pluckNoiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
   if (audioCtx.state === "suspended") {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
 
-function stopBrowserAudio() {
+function stopBrowserAudio(releaseTau) {
   const now = audioCtx ? audioCtx.currentTime : 0;
-  for (const item of activeOscNodes) {
+  const tau = typeof releaseTau === "number" ? releaseTau : 0.095;
+  const stopAfter = Math.max(0.18, tau * 3.6);
+  for (const voice of activeVoices) {
     try {
-      item.gain.gain.cancelScheduledValues(now);
-      item.gain.gain.setTargetAtTime(0.0001, now, 0.025);
-      item.osc.stop(now + 0.12);
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime(0.0001, now, tau);
+      for (const node of voice.nodes) {
+        try {
+          node.stop(now + stopAfter);
+        } catch { /* Already scheduled or stopped. */ }
+      }
     } catch { /* Already stopped. */ }
   }
-  activeOscNodes = [];
+  activeVoices = [];
 }
 
-function playBrowserNotes(midiNotes, isStrum, upStroke) {
+function playBrowserNotes(midiNotes, isStrum, upStroke, velocity) {
   if (!prefs.audio) return;
   const ctx = ensureAudioContext();
-  if (!ctx) return;
-  stopBrowserAudio();
+  if (!ctx || !audioMasterBus) return;
+  stopBrowserAudio(isStrum ? 0.11 : 0.09);
   const valid = midiNotes.filter(n => n >= 0 && n <= 127);
   if (!valid.length) return;
 
   const ordered = (isStrum && upStroke) ? [...valid].reverse() : valid;
+  const velNorm = Math.min(1, Math.max(0.35, (typeof velocity === "number" ? velocity : 100) / 115));
   const now = ctx.currentTime;
-  const perVoice = 0.22 / Math.sqrt(ordered.length);
+  const perVoice = (0.28 / Math.sqrt(ordered.length)) * velNorm;
+
   ordered.forEach((n, idx) => {
-    const start = isStrum ? now + idx * 0.028 : now;
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const spread = isStrum ? 0.032 : 0.004;
+    const start = now + idx * spread;
     const freq = proto.midiToFreqHz(n);
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, start);
-    osc2.type = "triangle";
-    osc2.frequency.setValueAtTime(freq * 2, start);
+    if (!freq) return;
 
-    const h2Gain = ctx.createGain();
-    h2Gain.gain.setValueAtTime(0.18, start);
+    // Plucked acoustic string core: warm triangle + subtle sawtooth harmonics into dynamic lowpass.
+    const oscBody = ctx.createOscillator();
+    const oscHarm = ctx.createOscillator();
+    const harmMix = ctx.createGain();
+    const stringFilter = ctx.createBiquadFilter();
+    const amp = ctx.createGain();
 
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(perVoice, start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(perVoice * 0.65, start + 0.30);
+    const detuneCents = (idx - (ordered.length - 1) / 2) * 1.3;
+    oscBody.type = "triangle";
+    oscBody.frequency.setValueAtTime(freq, start);
+    oscBody.detune.setValueAtTime(detuneCents, start);
+
+    oscHarm.type = "sawtooth";
+    oscHarm.frequency.setValueAtTime(freq, start);
+    oscHarm.detune.setValueAtTime(-detuneCents, start);
+    harmMix.gain.setValueAtTime(0.24, start);
+
+    // Dynamic string brightness: bright pluck onset damping naturally into woody resonance.
+    const brightPeak = Math.min(5000, freq * (4.6 + 3.0 * velNorm));
+    const warmTail = Math.min(1350, Math.max(420, freq * 1.95));
+    stringFilter.type = "lowpass";
+    stringFilter.Q.setValueAtTime(1.25, start);
+    stringFilter.frequency.setValueAtTime(brightPeak, start);
+    stringFilter.frequency.exponentialRampToValueAtTime(warmTail, start + 0.45);
+
+    // Natural plucked-string amplitude curve (silky 9 ms attack + organic acoustic decay).
+    amp.gain.setValueAtTime(0.0001, start);
+    amp.gain.linearRampToValueAtTime(perVoice, start + 0.009);
+    amp.gain.exponentialRampToValueAtTime(perVoice * 0.56, start + 0.48);
     if (isStrum) {
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.05);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + 1.45);
+    } else {
+      amp.gain.exponentialRampToValueAtTime(perVoice * 0.42, start + 1.4);
     }
 
-    osc.connect(gain);
-    osc2.connect(h2Gain);
-    h2Gain.connect(gain);
-    gain.connect(ctx.destination);
+    oscBody.connect(stringFilter);
+    oscHarm.connect(harmMix);
+    harmMix.connect(stringFilter);
+    stringFilter.connect(amp);
+    amp.connect(audioMasterBus);
 
-    osc.start(start);
-    osc2.start(start);
-    if (isStrum) {
-      osc.stop(start + 1.1);
-      osc2.stop(start + 1.1);
+    const nodes = [oscBody, oscHarm];
+
+    // Subtle acoustic finger/pick pluck transient for real string attack feel.
+    if (pluckNoiseBuffer) {
+      const pluckSrc = ctx.createBufferSource();
+      pluckSrc.buffer = pluckNoiseBuffer;
+      const pluckBand = ctx.createBiquadFilter();
+      pluckBand.type = "bandpass";
+      pluckBand.frequency.setValueAtTime(Math.min(2600, Math.max(850, freq * 2.3)), start);
+      pluckBand.Q.setValueAtTime(1.8, start);
+      const pluckGain = ctx.createGain();
+      pluckGain.gain.setValueAtTime(perVoice * 0.18, start);
+      pluckGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.022);
+      pluckSrc.connect(pluckBand);
+      pluckBand.connect(pluckGain);
+      pluckGain.connect(audioMasterBus);
+      pluckSrc.start(start);
+      nodes.push(pluckSrc);
     }
-    activeOscNodes.push({ osc, gain }, { osc: osc2, gain });
+
+    oscBody.start(start);
+    oscHarm.start(start);
+    if (isStrum) {
+      oscBody.stop(start + 1.5);
+      oscHarm.stop(start + 1.5);
+    }
+    activeVoices.push({ nodes, gain: amp });
   });
 }
 
@@ -477,14 +558,13 @@ function tickLocalJingle() {
   previewGuitar = frame.mode === 0;
 
   const hasSound = frame.notes.some(n => n >= 0);
-  if (!hasSound) {
-    stopBrowserAudio();
-  } else if (frame.stepId !== localJingle.lastStepId) {
+  // Let strings crossfade seamlessly across the brief 10-15 ms visual step gap instead of chopping!
+  if (hasSound && frame.stepId !== localJingle.lastStepId) {
     localJingle.lastStepId = frame.stepId;
     const playSet = frame.mode === 0 ?
       proto.buildChordNotes(frame.chord, Boolean(frame.minor), 0, 0) :
       frame.notes;
-    playBrowserNotes(playSet, frame.mode === 0, frame.up);
+    playBrowserNotes(playSet, frame.mode === 0, frame.up, frame.velocity);
   }
   draw({ status: "waiting" });
 }

@@ -20,7 +20,7 @@
       name: "Noite Feliz",
       mode: 2,
       unitMs: 175,
-      restMs: 25,
+      restMs: 15,
       // [key (0..6 base, +7 upper octave), beats]
       steps: [
         [4, 3], [5, 1], [4, 2], [2, 6],
@@ -38,38 +38,44 @@
     },
     {
       id: 1,
-      name: "Desejamos um Feliz Natal",
+      name: "All I Want for Christmas Is You",
       mode: 1,
-      unitMs: 240,
-      restMs: 35,
-      // [chord (0..6), minor (0|1), beats]
+      unitMs: 220,
+      restMs: 10,
+      // [chord (0..6), minor (0|1), beats, velocity]
       steps: [
-        [0, 0, 2], [0, 0, 1], [3, 0, 2], [3, 0, 1],
-        [1, 0, 2], [1, 0, 1], [4, 0, 2], [4, 0, 1],
-        [2, 1, 2], [2, 1, 1], [5, 1, 2], [3, 0, 1],
-        [4, 0, 3], [0, 0, 3],
-        [0, 0, 2], [0, 0, 1], [4, 0, 2], [4, 0, 1],
-        [5, 1, 2], [5, 1, 1], [4, 0, 2], [4, 0, 1],
-        [0, 0, 2], [3, 0, 1], [1, 0, 1], [4, 0, 2], [0, 0, 6],
+        [4, 0, 4, 102], [4, 0, 2, 82], [4, 0, 2, 92],
+        [2, 1, 4, 98], [2, 1, 2, 80], [2, 1, 2, 90],
+        [0, 0, 4, 104], [0, 0, 4, 88],
+        [0, 1, 4, 102], [0, 1, 4, 86],
+        [4, 0, 3, 104], [4, 0, 1, 82],
+        [6, 0, 3, 100], [6, 0, 1, 82],
+        [2, 1, 3, 98], [2, 1, 1, 82],
+        [0, 1, 4, 102],
+        [4, 0, 3, 104], [2, 0, 3, 98], [5, 1, 3, 96], [1, 0, 3, 104],
+        [4, 0, 2, 106], [2, 1, 2, 96], [0, 0, 2, 102], [1, 0, 2, 106],
+        [4, 0, 2, 100], [2, 1, 2, 94], [0, 0, 2, 102], [1, 0, 2, 108],
+        [4, 0, 8, 112],
       ],
     },
     {
       id: 2,
-      name: "Bate o Sino",
+      name: "Last Christmas",
       mode: 0,
-      unitMs: 200,
-      restMs: 30,
-      cascadeMs: 22,
-      // [chord (0..6), minor (0|1), up (0=down 0->5, 1=up 5->0), beats]
+      unitMs: 250,
+      restMs: 10,
+      cascadeMs: 32,
+      // [chord (0..6), minor (0|1), up (0=down 0->5, 1=up 5->0), beats, velocity]
       steps: [
-        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
-        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
-        [3, 0, 0, 2], [3, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 2],
-        [1, 0, 0, 2], [1, 0, 1, 2], [4, 0, 0, 2], [4, 0, 1, 2],
-        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
-        [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 1, 2],
-        [3, 0, 0, 2], [3, 0, 0, 2], [0, 0, 0, 2], [0, 0, 1, 2],
-        [4, 0, 0, 2], [4, 0, 0, 2], [0, 0, 0, 6],
+        [0, 0, 0, 2, 108], [0, 0, 0, 2, 94], [0, 0, 1, 1, 78], [0, 0, 0, 1, 92], [0, 0, 1, 2, 82],
+        [5, 1, 0, 2, 106], [5, 1, 0, 2, 92], [5, 1, 1, 1, 76], [5, 1, 0, 1, 90], [5, 1, 1, 2, 80],
+        [1, 1, 0, 2, 106], [1, 1, 0, 2, 92], [1, 1, 1, 1, 76], [1, 1, 0, 1, 90], [1, 1, 1, 2, 80],
+        [4, 0, 0, 2, 108], [4, 0, 0, 2, 96], [4, 0, 1, 1, 80], [4, 0, 0, 1, 94], [4, 0, 1, 2, 84],
+        [0, 0, 0, 2, 110], [0, 0, 0, 2, 96], [0, 0, 1, 1, 80], [0, 0, 0, 1, 94], [0, 0, 1, 2, 84],
+        [5, 1, 0, 2, 108], [5, 1, 0, 2, 94], [5, 1, 1, 1, 78], [5, 1, 0, 1, 92], [5, 1, 1, 2, 82],
+        [1, 1, 0, 2, 108], [1, 1, 0, 2, 94], [1, 1, 1, 1, 78], [1, 1, 0, 1, 92], [1, 1, 1, 2, 82],
+        [4, 0, 0, 2, 110], [4, 0, 0, 2, 98], [4, 0, 1, 2, 86], [4, 0, 0, 2, 102],
+        [0, 0, 0, 6, 112],
       ],
     },
   ];
@@ -156,13 +162,18 @@
     return [root, root + third, root + 7, -1, -1, -1];
   }
 
+  function stepBeats(song, step) {
+    if (song.mode === 2) return step[1];
+    if (song.mode === 1) return step[2];
+    return step[3];
+  }
+
   function getJingleDurationMs(songId) {
     const song = JINGLE_CATALOG[songId];
     if (!song) return 0;
     let total = 0;
     for (const step of song.steps) {
-      const beats = step[step.length - 1];
-      total += beats * song.unitMs;
+      total += stepBeats(song, step) * song.unitMs;
     }
     return total;
   }
@@ -175,7 +186,7 @@
     const totalMs = getJingleDurationMs(songId);
     for (let i = 0; i < song.steps.length; i++) {
       const step = song.steps[i];
-      const beats = step[step.length - 1];
+      const beats = stepBeats(song, step);
       const dur = beats * song.unitMs;
       if (remaining < dur) {
         const progress = totalMs > 0 ? Math.min(1, elapsedMs / totalMs) : 0;
@@ -193,13 +204,14 @@
             minor: 0,
             shift: 0,
             up: false,
+            velocity: 100,
             notes: inRest ? [-1, -1, -1, -1, -1, -1] : [root, -1, -1, -1, -1, -1],
             progress,
           };
         }
 
         if (song.mode === 1) {
-          const [chord, minor] = step;
+          const [chord, minor, , velocity = 100] = step;
           return {
             stepId: i + 1,
             mode: 1,
@@ -207,12 +219,13 @@
             minor,
             shift: 0,
             up: false,
+            velocity,
             notes: inRest ? [-1, -1, -1, -1, -1, -1] : buildChordNotes(chord, Boolean(minor), 0, 1),
             progress,
           };
         }
 
-        const [chord, minor, up] = step;
+        const [chord, minor, up, , velocity = 100] = step;
         const full = buildChordNotes(chord, Boolean(minor), 0, 0);
         const notes = [-1, -1, -1, -1, -1, -1];
         if (!inRest) {
@@ -230,6 +243,7 @@
           minor,
           shift: 0,
           up: Boolean(up),
+          velocity,
           notes,
           progress,
         };
