@@ -9,6 +9,8 @@ Instrumento musical eletrônico embarcado em **ESP32 (ESP-IDF v5.5.6 · C11 · F
 
 ![Montagem do protótipo SevenChord em protoboard com ESP32 DevKit V1](docs/engineering/evidencias/montagem-devkit.jpg)
 
+**Vídeo da apresentação do Trabalho Final:** [`docs/apresentacao.mp4`](docs/apresentacao.mp4) (armazenado com Git LFS; rode `git lfs pull` depois de clonar).
+
 ---
 
 ## Principais recursos
