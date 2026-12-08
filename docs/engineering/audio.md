@@ -3,7 +3,7 @@
 O SevenChord mantém a saída de áudio físico no pino **GPIO 33 (`D33`) ↔ `GND`** (compatível com a montagem atual em protoboard sem realocar botões nem joystick), selecionando o backend adequado ao transdutor conectado:
 
 - **Perfil padrão (`build` / `flash` — buzzer passivo direto em `D33 ↔ GND`):** usa **LEDC PWM em hardware** (`main/sc_buzzer.c`, relógio APB 80 MHz, 10 bits, afinação 12-TET de `45cebc45`, oitava `+1`, duty base `8 %` escalado linearmente pelo volume `CC 7`, passo contínuo de `40 ms` / `gate = 0 ms`). Um buzzer passivo sem filtro RC externo não demodula uma portadora PDM de `4,096 MHz` (ficaria preso na ressonância fixa); com LEDC cada nota soa nítida e afinada, enquanto BLE MIDI, USB `pc-synth` e Visor Web permanecem 100 % simultâneos nas 3 notas do acorde.
-- **Perfil alto-falante (`speaker-build` / `speaker-flash` — `8 Ω / 0,5 W` + filtro RC + PAM8403):** usa **I2S0 Sigma-Delta PDM TX (4,096 MHz)** com o sintetizador `sc_mix.c` para **acordes simultâneos reais (até 6 vozes)** diretamente na ESP32.
+- **Perfil alto-falante (`speaker-build` / `speaker-flash` — `8 Ω / 0,5 W` + filtro RC + PAM8403):** usa **I2S0 Sigma-Delta PDM TX (4,096 MHz)** com o sintetizador `sc_mix.c` para **acordes simultâneos reais** diretamente na ESP32 (3 notas da tríade no modo Acorde; até 6 vozes na Palhetada).
 
 ---
 
@@ -15,7 +15,7 @@ A ESP32 clássica tem DAC interno fixo nos pinos GPIO 25/26, então `GPIO 33` op
 | --- | --- | --- |
 | **Buzzer passivo direto (padrão)** | `main/sc_buzzer.c` + `sc_arp.c` | **LEDC PWM** (`CONFIG_SEVENCHORD_AUDIO_LEDC_ARP=y`, APB 80 MHz, 10 bits), 12-TET (`45cebc45`), oitava `+1` (`523–1976 Hz`), duty base `8 %` escalado linearmente pelo volume `CC 7`, passo contínuo `40 ms` (`gate = 0 ms`) e `0 V` no repouso |
 | **Sintetizador polifônico (`speaker`)** | `components/sevenchord_core/sc_mix.c` | 6 vozes simultâneas (`SC_MIX_MAX_VOICES`), PCM 16 bits mono a **32 kHz**, tabela de onda de 256 amostras (`0,72·sen(x) + 0,20·sen(2x) + 0,08·sen(3x)` com soma DC = 0) |
-| Afinação harmônica (`speaker`) | `sc_mix.c` | Entonação justa (`5:4`, `6:5`, `3:2`, `4:3`, `8:5`, `5:3`) ativada em `profiles/sdkconfig.speaker` quando 2 ou mais vozes soam juntas; notas individuais e *Noite Feliz* usam 12-TET |
+| Afinação harmônica (opcional) | `sc_mix.c` | Entonação justa (`5:4`, `6:5`, `3:2`, `4:3`, `8:5`, `5:3`) disponível via `CONFIG_SEVENCHORD_BUZZER_JUST_INTONATION` quando 2 ou mais vozes soam juntas; **desligada** em `profiles/sdkconfig.speaker`, que usa 12-TET puro (ver seção 2) |
 | Envelope, volume e status | `sc_mix.c` / `sc_feedback.c` | Ataque (~4 ms) e soltura (~12 ms) sem cliques no PDM, limitador suave acima de `±24576`, canal de status prioritário (boot, modo, BLE) e bipes de volume proporcionais em intensidade e altura (`440 Hz` a `1568 Hz`) em ambos os backends |
 | Modulador PDM em hardware (`speaker`) | `main/sc_audio_pdm.c` | I2S0 PDM TX (`CONFIG_SEVENCHORD_AUDIO_PDM_POLY=y`, bitstream de **4,096 MHz** em `D33`, `clk = I2S_GPIO_UNUSED`), DMA em blocos de 256 amostras (8 ms), tarefa `audio_pdm` no núcleo 1 (prio 5); estaciona `GPIO 33` em `0 V` no silêncio |
 

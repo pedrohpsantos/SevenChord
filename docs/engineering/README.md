@@ -10,7 +10,7 @@
 | --- | --- |
 | [architecture.md](architecture.md) | Camadas (`sevenchord_core` vs `main/`), tarefas FreeRTOS, prioridades, filas, sintetizador `sc_mix`, feedback de volume, jingle e limitações conhecidas |
 | [audio.md](audio.md) | Síntese polifônica simultânea via I2S0 PDM em `D33`, perfil `speaker` e guia de amplificação para o alto-falante `8 Ω / 0,5 W` (PAM8403 / LM386 / MAX98357A) |
-| [site.md](site.md) | Visor Web ao vivo em [`web/`](../../web/) com **USB (Web Serial)** e **Bluetooth (Web Bluetooth / GATT)**, modo Violão e controle de *Noite Feliz* |
+| [site.md](site.md) | Visor Web ao vivo em [`web/`](../../web/) com **USB (Web Serial)** e **Bluetooth (Web Bluetooth / GATT)**, modo Violão e controle dos 3 jingles natalinos |
 | [hardware-assumptions.md](hardware-assumptions.md) | Pinagem confirmada da ESP32 DevKit V1 (30 pinos), alimentação 3,3 V, ponte CP2102 e módulos opcionais |
 | [bench-validation.md](bench-validation.md) | Roteiro de validação e resultados medidos na placa física |
 | [setup.md](setup.md) | Versões de ferramentas, ambiente ESP-IDF v5.5.6 e registros iniciais de bancada |

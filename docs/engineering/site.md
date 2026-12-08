@@ -6,7 +6,7 @@ O visor web substitui o display OLED ausente na montagem de bancada. É uma apli
 
 ## 1. Modos de conexão suportados
 
-| Transporte | Onde funciona | Como conectar | Controle bidirecional (`Noite Feliz`) | Áudio local em `D33` |
+| Transporte | Onde funciona | Como conectar | Controle bidirecional dos jingles | Áudio local em `D33` |
 | --- | --- | --- | --- | --- |
 | **USB (Web Serial)** | Chrome / Edge no Windows, macOS, Linux | Botão **Conectar USB** (CP2102 `10C4:EA60` / CH340 `1A86:7523`, 115200 baud, DTR/RTS desligados para não resetar a placa) | Sim (`~J` / `~R`) | Continua ativo |
 | **Bluetooth (Web Bluetooth)** | Chrome no Android, macOS, Linux e Windows (com adaptador BLE compatível) | Botão **Conectar Bluetooth** → seleciona **SevenChord** | Sim (`~J` / `~R`) | **Continua ativo** (somente a assinatura BLE MIDI silencia o áudio local) |

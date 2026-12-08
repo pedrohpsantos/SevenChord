@@ -288,13 +288,14 @@ menu "SevenChord"
                 A short click switches chord <-> single note; a long press switches the strum mode.
 
         config SEVENCHORD_JOY_JINGLE_HOLD_MS
-            int "Joystick button: hold at least this long to play Noite Feliz (ms)"
+            int "Joystick button: hold at least this long to play the current mode's jingle (ms)"
             range 1500 10000
             default 3000
             help
-                Releasing the joystick button after this duration starts the Noite Feliz jingle
-                (which can also be started, stopped or looped from the USB live view). Pressing any
-                chord key or clicking stops playback immediately.
+                Releasing the joystick button after this duration starts the jingle of the current
+                mode: Noite Feliz (NOTE), All I Want for Christmas Is You (BUTTON) or Last Christmas
+                (STRUM). Jingles can also be started, stopped or looped from the live view (USB or
+                Bluetooth). Pressing any chord key or clicking stops playback immediately.
 
         config SEVENCHORD_DEBOUNCE_SAMPLES
             int "Button debounce: stable 1 ms samples required"

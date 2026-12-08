@@ -108,7 +108,7 @@ idf.py -B build-variant -D SDKCONFIG=build-variant/sdkconfig "-DSDKCONFIG_DEFAUL
 O firmware espelha cada mensagem MIDI na serial USB (`~M ...`) e publica quadros de estado (`~V1 ...`) tanto na USB quanto no serviço GATT BLE do Visor (`CONFIG_SEVENCHORD_LIVE_VIEW`, ligado por padrão fora do QEMU/bench).
 - **Som no PC:** `.\scripts\dev.ps1 pc-synth-test` confere o som do PC (cria `build-tools\venv` com versões fixas) e `.\scripts\dev.ps1 pc-synth -Port COM3 -Seconds 600` toca o instrumento no sintetizador do Windows.
 - **Visor Web ao vivo:** abra [`https://sevenchord-visor.vercel.app/`](https://sevenchord-visor.vercel.app/) no Chrome/Edge e clique em **Conectar USB** (desktop) ou **Conectar Bluetooth** (Android Chrome / PC com BLE compatível — não silencia o áudio local em `D33`), ou execute localmente `.\scripts\dev.ps1 live-view -Port COM3` e acesse `http://127.0.0.1:8765`. Nos modos **Acorde** e **Nota** exibe o teclado; no modo **Palhetada** alterna automaticamente para um **Violão de 6 cordas**.
-- **Jingle *Noite Feliz*:** pode ser iniciado, parado ou colocado em **Repetir em loop** diretamente no site (por USB ou Bluetooth via `~J`/`~R`), ou segurando o botão do joystick por **3 segundos** e soltando; qualquer tecla interrompe imediatamente.
+- **Jingles natalinos:** *Noite Feliz* (Modo Nota), *All I Want for Christmas Is You* (Modo Acorde) e *Last Christmas* (Modo Palhetada) podem ser iniciados, parados ou colocados em **Repetir em loop** diretamente no site (por USB ou Bluetooth via `~J`/`~R`); na placa, segurar o botão do joystick por **3 segundos** e soltar toca o jingle do modo atual. Qualquer tecla interrompe imediatamente.
 
 Não use `pc-synth` e `live-view` (nem o monitor serial) ao mesmo tempo na mesma porta COM.
 
