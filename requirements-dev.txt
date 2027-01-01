@@ -2,7 +2,7 @@
 # Pinned: a new version is adopted on purpose, not by accident. The firmware does not use them.
 # clang-tidy is not here: its pip wheel has no C library headers on Windows (dev.ps1 uses the MSYS2 one);
 # the CI pipeline installs clang-tidy==23.1.4 itself.
-gcovr==8.8
+gcovr==8.9
 pytest==9.2.0
 ruff==0.17.6
 clang-format==23.1.5
